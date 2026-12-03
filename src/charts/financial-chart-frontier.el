@@ -11,6 +11,7 @@
 
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
+(require 'cl-lib)
 
 (defun financial-chart-frontier--invalid (index field code fmt &rest args)
   "Signal invalid frontier row INDEX, FIELD, CODE and formatted message."

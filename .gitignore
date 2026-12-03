@@ -4,3 +4,7 @@
 # local task store (not published)
 .beads/
 test/deps/
+.deps/
+.elsa/
+coverage/
+undercover-report.txt

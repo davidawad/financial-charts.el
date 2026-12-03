@@ -18,6 +18,7 @@
 (require 'financial-chart-core)
 (require 'financial-chart-validate)
 (require 'financial-chart-indicator-api)
+(require 'cl-lib)
 
 ;; -----------------------------------------------------------------------
 ;; Indicator overlays

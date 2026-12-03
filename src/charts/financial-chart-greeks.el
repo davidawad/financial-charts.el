@@ -10,6 +10,7 @@
 
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
+(require 'cl-lib)
 
 (defun financial-chart-greeks--validate (data)
   "Signal unless DATA is a list of dollar-Greek rows by expiry and strike."

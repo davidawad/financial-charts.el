@@ -42,5 +42,27 @@
   (should (equal (plist-get (financial-chart-check 'frontier 'bad) :code)
                  "not_a_list")))
 
+(ert-deftest financial-chart-frontier-explains-values-and-checks-completeness ()
+  (let ((plan (financial-chart-explain 'frontier financial-chart-frontier-test--valid
+                                       :backend 'text)))
+    (should (eq (plist-get plan :valid) t))
+    (should (= (plist-get plan :points) 6))
+    (should (= (plist-get plan :min) 4))
+    (should (= (plist-get plan :max) 11)))
+  (dolist (case '(("too_few_points" ((:kind :frontier :risk 1 :return 2)))
+                  ("missing_methods" ((:kind :frontier :risk 1 :return 2)
+                                       (:kind :frontier :risk 2 :return 3)
+                                       (:kind :current :risk 1 :return 2 :label "now")))
+                  ("current_count" ((:kind :frontier :risk 1 :return 2)
+                                     (:kind :frontier :risk 2 :return 3)
+                                     (:kind :method :risk 1 :return 2 :label "method")))
+                  ("invalid_kind" ((:kind :other :risk 1 :return 2)))
+                  ("unknown_field" ((:kind :frontier :risk 1 :return 2 :extra t)))))
+    (let ((error (should-error (financial-chart-frontier--validate (cadr case))
+                               :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr error) :code) (car case)))))
+  (should (equal (financial-chart-frontier--values financial-chart-frontier-test--valid nil)
+                 '(4 8 11 6 9 5.5))))
+
 (provide 'financial-chart-frontier-test)
 ;;; financial-chart-frontier-test.el ends here

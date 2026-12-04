@@ -61,5 +61,22 @@
     (should (string-match-p "market" chart))
     (should (string-match-p "duration" chart))))
 
+(ert-deftest financial-chart-risk-contribution-validates-rows-and-groups ()
+  (should-error (financial-chart-risk-contribution--validate '(:portfolio-vol 0))
+                :type 'financial-chart-invalid-data)
+  (dolist (bad '((:portfolio-vol 1 :contributions . bad)
+                 (:portfolio-vol 1 :contributions (bad))
+                 (:portfolio-vol 1 :contributions ((:name 1 :class "x" :factor "y" :contribution 1)))
+                 (:portfolio-vol 1 :contributions ((:name "x" :class "x" :factor "y" :contribution nan)))))
+    (should-error (financial-chart-risk-contribution--validate bad)
+                  :type 'financial-chart-invalid-data))
+  (should (financial-chart-risk-contribution--validate
+           '(:portfolio-vol 0 :contributions nil)))
+  (should-error (financial-chart-risk-contribution--check nil '(:by sector))
+                :type 'financial-chart-invalid-data)
+  (should (stringp (plist-get (financial-chart-risk-contribution--bindings
+                               financial-chart-risk-contribution-test--data '(:by name))
+                              :x_title))))
+
 (provide 'financial-chart-risk-contribution-test)
 ;;; financial-chart-risk-contribution-test.el ends here

@@ -73,5 +73,25 @@
     (should err)
     (should (string-match-p "must be nil or a number" (cadr err)))))
 
+(ert-deftest financial-chart-multi-test-json-conversion-preserves-points ()
+  (let* ((data '(("A" . ((1 100) (2 105))) (B . ((1 . 8) (2 . 9)))))
+         (json (financial-chart-multi--to-json data))
+         (restored (financial-chart-multi--from-json json)))
+    (should (equal json [["A" [[1 100] [2 105]]] [B [[1 8] [2 9]]]]))
+    (should (equal restored json))
+    (should (equal (financial-chart-multi--from-json '(("A" ((1 2))) bad))
+                   '(("A" (1 2)) bad)))
+    (should (financial-chart-multi--validate nil))))
+
+(ert-deftest financial-chart-multi-test-validates-entries-and-values ()
+  (dolist (bad '(("A" . (1 "bad"))
+                 (17 . ((1 2)))
+                 ("A" . 42)))
+    (should-error (financial-chart-multi--validate (list bad))
+                  :type 'financial-chart-invalid-data))
+  (should (equal (financial-chart-multi--values '(("A" . ((1 2) (2 4)))) nil) '(2 4)))
+  (should (equal (financial-chart-multi--values '(("A" . ((1 2) (2 4)))) '(:normalize 10))
+                 '(10.0 20.0))))
+
 (provide 'financial-chart-multi-test)
 ;;; financial-chart-multi-test.el ends here

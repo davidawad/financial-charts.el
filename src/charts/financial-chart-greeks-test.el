@@ -45,5 +45,17 @@
     (should (equal data (funcall (plist-get shape :from-json)
                                  (funcall (plist-get shape :to-json) data))))))
 
+(ert-deftest financial-chart-greeks-validates-row-shapes-and-numbers ()
+  (dolist (bad '((:expiry "" :strike 1 :delta 1 :gamma 1 :vega 1 :theta 1)
+                 (:expiry "date" :strike -1 :delta 1 :gamma 1 :vega 1 :theta 1)
+                 (:expiry "date" :strike 1 :delta 1 :gamma 1 :vega 1 :theta 1.0e+INF)))
+    (should-error (financial-chart-greeks--validate (list bad))
+                  :type 'financial-chart-invalid-data))
+  (should-error (financial-chart-greeks--validate '((:expiry)))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-greeks--validate '((:expiry "x" :strike 1)))
+                :type 'financial-chart-invalid-data)
+  (should (financial-chart-greeks--validate nil)))
+
 (provide 'financial-chart-greeks-test)
 ;;; financial-chart-greeks-test.el ends here

@@ -162,6 +162,22 @@ standard value, so tests don't leak customizations across each other."
                         (lambda (c) (string-prefix-p "kind " (plist-get c :name)))
                         checks))))))
 
+(ert-deftest financial-chart-vec-preserves-empty-and-populated-lists ()
+  (should (equal (financial-chart--vec nil) []))
+  (should (equal (financial-chart--vec '(close 10)) [close 10])))
+
+(ert-deftest financial-chart-doctor-displays-buffer-in-interactive-use ()
+  (let ((noninteractive nil)
+        displayed-buffer)
+    (cl-letf (((symbol-function 'pop-to-buffer)
+               (lambda (buffer &rest _args)
+                 (setq displayed-buffer buffer))))
+      (let ((rows (financial-chart-doctor)))
+        (should (bufferp displayed-buffer))
+        (should (equal rows
+                       (with-current-buffer displayed-buffer
+                         (financial-chart-doctor-checks))))))))
+
 ;; -- built-in indicator functions --
 
 (defun financial-chart-test--close-bars (closes)

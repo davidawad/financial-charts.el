@@ -243,6 +243,43 @@ PARAMS-OF gives a detector's parameters."
      (financial-chart-detector--check-param '(:name count :type integer :max 4) 5 path)
      :type 'financial-chart-invalid-detection)))
 
+(ert-deftest financial-chart-harness-detector-params-fill-defaults ()
+  "Parameter normalization preserves explicit false and fills omitted defaults."
+  (let ((financial-chart-detector-registry
+         '((fixture . (:params ((:name enabled :type boolean :default t)
+                                (:name window :type integer :default 14)))))))
+    (should (equal (financial-chart-detector-params 'fixture '(:enabled :false))
+                   '(:enabled nil :window 14)))
+    (should (equal (financial-chart-detector-params 'fixture '(:enabled :null))
+                   '(:enabled nil :window 14)))))
+
+(ert-deftest financial-chart-harness-detector-description-normalizes-metadata ()
+  "Detector descriptions omit executable functions and normalize symbols and sequences."
+  (let ((financial-chart-detector-registry
+         '((fixture . (:fn ignore :kind pattern :direction bullish
+                       :params ((:name mode :type choice :default trend
+                                 :choices (trend reversal) :doc "mode"))
+                       :needs (open high) :invariance (scale shift)
+                       :deviations ("deviation") :oracle-params (:mode trend))))))
+    (let ((description (financial-chart-detector-describe 'fixture)))
+      (should (equal (plist-get description :name) "fixture"))
+      (should-not (plist-member description :fn))
+      (should (equal (plist-get description :direction) "bullish"))
+      (should (equal (plist-get description :needs) ["open" "high"]))
+      (should (equal (plist-get description :oracle-params) '(:mode trend)))
+      (should (equal (plist-get (aref (plist-get description :params) 0) :default) "trend")))
+    (let ((was-defined (fboundp 'financial-chart-evidence-verdict))
+          (old-definition (and (fboundp 'financial-chart-evidence-verdict)
+                               (symbol-function 'financial-chart-evidence-verdict))))
+      (unwind-protect
+          (progn
+            (when was-defined (fmakunbound 'financial-chart-evidence-verdict))
+            (should (equal (plist-get (financial-chart-detector-describe-with-verdict 'fixture)
+                                      :verdict)
+                           '(:status "untested")))
+            (should (= (length (financial-chart-detectors-describe)) 1))))
+        (when was-defined (fset 'financial-chart-evidence-verdict old-definition)))))
+
 (ert-deftest financial-chart-harness-check-bars-reports-each-invalid-shape ()
   "Bar validation distinguishes malformed prices, bounds and times."
   (let* ((bars [(:time 3 :open "bad" :high 2 :low 1 :close 4 :volume -1)

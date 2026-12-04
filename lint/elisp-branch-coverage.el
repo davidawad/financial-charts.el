@@ -44,7 +44,18 @@
 
 ;; This helper always signals `financial-chart-invalid-data'; callers
 ;; cannot exercise a successful return branch from its invocation.
-(add-to-list (quote testcover-noreturn-functions) 'financial-chart--invalid)
+(dolist (fn (quote (financial-chart--invalid
+                    financial-chart-detection-fail
+                    financial-chart-series-fail
+                    financial-chart-book--fail
+                    financial-chart-3d-rates--invalid
+                    financial-chart-frontier--invalid
+                    financial-chart-depth--invalid-level
+                    financial-chart-risk-profile--invalid
+                    financial-chart-payoff-curves--invalid
+                    financial-chart-returns--invalid
+                    financial-chart-overlay--fail)))
+  (add-to-list (quote testcover-noreturn-functions) fn))
 
 (defun elisp-branch-coverage--single-value-ranges ()
   "Return source ranges for forms whose value is intentionally single-valued.

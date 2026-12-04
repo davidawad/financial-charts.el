@@ -275,6 +275,57 @@
     (dolist (key '(:apply :push :draw :frame :worst))
       (should (and (numberp (plist-get row key)) (>= (plist-get row key) 0))))))
 
+(ert-deftest financial-chart-book-bench-inputs-are-stable-and-backend-sized ()
+  (let* ((book (financial-chart-book-bench-snapshot 2))
+         (updates (financial-chart-book-bench--deltas 2 6 7)))
+    (should (= (length (plist-get book :bids)) 2))
+    (should (= (length (plist-get book :asks)) 2))
+    (should (equal updates (financial-chart-book-bench--deltas 2 6 7)))
+    (should (= (length updates) 6))
+    (should (equal (financial-chart-book-bench--size 'text 2) '(:cols 100 :rows 40)))
+    (should (equal (financial-chart-book-bench--size 'svg 2) '(640 . 360)))))
+
+(ert-deftest financial-chart-book-bench-expands-the-requested-matrix ()
+  (let ((rows (financial-chart-book-bench :levels '(2 3) :backends '(text svg)
+                                          :templates '("ladder") :frames 1 :deltas 1)))
+    (should (= (length rows) 4))
+    (should (equal (mapcar (lambda (row) (list (plist-get row :levels)
+                                               (plist-get row :backend)))
+                           rows)
+                   '((2 "text") (2 "svg") (3 "text") (3 "svg"))))))
+
+(ert-deftest financial-chart-book-bench-soak-feeds-live-frames ()
+  (let ((row (financial-chart-book-bench-soak 3 'text "ladder"
+                                              :seconds 0.15 :hz 40 :deltas 1)))
+    (should (= (plist-get row :levels) 3))
+    (should (equal (plist-get row :backend) "text"))
+    (should (> (plist-get row :pushes) 0))
+    (should (> (plist-get row :frames) 0))
+    (dolist (key '(:fps :busy :probe-worst))
+      (should (numberp (plist-get row key))))))
+
+(ert-deftest financial-chart-book-bench-reports-format-results ()
+  (cl-letf (((symbol-function 'financial-chart-book-bench-soak)
+             (lambda (levels backend template)
+               (list :max-fps 10 :pushes 3 :frames 2 :fps 20.0 :busy 0.4
+                     :probe-worst 2 :levels levels :backend (symbol-name backend)
+                     :template template)))
+            ((symbol-function 'financial-chart-book-bench)
+             (lambda ()
+               (list (list :levels 5 :rows 11 :backend "text" :template "ladder"
+                           :apply 0.1 :push 0.2 :draw 0.3 :frame 0.6 :worst 0.8 :fps 1)))))
+    (let ((soak (with-temp-buffer
+                  (let ((standard-output (current-buffer)))
+                    (financial-chart-book-bench-soak-report))
+                  (buffer-string)))
+          (bench (with-temp-buffer
+                   (let ((standard-output (current-buffer)))
+                     (financial-chart-book-bench-report))
+                   (buffer-string))))
+      (should (string-match-p "worst probe delay ms" soak))
+      (should (string-match-p "| 200 | text |" soak))
+      (should (string-match-p "| 5 | 11 | text | ladder | 0.1 |" bench)))))
+
 (ert-deftest financial-chart-book-templates-declare-streams ()
   (dolist (template financial-chart-book-templates)
     (should (equal (eas-stream-check (eas-stream-config template)) '(:max-fps 10 :window nil)))))

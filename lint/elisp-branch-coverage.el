@@ -132,13 +132,17 @@ successful checks return nil and unsuccessful checks signal."
 
 (defun elisp-branch-coverage-batch ()
   "Entry point for `emacs --batch'; see the file commentary."
-  (let ((min 0.0) show-missing srcs tests (mode 'src)
+  (let ((min 0.0) show-missing selector srcs tests (mode 'src)
         (covered 0) (total 0) failed)
     (while command-line-args-left
       (let ((arg (pop command-line-args-left)))
         (pcase arg
           ("--min" (setq min (string-to-number
                               (or (pop command-line-args-left) ""))))
+          ("--selector"
+           (setq selector
+                 (car (read-from-string
+                       (or (pop command-line-args-left) "t")))))
           ("--missing" (setq show-missing t))
           ("--src" (setq mode 'src))
           ("--test" (setq mode 'test))
@@ -150,7 +154,7 @@ successful checks return nil and unsuccessful checks signal."
           tests (mapcar #'expand-file-name (nreverse tests)))
     (dolist (src srcs) (testcover-start src))
     (dolist (test tests) (load test nil t))
-    (let ((stats (ert-run-tests-batch t)))
+    (let ((stats (ert-run-tests-batch (or selector t))))
       (setq failed (ert-stats-completed-unexpected stats)))
     (dolist (src srcs)
       (pcase-let ((`(,c ,tt ,misses)

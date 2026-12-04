@@ -42,7 +42,8 @@ branch-coverage: deps-3d
 	$(EMACS) -Q --batch $(LOAD_PATHS) -L test -L $(GRAPHICS_DIR)/lisp \
 	  --eval '(require (quote testcover))' \
 	  -l lint/elisp-branch-coverage.el \
-	  -f elisp-branch-coverage-batch --min 100 --missing --src $(SOURCES) --test $(COVERAGE_TESTS)
+	  -f elisp-branch-coverage-batch --min 100 --missing \
+	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES) --test $(COVERAGE_TESTS)
 
 types:
 	$(EMACS) -Q --batch -l lint/elisp-type-coverage.el \

@@ -17,33 +17,48 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
+;; (financial-chart--volatility-check-window :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--volatility-check-window (window)
   "Signal unless WINDOW is a positive integer."
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (integerp window) (> window 0))
     (signal 'args-out-of-range (list window 1 nil))))
 
+;; (financial-chart--volatility-contiguous-window :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--volatility-contiguous-window (values end window)
   "Return WINDOW values ending at END, or nil if any value is missing."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (when (>= end (1- window))
     (let ((slice (cl-subseq values (1+ (- end window)) (1+ end))))
       (and (cl-every #'numberp slice) slice))))
 
+;; (financial-chart--volatility-mean :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart--volatility-mean (values)
   "Return arithmetic mean of numeric VALUES."
+  (cl-check-type values (or null list vector hash-table record))
   (/ (apply #'+ values) (float (length values))))
 
+;; (financial-chart--volatility-extreme :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--volatility-extreme (bars field window predicate)
   "Return rolling extreme of FIELD across BARS over WINDOW.
 PREDICATE is `max' or `min'.  Missing values and warmup are nil."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type predicate (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((values (mapcar (lambda (bar) (plist-get bar field)) bars)))
     (cl-loop for i from 0 below (length bars)
              for slice = (financial-chart--volatility-contiguous-window
                           values i window)
              collect (when slice (apply predicate slice)))))
 
+;; (financial-chart--volatility-true-ranges :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--volatility-true-ranges (bars)
   "Return bar-aligned true ranges for BARS.
 The first bar uses high minus low; later bars require the preceding close."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((previous-close nil)
         (first t))
     (mapcar
@@ -64,9 +79,12 @@ The first bar uses high minus low; later bars require the preceding close."
          true-range))
     bars)))
 
+;; (financial-chart--volatility-wilder-average :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int string symbol)) mixed))
 (defun financial-chart--volatility-wilder-average (values period)
   "Return Wilder-smoothed averages of VALUES using PERIOD.
 Seed each contiguous run with a simple average; missing data resets it."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type period (or null integer string symbol))
   (let ((result nil)
         (run nil)
         (previous nil))
@@ -89,20 +107,28 @@ Seed each contiguous run with a simple average; missing data resets it."
           (push nil result)))))
     (nreverse result)))
 
+;; (financial-chart-atr :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-atr (bars &optional period)
   "Average true range of BARS using Wilder smoothing.
 PERIOD defaults to 14.  Values align with BARS and are nil until PERIOD
 consecutive true ranges are available; missing inputs reset the warmup."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (or period 14))
   (financial-chart--volatility-check-window period)
   (financial-chart--volatility-wilder-average
    (financial-chart--volatility-true-ranges bars) period))
 
+;; (financial-chart-bollinger-bands :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-bollinger-bands (bars &optional period deviations field)
   "Return Bollinger upper, middle, and lower bands for BARS.
 PERIOD defaults to 20, DEVIATIONS to 2, and FIELD to :close.  Standard
 population standard deviation is used.  Each output is bar-aligned; warmup
 or missing values are nil."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type deviations (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setq period (or period 20)
         deviations (or deviations 2.0)
         field (or field :close))
@@ -129,8 +155,11 @@ or missing values are nil."
           (list :name 'bollinger-middle :label "Bollinger Middle" :values middle)
           (list :name 'bollinger-lower :label "Bollinger Lower" :values lower))))
 
+;; (financial-chart--volatility-ema :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int string symbol)) mixed))
 (defun financial-chart--volatility-ema (values period)
   "Return EMA of VALUES over PERIOD, resetting after missing values."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type period (or null integer string symbol))
   (let ((result nil)
         (run nil)
         (previous nil)
@@ -153,10 +182,15 @@ or missing values are nil."
           (push nil result)))))
     (nreverse result)))
 
+;; (financial-chart-keltner-channels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-keltner-channels (bars &optional period atr-period multiplier)
   "Return Keltner upper, middle, and lower channels for BARS.
 PERIOD defaults to 20 for the EMA centerline, ATR-PERIOD to 10, and
 MULTIPLIER to 2.  Channels are nil unless both centerline and ATR exist."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type atr-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type multiplier (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setq period (or period 20)
         atr-period (or atr-period 10)
         multiplier (or multiplier 2.0))
@@ -178,10 +212,13 @@ MULTIPLIER to 2.  Channels are nil unless both centerline and ATR exist."
           (list :name 'keltner-middle :label "Keltner Middle" :values middle)
           (list :name 'keltner-lower :label "Keltner Lower" :values lower))))
 
+;; (financial-chart-donchian-channels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-donchian-channels (bars &optional period)
   "Return Donchian upper, middle, and lower channels for BARS.
 PERIOD defaults to 20; bounds are rolling high and low, with their
 midpoint as the centerline.  Missing values and warmup are nil."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (or period 20))
   (financial-chart--volatility-check-window period)
   (let* ((upper (financial-chart--volatility-extreme bars :high period #'max))

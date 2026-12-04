@@ -15,6 +15,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'financial-chart-core)
 (require 'financial-chart-validate)
 (require 'financial-chart-indicator-api)
@@ -24,10 +25,13 @@
 ;; Indicator overlays
 ;; -----------------------------------------------------------------------
 
+;; (financial-chart--compute-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--compute-series (bars specs)
   "Evaluate every spec in SPECS over BARS: a list of (:label :series).
 Each spec's :fn must return one number-or-nil per bar; a spec that does
 not signals `financial-chart-invalid-data' (`indicator_length')."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type specs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (mapcar
    (lambda (spec)
      (let ((label (or (plist-get spec :label)
@@ -52,10 +56,14 @@ not signals `financial-chart-invalid-data' (`indicator_length')."
 ;; `financial-chart-oscillators' or resolve a cohort that contains it.
 ;; -----------------------------------------------------------------------
 
+;; (financial-chart-sma :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-sma (bars &optional window field)
   "Simple moving average of BARS' FIELD (default :close) over WINDOW
 bars (default 20). Returns a list the same length as BARS: nil for the
 first WINDOW-1 entries (not enough data yet), then the trailing mean."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((window (or window 20))
          (field (or field :close))
          (values (mapcar (lambda (b) (plist-get b field)) bars))
@@ -67,11 +75,15 @@ first WINDOW-1 entries (not enough data yet), then the trailing mean."
                (/ (apply #'+ (cl-subseq values (- i window -1) (1+ i)))
                   (float window))))))
 
+;; (financial-chart-ema :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-ema (bars &optional window field)
   "Exponential moving average of BARS' FIELD (default :close) over
 WINDOW bars (default 20), seeded with a simple average of the first
 WINDOW values. Returns a list the same length as BARS: nil for the
 first WINDOW-1 entries."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((window (or window 20))
          (field (or field :close))
          (values (mapcar (lambda (b) (plist-get b field)) bars))
@@ -92,6 +104,7 @@ first WINDOW-1 entries."
        (setf (nth i result) prev))))
     result))
 
+;; (financial-chart-rsi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-rsi (bars &optional period field)
   "Simple-average RSI of BARS' FIELD (default :close) over PERIOD bars
 \(default 14). Returns a list the same length as BARS, values in
@@ -99,6 +112,9 @@ first WINDOW-1 entries."
 for any bar before PERIOD changes have accumulated. Use it as an
 `:fn' in `financial-chart-oscillators', or as a cohort member, so it is
 drawn in its own fixed 0-100 panel rather than on the price scale."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((period (or period 14))
          (field (or field :close))
          (values (mapcar (lambda (b) (plist-get b field)) bars))
@@ -122,6 +138,7 @@ drawn in its own fixed 0-100 panel rather than on the price scale."
               100.0
             (- 100.0 (/ 100.0 (1+ (/ avg-gain avg-loss)))))))))))
 
+;; (financial-chart-vwap :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-vwap (bars)
   "Cumulative volume-weighted average price over BARS, using typical
 price ((high+low+close)/3) per bar.
@@ -130,6 +147,7 @@ VWAP conventionally resets every session -- pass one day's worth of
 intraday bars for a real session VWAP, not a multi-day history, unless
 you deliberately want a running VWAP across the whole window. Returns a
 list the same length as BARS; nil for any bar with no :volume."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((cum-pv 0.0) (cum-vol 0.0))
     (mapcar
      (lambda (b)
@@ -179,6 +197,7 @@ list the same length as BARS; nil for any bar with no :volume."
 ;; for catalog members, a probe of the configured indicator catalog.
 ;; -----------------------------------------------------------------------
 
+;; (financial-chart-indicator-catalog-function :: mixed)
 (defcustom financial-chart-indicator-catalog-function nil
   "Function of one RECIPE-ID returning that indicator's catalog record,
 or nil when there is no catalog.  The record is an alist whose
@@ -192,6 +211,7 @@ catalog members are classified from `financial-chart-recipe-evaluators'."
 (define-error 'financial-chart-unresolvable-cohort
   "financial-chart: cohort member cannot be resolved" 'financial-chart-error)
 
+;; (financial-chart-indicator-cohorts :: mixed)
 (defcustom financial-chart-indicator-cohorts nil
   "Obsolete: extra named indicator cohorts, consulted before the presets.
 Cohorts are presets now (fc-gty.7): a presets/NAME.json with
@@ -209,16 +229,19 @@ resolved through `financial-chart-recipe-evaluators'."
 (defvar financial-chart-presets-directory)
 (defvar financial-chart-preset-directories)
 
+;; (financial-chart--cohort-directories :: (function () mixed))
 (defun financial-chart--cohort-directories ()
   "Preset directories searched for cohort presets, in order."
   (append (bound-and-true-p financial-chart-preset-directories)
           (list (if (boundp 'financial-chart-presets-directory) financial-chart-presets-directory
                   (expand-file-name "presets" financial-chart-root)))))
 
+;; (financial-chart--preset-members :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--preset-members (preset)
   "Cohort members of PRESET, a parsed preset/v1: its price series as
 built-in members, its pane series as catalog members when they name a
 \"recipe\", else built-in."
+  (cl-check-type preset (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((member
          (lambda (s)
            (let* ((params (append (plist-get s :params) nil))
@@ -239,6 +262,7 @@ built-in members, its pane series as catalog members when they name a
             (cl-loop for pane across (or (plist-get preset :panes) [])
                      append (mapcar member (append (plist-get pane :series) nil))))))
 
+;; (financial-chart--cohorts :: (function () mixed))
 (defun financial-chart--cohorts ()
   "Every cohort as (NAME :doc DOC :members MEMBERS :provenance TEXT).
 Entries of the obsolete `financial-chart-indicator-cohorts' come first
@@ -264,6 +288,7 @@ holding a name winning."
                                                     :provenance (format "preset %s" file))))))))))))
     out))
 
+;; (financial-chart-recipe-evaluators :: mixed)
 (defcustom financial-chart-recipe-evaluators
   '(("finance.market.sma" :fn financial-chart-sma :arg-keys (:window))
     ("finance.market.rsi-14" :fn financial-chart-rsi :arg-keys (:period)
@@ -281,17 +306,25 @@ is not reachable through the front door), not a general recipe evaluator."
   :type '(alist :key-type string :value-type plist)
   :group 'financial-chart)
 
+;; (financial-chart--oscillator-fns :: mixed)
 (defconst financial-chart--oscillator-fns '(financial-chart-rsi)
   "Built-in indicator functions whose cohort specs use the oscillator panel.")
 
+;; (financial-chart--cohort :: (function ((or nil string symbol)) mixed))
 (defun financial-chart--cohort (name)
   "Return cohort NAME's plist (:doc :members :provenance) from
 `financial-chart--cohorts', or nil when NAME is undefined."
+  (cl-check-type name (or null string symbol))
   (cdr (assq name (financial-chart--cohorts))))
 
+;; (financial-chart--cohort-overlay-spec :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--cohort-overlay-spec (member fn args &optional oscillator)
   "Build a concrete panel spec: FN curried over ARGS into a one-argument
 function, carrying MEMBER's :face/:glyph and marking OSCILLATOR specs."
+  (cl-check-type member (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type fn (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
+  (cl-check-type oscillator (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((face (plist-get member :face))
         (glyph (plist-get member :glyph)))
     (append
@@ -300,10 +333,12 @@ function, carrying MEMBER's :face/:glyph and marking OSCILLATOR specs."
      (when face (list :face face))
      (when glyph (list :glyph glyph)))))
 
+;; (financial-chart--resolve-member :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--resolve-member (member)
   "Classify MEMBER, returning (STATUS . DETAIL).  STATUS is `resolved'
 \(DETAIL a concrete spec, tagged `:panel oscillator' when appropriate)
 or `unresolvable' (DETAIL a reason string naming the fix). Pure: no I/O."
+  (cl-check-type member (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond
    ((plist-member member :fn)
     (let ((fn (plist-get member :fn))
@@ -341,11 +376,13 @@ or fix the cohort member" fn)))
             (format "member is neither an :fn built-in nor an :indicator catalog \
 spec: %S" member)))))
 
+;; (financial-chart-resolve-cohort :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-resolve-cohort (name)
   "Resolve cohort NAME to concrete specs for price and oscillator panels.
 Oscillator specs carry `:panel oscillator'; ordinary specs omit :panel.
 Signal `financial-chart-unresolvable-cohort' if any member cannot be
 resolved. Pure: no I/O, so builtin cohorts work without a catalog."
+  (cl-check-type name (or null string symbol))
   (let ((cohort (financial-chart--cohort name)))
     (unless cohort
       (signal 'financial-chart-unresolvable-cohort
@@ -361,6 +398,7 @@ resolved. Pure: no I/O, so builtin cohorts work without a catalog."
                      (list (format "cohort `%s': %s" name (cdr res))))))))
       (nreverse specs))))
 
+;; (financial-chart-list-cohorts :: (function () mixed))
 (defun financial-chart-list-cohorts ()
   "Return a summary of every cohort of `financial-chart--cohorts':
 one (NAME :doc DOC :members N :resolvable R :oscillators O :excluded E
@@ -386,19 +424,23 @@ Pure: uses static classification, not the live catalog."
              :unresolvable u)))
    (financial-chart--cohorts)))
 
+;; (financial-chart--catalog-value-oscillator-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--catalog-value-oscillator-p (value)
   "Non-nil when a catalog record's VALUE alist describes a bounded
 oscillator (RSI-style 0-100) rather than a price-scale series.  Probes
 `bounds'/`unit', so overlay safety comes from the record itself."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (and (alist-get 'bounds value) t)
       (and (member (alist-get 'unit value) '("1" "index" "score" "percent")) t)))
 
+;; (financial-chart--probe-catalog-member :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--probe-catalog-member (id)
   "Probe the indicator catalog for ID via
 `financial-chart-indicator-catalog-function', returning (:catalog-live
 LIVE :probed-oscillator OSC :catalog-detail STR).  With no catalog
 function LIVE/OSC are `:unknown' and callers fall back to the static
 `financial-chart-recipe-evaluators' classification."
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (not financial-chart-indicator-catalog-function)
       (list :catalog-live :unknown :probed-oscillator :unknown
             :catalog-detail "no indicator catalog configured; \
@@ -420,11 +462,13 @@ catalog" id))
                         (alist-get 'scale value)
                         (alist-get 'bounds value))))))))
 
+;; (financial-chart--describe-member :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--describe-member (member)
   "Return a disposition plist for MEMBER: (:member M :kind KIND :status
 STATUS :detail DETAIL :panel PANEL [catalog probe keys]).  Resolved
 members name their price or oscillator panel. Catalog members carry a
 live probe from `financial-chart--probe-catalog-member'."
+  (cl-check-type member (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((res (financial-chart--resolve-member member))
          (panel (and (eq (car res) 'resolved)
                      (or (plist-get (cdr res) :panel) 'price)))
@@ -443,6 +487,7 @@ live probe from `financial-chart--probe-catalog-member'."
        (financial-chart--probe-catalog-member (plist-get member :indicator))))
      (t (plist-put description :kind 'unknown)))))
 
+;; (financial-chart-describe-cohort :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-describe-cohort (name)
   "Describe cohort NAME: provenance plus each member's disposition.
 Returns (:name NAME :doc DOC :provenance PROV :members (MDESC...)); each
@@ -453,6 +498,7 @@ read-only; with none set, static classification)
 to confirm live catalog validity and PROBE overlay-safety from the
 record's value.  Signals `financial-chart-unresolvable-cohort' when NAME
 is undefined."
+  (cl-check-type name (or null string symbol))
   (let ((cohort (financial-chart--cohort name)))
     (unless cohort
       (signal 'financial-chart-unresolvable-cohort
@@ -465,6 +511,7 @@ is undefined."
           (mapcar #'financial-chart--describe-member
                   (plist-get cohort :members)))))
 
+;; (financial-chart-cohort-doctor-checks :: (function () mixed))
 (defun financial-chart-cohort-doctor-checks ()
   "Doctor rows for the cohorts, one per cohort:
 \(:name NAME :status pass|fail :detail D :remediation R).

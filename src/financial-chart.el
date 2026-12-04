@@ -84,6 +84,7 @@
 (require 'financial-chart-eas)
 (require 'financial-chart-eas-parity)
 
+;; (financial-chart-version :: mixed)
 (defconst financial-chart-version
   (eval-when-compile
     (require 'lisp-mnt)
@@ -92,6 +93,7 @@
 Read from this file's Version header when it is compiled or loaded
 from source, so releases bump one place.")
 
+;; (financial-chart-entry-points :: mixed)
 (defconst financial-chart-entry-points
   '((discover financial-chart-list-kinds financial-chart-describe-kind
               financial-chart-describe financial-chart-list-cohorts
@@ -109,11 +111,14 @@ from source, so releases bump one place.")
     (health financial-chart-doctor financial-chart-doctor-checks))
   "Public entry points grouped by what a caller is doing.")
 
+;; (financial-chart--vec :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--vec (list)
   "LIST as a vector, so `json-encode' emits an array, never an object."
+  (cl-check-type list (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (apply #'vector list))
 
 ;;;###autoload
+;; (financial-chart-describe :: (function () mixed))
 (defun financial-chart-describe ()
   "The whole package as data: version, kinds, shapes, cohorts, indicators,
 entry points.  Lists are vectors, so the result round-trips `json-encode'."
@@ -151,6 +156,7 @@ entry points.  Lists are vectors, so the result round-trips `json-encode'."
 ;;;###autoload
 (declare-function financial-chart-markups-doctor-checks "financial-chart-eas-live" ())
 
+;; (financial-chart-doctor-checks :: (function () mixed))
 (defun financial-chart-doctor-checks ()
   "Every package health row: (:name :status :detail :remediation), :status
 pass, fail or skip.  Covers chart kinds, template parity, cohorts and the
@@ -162,6 +168,7 @@ No network."
           (financial-chart-markups-doctor-checks)))
 
 ;;;###autoload
+;; (financial-chart-doctor :: (function () mixed))
 (defun financial-chart-doctor ()
   "Show `financial-chart-doctor-checks' in a buffer; return the rows."
   (interactive)

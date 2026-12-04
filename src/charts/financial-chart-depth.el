@@ -16,18 +16,33 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-depth--invalid-level :: (function ((or nil symbol string) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-depth--invalid-level (side index field code fmt &rest args)
   "Signal invalid order-book level INDEX on SIDE (\"bids\" or \"asks\").
 FIELD names the level's field (price or size, or nil), CODE the reason
 and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
+  (cl-check-type side (or null symbol string))
+  (cl-check-type index (or null number))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type code (or null string))
+  (cl-check-type fmt (or null string))
+  (cl-check-type args (or null list vector hash-table record))
   (financial-chart--invalid index (if field (format "%s.%s" side field) side) code
                             "%s level: %s" side (apply #'format fmt args)))
 
+;; (financial-chart-depth--has-sides-p :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
+(defun financial-chart-depth--has-sides-p (book)
+  "Whether BOOK has both order-book side keys."
+  (cl-check-type book (or null number list vector record))
+  (and (plist-member book :bids) (plist-member book :asks)))
+
+;; (financial-chart-depth--validate-order-book :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-depth--validate-order-book (book)
   "Signal unless BOOK has positive levels and a non-crossed best bid/ask."
+  (cl-check-type book (or null number list vector record))
   (unless (and (listp book) (proper-list-p book)
                (cl-evenp (length book))
-               (plist-member book :bids) (plist-member book :asks))
+               (financial-chart-depth--has-sides-p book))
     (financial-chart--invalid nil nil "not_an_order_book"
                               "order book must be a plist with :bids and :asks lists"))
   (dolist (side '(:bids :asks))
@@ -36,13 +51,15 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
         (financial-chart--invalid nil (substring (symbol-name side) 1) "not_a_list"
                                   "%s must be a list of (PRICE SIZE) pairs"
                                   (substring (symbol-name side) 1)))
-      (cl-loop for level in levels for index from 0
-               do (unless (and (listp level) (proper-list-p level)
+      (let ((index-cell (vector 0)))
+        (mapc (lambda (level)
+                (let ((index (aref index-cell 0)))
+                  (unless (and (listp level) (proper-list-p level)
                                (= (length level) 2))
                     (financial-chart-depth--invalid-level
                      (substring (symbol-name side) 1) index nil "invalid_level"
                      "expected (PRICE SIZE), got %S" level))
-               do (let ((price (car level))
+                  (let ((price (car level))
                         (size (cadr level)))
                     (unless (and (numberp price) (> price 0))
                       (financial-chart-depth--invalid-level
@@ -51,7 +68,10 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
                     (unless (and (numberp size) (> size 0))
                       (financial-chart-depth--invalid-level
                        (substring (symbol-name side) 1) index "size" "not_positive"
-                       "size must be a positive number, got %S" size))))))
+                       "size must be a positive number, got %S" size)))
+                  (aset index-cell 0 (1+ index))))
+              levels)
+        nil)))
   (let* ((bids (plist-get book :bids))
          (best-bid (car (financial-chart-depth--sorted-levels book :bids 1)))
          (best-ask (car (financial-chart-depth--sorted-levels book :asks 1))))
@@ -62,8 +82,12 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
        (car best-bid) (car best-ask)))
     t))
 
+;; (financial-chart-depth--sorted-levels :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil int)) mixed))
 (defun financial-chart-depth--sorted-levels (book side &optional limit)
   "Nearest levels on SIDE from BOOK, capped at LIMIT when non-nil."
+  (cl-check-type book (or null number list vector record))
+  (cl-check-type side (or null symbol string))
+  (cl-check-type limit (or null integer))
   (let* ((descending (eq side :bids))
          (levels (sort (copy-sequence (plist-get book side))
                        (lambda (a b)
@@ -73,25 +97,33 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
         (cl-subseq levels 0 (min limit (length levels)))
       levels)))
 
+;; (financial-chart-depth--cumulative-levels :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-depth--cumulative-levels (levels)
   "LEVELS in nearest-first order as (PRICE SIZE CUMULATIVE-SIZE) records."
-  (let ((total 0))
+  (cl-check-type levels (or null number list vector record))
+  (let ((total-cell (vector 0)))
     (mapcar (lambda (level)
-              (setq total (+ total (cadr level)))
-              (list (car level) (cadr level) total))
+              (aset total-cell 0 (+ (aref total-cell 0) (cadr level)))
+              (list (car level) (cadr level) (aref total-cell 0)))
             levels)))
 
+;; (financial-chart-depth--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-depth--values (data _props)
   "Every level price in order-book DATA, for summaries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar #'car (append (plist-get data :bids) (plist-get data :asks))))
 
+;; (financial-chart-depth--from-json :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-depth--from-json (data)
   "JSON-parsed {\"bids\": [[P, S] ...], \"asks\": [...]} as an order-book plist."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (append (when (assq 'bids data) (list :bids (alist-get 'bids data)))
           (when (assq 'asks data) (list :asks (alist-get 'asks data)))))
 
+;; (financial-chart-depth--to-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-depth--to-json (data)
   "Order-book DATA as a JSON object {\"bids\": [[P, S] ...], \"asks\": [...]}."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-flet ((levels (key) (apply #'vector (mapcar (lambda (l) (apply #'vector l))
                                                   (plist-get data key)))))
     (list (cons 'bids (levels :bids)) (cons 'asks (levels :asks)))))

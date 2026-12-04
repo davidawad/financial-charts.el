@@ -32,40 +32,60 @@
 (require 'financial-chart-eas-palette)
 (require 'financial-chart-overlay-indicators)
 
+;; (financial-chart-studies-ribbon-colors :: mixed)
 (defcustom financial-chart-studies-ribbon-colors '("#2962ff" "#e91e63")
   "First and last colour of a moving-average ribbon, fastest first."
   :type '(list string string)
   :group 'financial-chart-palette)
 
+;; (financial-chart-studies-rule-color :: mixed)
 (defvar financial-chart-studies-rule-color "#9e9e9e"
   "Colour of a study's reference levels.")
 
+;; (financial-chart-studies--colour :: (function ((or nil number)) mixed))
 (defun financial-chart-studies--colour (i)
   "Palette colour I."
+  (cl-check-type i (or null number))
   (nth (mod i (length financial-chart-palette)) financial-chart-palette))
 
+;; (financial-chart-studies--mix :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--mix (from to f)
   "The colour F of the way from hex FROM to hex TO."
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type f (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-flet ((rgb (hex) (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5))))
     (apply #'format "#%02x%02x%02x"
            (cl-mapcar (lambda (a b) (round (+ a (* f (- b a))))) (rgb from) (rgb to)))))
 
+;; (financial-chart-studies--line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--line (ctx output suffix &rest props)
   "A series item of CTX's indicator OUTPUT with id ID.SUFFIX and PROPS."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type suffix (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (append (list :indicator (symbol-name (plist-get ctx :indicator))
                 :params (vconcat (plist-get ctx :params)))
           (when output (list :output output))
           (list :id (if suffix (concat (plist-get ctx :id) "." suffix) (plist-get ctx :id)))
           props))
 
+;; (financial-chart-studies--id :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--id (ctx suffix)
   "The id of CTX's series SUFFIX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type suffix (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if suffix (concat (plist-get ctx :id) "." suffix) (plist-get ctx :id)))
 
 ;;; Overlays
 
+;; (financial-chart-studies--channel :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--channel (ctx outputs colour)
   "Upper, middle and lower OUTPUTS of CTX in COLOUR, the channel shaded."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type outputs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let ((`(,upper ,middle ,lower) outputs))
     (list :series (list (financial-chart-studies--line ctx upper "upper" :color colour :width 1)
                         (financial-chart-studies--line ctx middle "middle" :color colour :width 1
@@ -75,8 +95,10 @@
                                               (financial-chart-studies--id ctx "lower"))
                              :color colour :opacity 0.08)))))
 
+;; (financial-chart-studies-ichimoku :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-ichimoku (ctx)
   "Ichimoku in CTX: five lines, the cloud coloured by which span leads."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((up (plist-get ctx :up)) (down (plist-get ctx :down))
         ;; Explicit, so supplied "values" for the spans shift too.
         (shift (or (nth 3 (plist-get ctx :params)) 26)))
@@ -95,8 +117,10 @@
                                               (financial-chart-studies--id ctx "senkou-b"))
                              :above up :below down :opacity 0.15)))))
 
+;; (financial-chart-studies-vwap-bands :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-vwap-bands (ctx)
   "VWAP in CTX with each band pair, the inner band shaded most."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((colour (financial-chart-studies--colour 4))
          (ms (or (plist-get ctx :params) '(1 2)))
          (tags (mapcar (lambda (m) (format "%s" m)) ms)))
@@ -119,8 +143,10 @@
                                                                       (financial-chart-studies--id ctx (concat side inner)))
                                                               :color colour :opacity 0.05)))))))
 
+;; (financial-chart-studies-pivots :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-pivots (ctx)
   "Pivot points in CTX: P grey, resistances down-coloured, supports up."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series
         (cl-loop for (level colour dash) in `(("pp" ,(financial-chart-studies--colour 10) nil)
                                               ("r1" ,(plist-get ctx :down) nil)
@@ -133,8 +159,10 @@
                                                                 :color colour :width 1 :style "step")
                                  (when dash (list :dash dash))))))
 
+;; (financial-chart-studies-supertrend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-supertrend (ctx)
   "SuperTrend in CTX: the up and down legs, the gap to price shaded."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((up (plist-get ctx :up)) (down (plist-get ctx :down)))
     (list :series (list (financial-chart-studies--line ctx "supertrend-up" "up" :color up :width 2)
                         (financial-chart-studies--line ctx "supertrend-down" "down" :color down :width 2))
@@ -143,8 +171,10 @@
                        (list :between (vector "close" (financial-chart-studies--id ctx "down"))
                              :color down :opacity 0.1)))))
 
+;; (financial-chart-studies-psar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-psar (ctx)
   "Parabolic SAR dots in CTX, up-coloured under price and down-coloured over it."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((bars (plist-get ctx :bars))
          (sar (apply #'financial-chart-parabolic-sar bars (plist-get ctx :params)))
          (side (lambda (below)
@@ -155,8 +185,10 @@
                         (list :values (funcall side nil) :label "SAR above" :id (financial-chart-studies--id ctx "above")
                               :style "dots" :color (plist-get ctx :down))))))
 
+;; (financial-chart-studies-ribbon :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-ribbon (ctx)
   "A moving-average ribbon in CTX: one line per period, fast to slow."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let* ((params (plist-get ctx :params))
                (kind (if (stringp (car params)) (car params) "ema"))
                (periods (or (if (stringp (car params)) (cdr params) params) '(10 20 30 40 50 60)))
@@ -168,21 +200,26 @@
                                          :color (financial-chart-studies--mix from to (if (> n 1) (/ i (float (1- n))) 0))
                                          :width 1.2)))))
 
+;; (financial-chart-studies-range-52w :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-range-52w (ctx)
   "The 52-week high (up colour) and low (down colour) of CTX as dashed lines."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (list (financial-chart-studies--line ctx "range-high" "high" :color (plist-get ctx :up)
                                                      :width 1 :dash [6 3])
                       (financial-chart-studies--line ctx "range-low" "low" :color (plist-get ctx :down)
                                                      :width 1 :dash [6 3]))))
 
+;; (financial-chart-studies-squeeze-colors :: mixed)
 (defconst financial-chart-studies-squeeze-colors
   '(("squeeze-mom-pos-rising" . "#00bcd4") ("squeeze-mom-pos-falling" . "#2962ff")
     ("squeeze-mom-neg-falling" . "#ef5350") ("squeeze-mom-neg-rising" . "#fdd835"))
   "Carter's four momentum colours: cyan, blue, red, yellow.")
 
+;; (financial-chart-studies-squeeze :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-squeeze (ctx)
   "TTM Squeeze in CTX: the momentum histogram in Carter's four colours, and
 a dot on the zero line, down-coloured while the squeeze is on, up-coloured off."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (append
                  (cl-loop for (output . colour) in financial-chart-studies-squeeze-colors
                           collect (financial-chart-studies--line ctx output (substring output 8)
@@ -193,9 +230,11 @@ a dot on the zero line, down-coloured while the squeeze is on, up-coloured off."
                                                       :color (plist-get ctx :up))))
         :rules (list (list :y 0 :color financial-chart-studies-rule-color :dash [1 3]))))
 
+;; (financial-chart-studies-elder-impulse :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-elder-impulse (ctx)
   "Elder's impulse in CTX as a strip of dots.
 Bull is up-coloured, bear down-coloured and neutral blue."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (list (financial-chart-studies--line ctx "impulse-bull" "bull" :style "dots"
                                                      :color (plist-get ctx :up))
                       (financial-chart-studies--line ctx "impulse-neutral" "neutral" :style "dots"
@@ -206,8 +245,15 @@ Bull is up-coloured, bear down-coloured and neutral blue."
 
 ;;; Oscillators
 
+;; (financial-chart-studies--bands :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--bands (ctx line hi lo mid colour)
   "Rules at HI and LO (and MID) of CTX, the zone between, LINE's excursions."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type line (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type lo (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type mid (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((line (financial-chart-studies--id ctx line)))
     (list :rules (append (list (list :y hi :color financial-chart-studies-rule-color :dash [4 2])
                                (list :y lo :color financial-chart-studies-rule-color :dash [4 2]))
@@ -216,52 +262,72 @@ Bull is up-coloured, bear down-coloured and neutral blue."
                        (list :between (vector line hi) :above (plist-get ctx :up) :below "none" :opacity 0.35)
                        (list :between (vector line lo) :above "none" :below (plist-get ctx :down) :opacity 0.35)))))
 
+;; (financial-chart-studies--levels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--levels (ctx hi lo)
   "CTX's \"levels\" as (HI LO), defaulting to HI and LO."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type lo (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (plist-get ctx :levels) (list hi lo)))
 
+;; (financial-chart-studies--oscillator :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--oscillator (output hi lo &optional mid)
   "A study of one OUTPUT line between levels HI and LO (and MID)."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type lo (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type mid (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (lambda (ctx)
     (pcase-let ((`(,hi ,lo) (financial-chart-studies--levels ctx hi lo))
                 (colour (financial-chart-palette-home (symbol-name (plist-get ctx :indicator)))))
       (append (list :series (list (financial-chart-studies--line ctx output nil)))
               (financial-chart-studies--bands ctx nil hi lo mid (financial-chart-studies--colour colour))))))
 
+;; (financial-chart-studies-stochastic :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-stochastic (ctx)
   "Slow stochastic in CTX: %K and dashed %D between 80 and 20."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let ((`(,hi ,lo) (financial-chart-studies--levels ctx 80 20)))
     (append (list :series (list (financial-chart-studies--line ctx "stochastic-k" "k")
                                 (financial-chart-studies--line ctx "stochastic-d" "d" :dash [4 2]
                                                                :color (financial-chart-studies--colour 1))))
             (financial-chart-studies--bands ctx "k" hi lo nil (financial-chart-studies--colour 6)))))
 
+;; (financial-chart-studies-macd :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-macd (ctx)
   "MACD in CTX: the line, its signal and an up/down histogram on zero."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (list (financial-chart-studies--line ctx "macd-histogram" "histogram"
                                                      :above (plist-get ctx :up) :below (plist-get ctx :down))
                       (financial-chart-studies--line ctx "macd" "macd")
                       (financial-chart-studies--line ctx "macd-signal" "signal"))
         :rules (list (list :y 0 :color financial-chart-studies-rule-color :dash [1 3]))))
 
+;; (financial-chart-studies-adx :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-adx (ctx)
   "ADX in CTX with +DI up-coloured, -DI down-coloured and a 25 trend line."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (list (financial-chart-studies--line ctx "adx" "adx" :width 2)
                       (financial-chart-studies--line ctx "plus-di" "plus-di" :color (plist-get ctx :up) :width 1)
                       (financial-chart-studies--line ctx "minus-di" "minus-di" :color (plist-get ctx :down) :width 1))
         :rules (list (list :y (car (or (plist-get ctx :levels) '(25)))
                            :color financial-chart-studies-rule-color :dash [4 2]))))
 
+;; (financial-chart-studies-aroon :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-aroon (ctx)
   "Aroon up (up colour) and down (down colour) between 70 and 30."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let ((`(,hi ,lo) (financial-chart-studies--levels ctx 70 30)))
     (list :series (list (financial-chart-studies--line ctx "aroon-up" "up" :color (plist-get ctx :up))
                         (financial-chart-studies--line ctx "aroon-down" "down" :color (plist-get ctx :down)))
           :rules (cl-loop for (y dash) in `((,hi [4 2]) (,lo [4 2]) (50 [1 3]))
                           collect (list :y y :color financial-chart-studies-rule-color :dash dash)))))
 
+;; (financial-chart-studies--zero-line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--zero-line (output &optional shade)
   "A study of OUTPUT around a zero rule; SHADE fills it up/down from zero."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type shade (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (lambda (ctx)
     (append (list :series (list (financial-chart-studies--line ctx output nil))
                   :rules (list (list :y 0 :color financial-chart-studies-rule-color :dash [1 3])))
@@ -269,10 +335,13 @@ Bull is up-coloured, bear down-coloured and neutral blue."
               (list :fills (list (list :between (vector (plist-get ctx :id) 0) :opacity 0.25
                                        :above (plist-get ctx :up) :below (plist-get ctx :down))))))))
 
+;; (financial-chart-studies--plain :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--plain (output)
   "A study drawing OUTPUT alone."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (lambda (ctx) (list :series (list (financial-chart-studies--line ctx output nil)))))
 
+;; (financial-chart-studies :: mixed)
 (defconst financial-chart-studies
   `(("ichimoku" price ichimoku financial-chart-studies-ichimoku
      "Tenkan, kijun, chikou and senkou A/B spans 26 bars ahead, the cloud coloured by which leads")

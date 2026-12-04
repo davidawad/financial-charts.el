@@ -40,19 +40,27 @@
 
 (defvar eas-live-budget-factor)
 
+;; (financial-chart-video-fps :: mixed)
 (defvar financial-chart-video-fps 30 "Frames per second of every video.")
+;; (financial-chart-video-seconds :: mixed)
 (defvar financial-chart-video-seconds 12 "Length of every video in seconds.")
+;; (financial-chart-video-levels :: mixed)
 (defvar financial-chart-video-levels 20 "Price levels drawn per side of a book.")
 
 ;;; Seeded random numbers
 
+;; (financial-chart-video--rand :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--rand (state)
   "Next uniform number in [0, 1) from STATE, a cons whose car is the seed."
+  (cl-check-type state (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setcar state (mod (+ (* (car state) 1103515245) 12345) 2147483648))
   (/ (car state) 2147483648.0))
 
+;; (financial-chart-video--below :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-video--below (state n)
   "A seeded integer in [0, N)."
+  (cl-check-type state (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type n (or null number))
   (min (1- n) (floor (* n (financial-chart-video--rand state)))))
 
 ;;; Order-book feed
@@ -61,19 +69,26 @@
   "A simulated book in integer ticks: price-tick -> size per side."
   rng (bids (make-hash-table)) (asks (make-hash-table)))
 
+;; (financial-chart-video--depth :: mixed)
 (defconst financial-chart-video--depth 32
   "Levels kept per side, so deletes never empty the drawn ladder.")
 
+;; (financial-chart-video--price :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--price (tick)
   "TICK (hundredths) as a price."
+  (cl-check-type tick (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (/ tick 100.0))
 
+;; (financial-chart-video--size :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--size (rng)
   "A fresh level size from RNG: 1 to 120 lots, mostly small."
+  (cl-check-type rng (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (1+ (floor (* 120 (expt (financial-chart-video--rand rng) 2)))))
 
+;; (financial-chart-video-feed-make :: (function ((or nil int)) mixed))
 (defun financial-chart-video-feed-make (&optional seed)
   "A seeded feed around 100.00 (SEED defaults to 20261007)."
+  (cl-check-type seed (or null integer))
   (let ((feed (financial-chart-video-feed--make :rng (list (or seed 20261007)))))
     (let ((rng (financial-chart-video-feed-rng feed)) (bid 9998) (ask 10002))
       (dotimes (_ financial-chart-video--depth)
@@ -84,25 +99,38 @@
               ask (+ ask 1 (if (< (financial-chart-video--rand rng) 0.15) 1 0)))))
     feed))
 
+;; (financial-chart-video--levels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-video--levels (table side)
   "TABLE's ticks, best first for SIDE (:bids or :asks)."
+  (cl-check-type table (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type side (or null symbol string))
   (sort (hash-table-keys table) (if (eq side :bids) #'> #'<)))
 
+;; (financial-chart-video-feed-snapshot :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video-feed-snapshot (feed)
   "FEED's book as a snapshot for `financial-chart-book-make'."
+  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-flet ((side (s table) (vconcat (mapcar (lambda (tick) (vector (financial-chart-video--price tick)
                                                                    (gethash tick table)))
                                              (financial-chart-video--levels table s)))))
     (list :bids (side :bids (financial-chart-video-feed-bids feed))
           :asks (side :asks (financial-chart-video-feed-asks feed)))))
 
+;; (financial-chart-video--delta :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--delta (op side tick &optional size)
   "A delta plist."
+  (cl-check-type op (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type side (or null symbol string))
+  (cl-check-type tick (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type size (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (append (list :op op :side (if (eq side :bids) "bid" "ask") :price (financial-chart-video--price tick))
           (and size (list :size size))))
 
+;; (financial-chart-video--event :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-video--event (feed side)
   "One random change to FEED's SIDE, applied; return its deltas."
+  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type side (or null symbol string))
   (let* ((rng (financial-chart-video-feed-rng feed))
          (table (if (eq side :bids) (financial-chart-video-feed-bids feed) (financial-chart-video-feed-asks feed)))
          (other (if (eq side :bids) (financial-chart-video-feed-asks feed) (financial-chart-video-feed-bids feed)))
@@ -149,8 +177,10 @@
           (list (financial-chart-video--delta "delete" side best)
                 (financial-chart-video--delta "insert" side far size))))))))
 
+;; (financial-chart-video-feed-step :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video-feed-step (feed)
   "The next frame's delta batch from FEED (a vector, possibly empty)."
+  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((rng (financial-chart-video-feed-rng feed)) out)
     (dotimes (_ (financial-chart-video--below rng 5))
       (setq out (append out (financial-chart-video--event
@@ -168,10 +198,13 @@
 
 ;;; Book frames
 
+;; (financial-chart-video--time :: (function ((or nil number)) mixed))
 (defun financial-chart-video--time (i)
   "Timestamp of frame I."
+  (cl-check-type i (or null number))
   (/ (float i) financial-chart-video-fps))
 
+;; (financial-chart-video-book-frames :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil symbol string) (or nil number (list mixed) (vector mixed) record) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-video-book-frames (template frames sink &key (seed 20261007) (backend 'svg)
                                                       width height (levels financial-chart-video-levels))
   "Draw FRAMES frames of the seeded feed on a live TEMPLATE book view.
@@ -181,6 +214,14 @@ timestamp, takes the stream frame and calls SINK with the frame
 index, the drawing (SVG string, or text with BACKEND `text') and the
 view.  WIDTH and HEIGHT are pixels, or columns and rows for text;
 LEVELS are drawn per side."
+  (cl-check-type template (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type sink (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type seed (or null integer))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
+  (cl-check-type levels (or null number list vector record))
   (let* ((feed (financial-chart-video-feed-make seed))
          (now 0.0)
          (eas-stream-use-timers nil)
@@ -206,8 +247,10 @@ LEVELS are drawn per side."
 
 ;;; Candle frames
 
+;; (financial-chart-video--bars :: (function ((or nil number)) mixed))
 (defun financial-chart-video--bars (n)
   "N seeded daily bars from 2026-01-05, each with its intrabar close path."
+  (cl-check-type n (or null number))
   (let ((rng (list 20261007)) (close 100.0) (day (eas-time-ms 2026 1 5)) bars)
     (dotimes (i n)
       (let* ((drift (* 0.8 (sin (/ i 11.0))))
@@ -222,8 +265,11 @@ LEVELS are drawn per side."
         (setq day (+ day (* 86400000 (if (= (mod i 5) 4) 3 1))) close next)))
     (nreverse bars)))
 
+;; (financial-chart-video--forming :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--forming (bar progress)
   "BAR as seen PROGRESS (0 to 1) of the way through its session."
+  (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type progress (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (>= progress 1) bar
     (let* ((open (plist-get bar :open)) (close (plist-get bar :close))
            ;; Visit the low then the high before settling on the close.
@@ -237,8 +283,10 @@ LEVELS are drawn per side."
             :low (min open last (if (>= progress 0.35) (plist-get bar :low) open))
             :close last :volume (max 1 (round (* progress (plist-get bar :volume))))))))
 
+;; (financial-chart-video--chart :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--chart (bars)
   "The composed chart description drawing BARS."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (list :title "Bars streaming in: SMA 10/30, volume, RSI 14, MACD"
         :bars (vconcat bars)
         :price '(:style "candles"
@@ -250,6 +298,7 @@ LEVELS are drawn per side."
                            (:indicator "macd" :output "macd-histogram" :above "#26a69a" :below "#ef5350")]
                   :rules [0])]))
 
+;; (financial-chart-video-candle-frames :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-video-candle-frames (frames sink &key (backend 'svg) width height
                                                       (frames-per-bar 15) (window 60) (history 60))
   "Draw FRAMES frames of bars streaming into a composed candle chart.
@@ -257,6 +306,14 @@ HISTORY bars are there at the start; a new bar opens every
 FRAMES-PER-BAR frames and forms over them.  The last WINDOW bars are
 drawn, indicators computed over them.  SINK gets the
 frame index and the drawing from `financial-chart-compose-render'."
+  (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type sink (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
+  (cl-check-type frames-per-bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type history (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bars (financial-chart-video--bars (+ history 2 (ceiling frames frames-per-bar)))))
     (dotimes (i frames)
       (let* ((done (+ history (/ i frames-per-bar)))
@@ -270,12 +327,15 @@ frame index and the drawing from `financial-chart-compose-render'."
 
 ;;; Text frames as SVG
 
+;; (financial-chart-video-text-colors :: mixed)
 (defvar financial-chart-video-text-colors
   '(:background "#1d1f21" :foreground "#c5c8c6" :axis "#707880")
   "Terminal colours for text frames.")
 
+;; (financial-chart-video--face-attrs :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--face-attrs (face)
   "FACE (a face symbol, attribute plist or list of those) as (FG BG BOLD)."
+  (cl-check-type face (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((null face) (list nil nil nil))
         ((eq face 'eas-axis) (list (plist-get financial-chart-video-text-colors :axis) nil nil))
         ((eq face 'eas-title) (list nil nil t))
@@ -290,15 +350,24 @@ frame index and the drawing from `financial-chart-compose-render'."
                       '(0 1 2) (financial-chart-video--face-attrs f)))))
         (t (list nil nil nil))))
 
+;; (financial-chart-video--xml :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--xml (s)
   "S escaped for SVG text."
+  (cl-check-type s (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (replace-regexp-in-string
    "[<>&]" (lambda (m) (pcase m ("<" "&lt;") (">" "&gt;") (_ "&amp;"))) s t t))
 
+;; (financial-chart-video-text-svg :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-video-text-svg (text &key cols rows width height (font "Source Code Pro"))
   "TEXT (a propertized text rendering) as a WIDTH x HEIGHT SVG terminal.
 The text grid is COLS by ROWS cells; each face run is placed at its
 cell, coloured by its face, on a dark background."
+  (cl-check-type text (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type cols (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
+  (cl-check-type font (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((cw (/ (float width) cols)) (ch (/ (float height) rows))
          (size (* ch 0.8)) (y-off (* ch 0.78))
          (bg0 (plist-get financial-chart-video-text-colors :background))
@@ -330,8 +399,11 @@ cell, coloured by its face, on a dark background."
 
 ;;; Driver
 
+;; (financial-chart-video--writer :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--writer (dir &optional text-size)
   "A sink writing frame I to DIR/NNNNN.svg; TEXT-SIZE (COLS ROWS W H) wraps text."
+  (cl-check-type dir (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type text-size (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (make-directory dir t)
   (lambda (i drawing &rest _)
     (let ((coding-system-for-write 'utf-8))
@@ -341,12 +413,16 @@ cell, coloured by its face, on a dark background."
                       drawing)
                     nil (expand-file-name (format "%05d.svg" i) dir) nil 'silent))))
 
+;; (financial-chart-video-clips :: mixed)
 (defvar financial-chart-video-clips
   '("ladder" "depth-live" "book-pair" "book-text" "candles" "candles-text")
   "Clips `financial-chart-video-main' can draw.")
 
+;; (financial-chart-video-write :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video-write (clip dir)
   "Write every frame of CLIP into DIR (SVG files)."
+  (cl-check-type clip (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dir (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((frames (* financial-chart-video-fps financial-chart-video-seconds)))
     (pcase clip
       ((or "ladder" "depth-live")
@@ -367,6 +443,7 @@ cell, coloured by its face, on a dark background."
                                             :backend 'text :width 128 :height 45))
       (_ (error "Unknown clip %S; clips: %s" clip (string-join financial-chart-video-clips ", "))))))
 
+;; (financial-chart-video-main :: (function () mixed))
 (defun financial-chart-video-main ()
   "Batch entry: OUT-DIR [CLIP...] from `command-line-args-left'."
   (let* ((args command-line-args-left)

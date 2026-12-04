@@ -55,8 +55,11 @@
 (require 'financial-chart-frontier)
 (require 'financial-chart-eas-readout)
 
+;; (financial-chart-eas--validate :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--validate (shape data)
   "Validate DATA with SHAPE's financial-chart validator, failing as eas data."
+  (cl-check-type shape (or null symbol string function))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((validator (plist-get (alist-get shape financial-chart-shapes) :validator)))
     (condition-case err
         (when (and data validator) (funcall validator data))
@@ -66,8 +69,11 @@
                        :index (plist-get props :index) :field (plist-get props :field)
                        :shape (symbol-name shape)))))))
 
+;; (financial-chart-eas--series-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--series-rows (series &rest extra)
   "Lower SERIES to rows (:x X :y Y . EXTRA); bare numbers get their index as X."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type extra (or null list hash-table vector string symbol))
   (let ((index -1) rows)
     (seq-doseq (point series)
       (setq index (1+ index))
@@ -76,9 +82,13 @@
               rows)))
     (nreverse rows)))
 
+;; (financial-chart-eas--adapter :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defmacro financial-chart-eas--adapter (shape doc &rest lower)
   "Register an eas adapter for SHAPE with DOC; LOWER uses `data'."
   (declare (indent 2))
+  (cl-check-type shape (or null symbol string function))
+  (cl-check-type doc (or null string))
+  (cl-check-type lower (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   `(eas-register-adapter
     ,(symbol-name shape) :doc ,doc
     :example (plist-get (alist-get ',shape financial-chart-shapes) :example)
@@ -156,8 +166,12 @@
 
 ;;; indicator transform
 
+;; (financial-chart-eas--pick-output :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-eas--pick-output (outputs output name)
   "The OUTPUTS entry named OUTPUT (else the first) of indicator NAME."
+  (cl-check-type outputs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (if (not (and output (not (equal output ""))))
       (car outputs)
     (or (cl-find output outputs :key (lambda (o) (format "%s" (plist-get o :name)))
@@ -167,8 +181,11 @@
                             (mapconcat (lambda (o) (format "%s" (plist-get o :name))) outputs ", "))
                     :transform "indicator" :indicator (symbol-name name) :field output))))
 
+;; (financial-chart-eas--indicator :: (function ((or nil number (list mixed) (vector mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas--indicator (rows params)
   "Add indicator PARAMS's output columns to bar ROWS."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
   (let* ((name (intern (plist-get params :name)))
          (as (or (plist-get params :as) (plist-get params :name)))
          (bars (append rows nil))
@@ -207,8 +224,11 @@
 
 ;;; values transform
 
+;; (financial-chart-eas--values :: (function ((or nil number (list mixed) (vector mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas--values (rows params)
   "Add PARAMS's :values, one per row, to ROWS as column :as."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
   (let ((values (plist-get params :values))
         (key (eas-key (plist-get params :as))))
     (unless (= (length values) (length rows))
@@ -227,10 +247,13 @@
 
 ;;; volume-profile transform
 
+;; (financial-chart-eas--volume-profile :: (function ((or nil number (list mixed) (vector mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas--volume-profile (rows params)
   "Replace bar ROWS by one row per price level of PARAMS's :bins.
 Each row is {bin, low, high, volume, poc, last_close}; poc marks the
 level with the most volume."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
   (let ((profile (condition-case err
                      (financial-chart-volume-profile (append rows nil) (plist-get params :bins))
                    (financial-chart-error
@@ -253,11 +276,13 @@ level with the most volume."
 
 ;;; templates
 
+;; (financial-chart-eas-templates-root :: mixed)
 (defconst financial-chart-eas-templates-root
   (expand-file-name "templates" financial-chart-root)
   "financial-chart's templates directory (ohlc, panes, depth, payoff, ...).
 The generic ones (line, bars, area, ...) ship with eas.el itself.")
 
+;; (financial-chart-eas-template-directory :: mixed)
 (defconst financial-chart-eas-template-directory
   (expand-file-name "financial" financial-chart-eas-templates-root)
   "Templates that need financial-chart's domain transforms.")

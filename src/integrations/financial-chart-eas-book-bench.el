@@ -31,15 +31,21 @@
 (require 'cl-lib)
 (require 'financial-chart-eas-book)
 
+;; (financial-chart-book-bench-snapshot :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book-bench-snapshot (levels)
   "A book of LEVELS bids and asks a cent apart around 100."
+  (cl-check-type levels (or null number list vector record))
   (list :bids (vconcat (cl-loop for i below levels
                                 collect (vector (- 99.99 (* 0.01 i)) (+ 1 (% (* 7 i) 13)))))
         :asks (vconcat (cl-loop for i below levels
                                 collect (vector (+ 100.01 (* 0.01 i)) (+ 1 (% (* 5 i) 11)))))))
 
+;; (financial-chart-book-bench--deltas :: (function ((or nil number (list mixed) (vector mixed) record) (or nil int) (or nil int)) mixed))
 (defun financial-chart-book-bench--deltas (levels count seed)
   "COUNT size updates within the nearest LEVELS of each side, from SEED."
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type count (or null integer))
+  (cl-check-type seed (or null integer))
   (let ((state seed) out)
     (dotimes (_ count)
       (setq state (% (+ (* state 1103515245) 12345) 2147483648))
@@ -51,15 +57,24 @@
               out)))
     (vconcat out)))
 
+;; (financial-chart-book-bench--size :: (function ((or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book-bench--size (backend levels)
   "The view size for BACKEND with LEVELS per side."
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type levels (or null number list vector record))
   (if (eq backend 'text) '(:cols 100 :rows 40)
     (cons 640 (max 360 (* 6 (1+ (* 2 levels)))))))
 
+;; (financial-chart-book-bench-one :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed) hash-table) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-book-bench-one (levels backend template &key (frames 20) (deltas 10))
   "Time FRAMES frames of DELTAS updates on a LEVELS book in TEMPLATE on BACKEND.
 Return (:levels :backend :template :rows :apply :push :draw :frame :worst
 :fps), times in milliseconds per frame."
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type template (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((clock 0.0)
          (eas-stream-clock (lambda () clock))
          (eas-stream-use-timers nil)
@@ -95,17 +110,24 @@ Return (:levels :backend :template :rows :apply :push :draw :frame :worst
             :worst (/ (round (* 10000 worst)) 10.0)
             :fps (if (> frame 0) (floor (/ 1.0 frame)) :null)))))
 
+;; (financial-chart-book-bench :: (function ((or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed) hash-table) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-book-bench (&key (levels '(50 100 200)) (backends '(svg text))
                                            (templates financial-chart-book-templates)
                                            (frames 20) (deltas 10))
   "`financial-chart-book-bench-one' over LEVELS, BACKENDS and TEMPLATES.
 FRAMES and DELTAS are passed through."
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type backends (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type templates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-loop for n in levels
            nconc (cl-loop for backend in backends
                           nconc (cl-loop for template in templates
                                          collect (financial-chart-book-bench-one
                                                   n backend template :frames frames :deltas deltas)))))
 
+;; (financial-chart-book-bench-soak :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed) hash-table) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-book-bench-soak (levels backend template &key (seconds 3.0) (hz 50) (deltas 5))
   "Feed a LEVELS book in TEMPLATE on BACKEND HZ delta batches a second.
 For SECONDS with real timers, as a live feed would.  A 10 ms probe
@@ -113,6 +135,12 @@ timer measures how late Emacs runs it: the worst lateness is how long
 the book can keep Emacs from other work.  Return (:levels :backend
 :template :max-fps :pushes :frames :fps :busy :probe-worst), busy as
 the fraction of wall time spent in frames and probe-worst in ms."
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type template (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type seconds (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hz (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((view (financial-chart-book-open (financial-chart-book-bench-snapshot levels)
                                           :template template :levels levels :target backend
                                           :size (financial-chart-book-bench--size backend levels)))
@@ -163,6 +191,7 @@ the fraction of wall time spent in frames and probe-worst in ms."
             :busy (/ (round (* 100 (/ busy wall))) 100.0)
             :probe-worst (round (* 1000 worst))))))
 
+;; (financial-chart-book-bench-soak-report :: (function () mixed))
 (defun financial-chart-book-bench-soak-report ()
   "Print `financial-chart-book-bench-soak' over 50/100/200 levels as Markdown."
   (princ "| levels/side | backend | template | cap fps | delta batches | frames | fps | busy | worst probe delay ms |\n")
@@ -176,6 +205,7 @@ the fraction of wall time spent in frames and probe-worst in ms."
                          (plist-get r :frames) (plist-get r :fps) (plist-get r :busy)
                          (plist-get r :probe-worst))))))))
 
+;; (financial-chart-book-bench-report :: (function () mixed))
 (defun financial-chart-book-bench-report ()
   "Print `financial-chart-book-bench' as a Markdown table."
   (garbage-collect)

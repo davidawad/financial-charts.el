@@ -39,33 +39,46 @@
 (require 'financial-chart-momentum)
 (require 'financial-chart-volatility)
 
+;; (financial-chart-setups--period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-setups--period (value default name)
   "VALUE (or DEFAULT when nil) as a positive integer called NAME."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (let ((value (or value default)))
     (unless (and (integerp value) (> value 0))
       (signal 'financial-chart-invalid-indicator
               (list (format "%s must be a positive integer, got %S" name value))))
     value))
 
+;; (financial-chart-setups--positive :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-setups--positive (value default name)
   "VALUE (or DEFAULT when nil) as a positive number called NAME."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (let ((value (or value default)))
     (unless (and (numberp value) (> value 0))
       (signal 'financial-chart-invalid-indicator
               (list (format "%s must be a positive number, got %S" name value))))
     value))
 
+;; (financial-chart-setups--closes :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--closes (bars)
   "The numeric closes of BARS, nil where missing."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (b) (let ((c (plist-get b :close))) (and (numberp c) c))) bars))
 
 ;;; Wilder RSI
 
+;; (financial-chart-wilder-rsi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-wilder-rsi (bars &optional period)
   "Wilder's RSI of BARS' closes over PERIOD (14) bars.
 The first average gain and loss are simple means of the first PERIOD
 changes; each later one is (previous x (PERIOD - 1) + current) / PERIOD.
 RSI is 100 when the average loss is zero.  A missing close restarts it."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (financial-chart-setups--period period 14 "period"))
          (previous nil) (gain nil) (loss nil) (seed nil) result)
     (dolist (close (financial-chart-setups--closes bars))
@@ -89,10 +102,13 @@ RSI is 100 when the average loss is zero.  A missing close restarts it."
 
 ;;; Force index
 
+;; (financial-chart-force-index :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-force-index (bars &optional period)
   "Elder's force index of BARS: the PERIOD (13) EMA of (close - previous
 close) x volume.  PERIOD 2 is the short-term form, 13 the intermediate.
 A bar without a volume or a close has no value."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (financial-chart-setups--period period 13 "period"))
          (previous nil)
          (raw (mapcar (lambda (b)
@@ -104,9 +120,12 @@ A bar without a volume or a close has no value."
 
 ;;; 52-week range
 
+;; (financial-chart-range-52w :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-range-52w (bars &optional period)
   "Highest high and lowest low of the last PERIOD (252) bars of BARS.
 Until PERIOD bars exist the window is the bars so far."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (financial-chart-setups--period period 252 "period"))
          (v (vconcat bars)) (highs nil) (lows nil))
     (dotimes (i (length v))
@@ -118,14 +137,17 @@ Until PERIOD bars exist the window is the bars so far."
 
 ;;; TTM Squeeze
 
+;; (financial-chart-setups--linreg-end :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--linreg-end (ys)
   "The least-squares line through YS (x = 0..n-1) evaluated at its last x."
+  (cl-check-type ys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (length ys)) (xm (/ (1- n) 2.0)) (ym (/ (apply #'+ ys) (float n)))
          (sxx (cl-loop for i from 0 below n sum (expt (- i xm) 2)))
          (sxy (cl-loop for y in ys for i from 0 sum (* (- i xm) (- y ym))))
          (slope (if (zerop sxx) 0.0 (/ sxy sxx))))
     (+ ym (* slope (- (1- n) xm)))))
 
+;; (financial-chart-ttm-squeeze :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-ttm-squeeze (bars &optional period bb-multiplier kc-multiplier)
   "Carter's squeeze of BARS over PERIOD (20) bars.
 Bollinger Bands (PERIOD, BB-MULTIPLIER 2 population deviations) against
@@ -138,6 +160,10 @@ squeeze-kc-upper and -lower, squeeze-on and squeeze-off (0.0 on the
 bars in that state, else nil, to draw as dots on a zero line),
 squeeze-momentum and the same momentum split by sign and slope:
 squeeze-mom-pos-rising, -pos-falling, -neg-falling, -neg-rising."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type bb-multiplier (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type kc-multiplier (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((period (financial-chart-setups--period period 20 "period"))
          (bb-m (financial-chart-setups--positive bb-multiplier 2.0 "bb-multiplier"))
          (kc-m (financial-chart-setups--positive kc-multiplier 1.5 "kc-multiplier"))
@@ -188,6 +214,7 @@ squeeze-mom-pos-rising, -pos-falling, -neg-falling, -neg-rising."
 
 ;;; Elder impulse
 
+;; (financial-chart-elder-impulse :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-elder-impulse (bars &optional ema-period fast slow signal)
   "Elder's impulse system of BARS.
 A bar is bullish when both the EMA-PERIOD (13) EMA of the close and the
@@ -195,6 +222,11 @@ MACD (FAST 12, SLOW 26, SIGNAL 9) histogram are above their previous
 values, bearish when both are below, else neutral.  Outputs
 impulse-bull, impulse-neutral and impulse-bear: 0.0 on the bars in that
 state, else nil (dots on a strip); nil everywhere a slope is unknown."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type ema-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type fast (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type slow (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type signal (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((ema-period (financial-chart-setups--period ema-period 13 "ema-period"))
          (ema (financial-chart--volatility-ema (financial-chart-setups--closes bars) ema-period))
          (hist (plist-get (nth 2 (financial-chart-macd bars fast slow signal)) :values))

@@ -31,32 +31,47 @@
 (require 'financial-chart-indicator-api)
 (require 'financial-chart-volatility)
 
+;; (financial-chart-overlay--fail :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-overlay--fail (format-string &rest args)
   "Signal `financial-chart-invalid-indicator' with FORMAT-STRING and ARGS."
+  (cl-check-type format-string (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (signal 'financial-chart-invalid-indicator (list (apply #'format format-string args))))
 
+;; (financial-chart-overlay--period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-overlay--period (value default name)
   "VALUE (or DEFAULT when nil) checked as a positive integer called NAME."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (let ((value (or value default)))
     (unless (and (integerp value) (> value 0))
       (financial-chart-overlay--fail "%s must be a positive integer, got %S" name value))
     value))
 
+;; (financial-chart-overlay--positive :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-overlay--positive (value default name)
   "VALUE (or DEFAULT when nil) checked as a non-negative number called NAME."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (let ((value (or value default)))
     (unless (and (numberp value) (>= value 0))
       (financial-chart-overlay--fail "%s must be a non-negative number, got %S" name value))
     value))
 
+;; (financial-chart-overlay--midpoints :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-overlay--midpoints (bars period)
   "Midpoint of the highest high and lowest low of BARS over PERIOD bars."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (cl-mapcar (lambda (hi lo) (and hi lo (/ (+ hi lo) 2.0)))
              (financial-chart--volatility-extreme bars :high period #'max)
              (financial-chart--volatility-extreme bars :low period #'min)))
 
 ;;; Ichimoku
 
+;; (financial-chart-ichimoku :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-ichimoku (bars &optional tenkan kijun senkou displacement)
   "Ichimoku Kinko Hyo of BARS.
 TENKAN (9), KIJUN (26) and SENKOU (52) are the conversion, base and
@@ -65,6 +80,11 @@ highest high and lowest low.  Senkou A is the mean of tenkan and kijun.
 Values align with the bars they are computed from: the two senkou
 spans carry :shift DISPLACEMENT (26), drawn that many bars later, and
 chikou (the close) :shift -DISPLACEMENT, drawn that many bars earlier."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type tenkan (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type kijun (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type senkou (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type displacement (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((tenkan (financial-chart-overlay--period tenkan 9 "tenkan"))
          (kijun (financial-chart-overlay--period kijun 26 "kijun"))
          (senkou (financial-chart-overlay--period senkou 52 "senkou"))
@@ -85,10 +105,14 @@ chikou (the close) :shift -DISPLACEMENT, drawn that many bars earlier."
 
 ;;; Envelopes
 
+;; (financial-chart-envelopes :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-envelopes (bars &optional period percent)
   "Moving-average envelopes of BARS' closes.
 The middle is the PERIOD-bar (20) simple average; the bands sit PERCENT
 \(2.5) percent above and below it."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type percent (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((period (financial-chart-overlay--period period 20 "period"))
          (percent (financial-chart-overlay--positive percent 2.5 "percent"))
          (closes (mapcar (lambda (b) (plist-get b :close)) bars))
@@ -104,12 +128,15 @@ The middle is the PERIOD-bar (20) simple average; the bands sit PERCENT
 
 ;;; VWAP bands
 
+;; (financial-chart-vwap-bands :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-vwap-bands (bars &rest multipliers)
   "Cumulative VWAP of BARS with deviation bands at MULTIPLIERS (1 and 2).
 Each bar's typical price (high+low+close)/3 is weighted by its volume;
 the deviation is the volume-weighted standard deviation of typical
 price about the VWAP so far.  A bar without volume has no value and
 does not count.  Outputs: vwap, then vwap-upper-M and vwap-lower-M."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type multipliers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((multipliers (or multipliers '(1 2)))
         (pv 0.0) (pv2 0.0) (vol 0.0) vwaps devs)
     (dolist (m multipliers)
@@ -139,11 +166,17 @@ does not count.  Outputs: vwap, then vwap-upper-M and vwap-lower-M."
 
 ;;; Pivot points
 
+;; (financial-chart-pivot-methods :: mixed)
 (defconst financial-chart-pivot-methods '("classic" "fibonacci" "woodie" "camarilla")
   "Pivot point formulas `financial-chart-pivot-points' knows.")
 
+;; (financial-chart-pivot-levels :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-pivot-levels (method high low close)
   "Pivot levels (PP R1 R2 R3 S1 S2 S3) by METHOD from HIGH, LOW and CLOSE."
+  (cl-check-type method (or null symbol string))
+  (cl-check-type high (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type low (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type close (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((range (- high low)))
     (pcase method
       ("classic"
@@ -166,8 +199,10 @@ does not count.  Outputs: vwap, then vwap-upper-M and vwap-lower-M."
       (_ (financial-chart-overlay--fail "Unknown pivot method %S; methods: %s" method
                                         (mapconcat #'identity financial-chart-pivot-methods ", "))))))
 
+;; (financial-chart-pivot--auto-period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-pivot--auto-period (bars)
   "The pivot period for BARS: day intraday, month daily, year beyond, else 20."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((times (mapcar (lambda (b) (plist-get b :time)) bars))
          (gaps (and (cl-every #'numberp times)
                     (sort (cl-loop for (a b) on times while b collect (- b a)) #'<)))
@@ -177,8 +212,12 @@ does not count.  Outputs: vwap, then vwap-upper-M and vwap-lower-M."
           ((< gap (* 7 86400000)) "month")
           (t "year"))))
 
+;; (financial-chart-pivot--key :: (function ((or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-pivot--key (period time index)
   "The PERIOD bucket of a bar at TIME (epoch ms) and INDEX."
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
   (if (integerp period) (/ index period)
     (unless (numberp time)
       (financial-chart-overlay--fail "Pivot period %S needs bars with a numeric time; use a bar count" period))
@@ -191,6 +230,7 @@ does not count.  Outputs: vwap, then vwap-upper-M and vwap-lower-M."
         ("month" (+ (* 12 (decoded-time-year decoded)) (decoded-time-month decoded)))
         (_ (decoded-time-year decoded))))))
 
+;; (financial-chart-pivot-points :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil int string symbol)) mixed))
 (defun financial-chart-pivot-points (bars &optional method period)
   "Pivot points of BARS by METHOD over PERIOD.
 METHOD is classic (default), fibonacci, woodie or camarilla.  PERIOD is
@@ -199,6 +239,9 @@ default: day for intraday bars, month for daily, year beyond; 20 bars
 without times).  Every bar of a period gets the levels computed from
 the previous period's high, low and last close; the first period has
 none.  Outputs pivot-pp, pivot-r1..r3 and pivot-s1..s3."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type method (or null symbol string))
+  (cl-check-type period (or null integer string symbol))
   (let* ((method (or method "classic"))
          (period (if (member period '(nil "auto")) (financial-chart-pivot--auto-period bars) period))
          (levels nil) (key nil) prev-levels high low close)
@@ -223,6 +266,7 @@ none.  Outputs pivot-pp, pivot-r1..r3 and pivot-s1..s3."
 
 ;;; SuperTrend
 
+;; (financial-chart-supertrend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-supertrend (bars &optional period multiplier)
   "SuperTrend of BARS: an ATR trailing stop that flips with the trend.
 PERIOD (10) is the Wilder ATR period and MULTIPLIER (3) its width
@@ -230,6 +274,9 @@ around (high+low)/2.  The lower band only rises and the upper band only
 falls while price stays inside them; a close through the active band
 flips the trend.  Outputs supertrend (the active band), supertrend-up
 \(the band while rising, else nil) and supertrend-down."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type multiplier (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((period (financial-chart-overlay--period period 10 "period"))
          (multiplier (financial-chart-overlay--positive multiplier 3 "multiplier"))
          (atr (financial-chart-atr bars period))

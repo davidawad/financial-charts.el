@@ -15,8 +15,10 @@
 (require 'financial-chart-eas)
 (require 'eas)
 
+;; (financial-chart-risk-contribution--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-risk-contribution--validate (data)
   "Signal unless DATA is a portfolio total and signed contribution rows."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (proper-list-p data) (cl-evenp (length data))
                (keywordp (car data)) (plist-member data :portfolio-vol)
                (plist-member data :contributions))
@@ -56,20 +58,27 @@
                                 sum total)))
   t)
 
+;; (financial-chart-risk-contribution--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-risk-contribution--values (data _props)
   "Every signed contribution in DATA, for explain and SVG provenance."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (row) (plist-get row :contribution))
           (plist-get data :contributions)))
 
+;; (financial-chart-risk-contribution--check :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-risk-contribution--check (_data props)
   "Check DATA's grouping property in PROPS."
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let ((by (or (plist-get props :by) 'name)))
     (unless (memq by '(name class factor))
       (financial-chart--invalid nil "by" "invalid_group"
                                 ":by must be name, class or factor, got %S" by))))
 
+;; (financial-chart-risk-contribution--bindings :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-risk-contribution--bindings (data props)
   "Aggregate DATA by PROPS' :by and lower it through the labeled adapter."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((by (or (plist-get props :by) 'name))
          (field (intern (concat ":" (symbol-name by))))
          (groups (make-hash-table :test #'equal))

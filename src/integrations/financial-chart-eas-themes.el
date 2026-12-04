@@ -44,6 +44,7 @@
 (defvar financial-chart-studies-rule-color)
 (defvar financial-chart-studies-ribbon-colors)
 
+;; (financial-chart-themes :: mixed)
 (defconst financial-chart-themes
   '(("default"
      :doc "The package palette on eas's default (light) background.")
@@ -75,31 +76,40 @@
                "brightmagenta" "brightcyan")))
   "Shipped themes: (NAME . KEYS); see the commentary for the keys.")
 
+;; (financial-chart-theme-keys :: mixed)
 (defconst financial-chart-theme-keys
   '(:base :background :foreground :grid :muted :up :down :price :palette :halo :doc)
   "Keys a theme object may have.")
 
+;; (financial-chart-image-theme :: mixed)
 (defcustom financial-chart-image-theme "default"
   "Theme of image renders (SVG, kitty) of a chart that names none."
   :type `(choice ,@(mapcar (lambda (e) (list 'const (car e))) financial-chart-themes) string)
   :group 'financial-chart-palette)
 
+;; (financial-chart-text-theme :: mixed)
 (defcustom financial-chart-text-theme "terminal"
   "Theme of text renders of a chart that names none."
   :type `(choice ,@(mapcar (lambda (e) (list 'const (car e))) financial-chart-themes) string)
   :group 'financial-chart-palette)
 
+;; (financial-chart-theme-backend :: mixed)
 (defvar financial-chart-theme-backend nil
   "The backend a chart is being composed for: `text', else an image.
 `financial-chart-compose-render' binds it; it picks the default theme.")
 
+;; (financial-chart-theme-names :: (function () mixed))
 (defun financial-chart-theme-names ()
   "Names of the shipped themes."
   (mapcar #'car financial-chart-themes))
 
+;; (financial-chart-theme--object :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme--object (theme path seen)
   "THEME (a name or object, at PATH) as a plist of theme keys.
 SEEN holds the names being resolved, to refuse a cycle."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
+  (cl-check-type seen (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond
    ((stringp theme)
     (when (member theme seen)
@@ -130,17 +140,22 @@ SEEN holds the names being resolved, to refuse a cycle."
                                    "A theme is a name (%s) or an object, got %S"
                                    (mapconcat #'identity (financial-chart-theme-names) ", ") theme))))
 
+;; (financial-chart-theme-resolve :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-theme-resolve (theme &optional backend)
   "THEME (a name, an object or nil) as a plist of theme keys.
 Nil takes the default theme of BACKEND (`text' or an image)."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type backend (or null symbol string))
   (financial-chart-theme--object
    (or theme (if (eq backend 'text) financial-chart-text-theme financial-chart-image-theme))
    "/theme" nil))
 
+;; (financial-chart-theme--ansi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme--ansi (colour)
   "COLOUR, an ANSI colour name, as the frame shows it.
 A graphic frame reads the ansi-color face of the name (themes set
 those); a tty frame and batch keep the name, which the terminal maps."
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (and (stringp colour) (not noninteractive) (display-graphic-p)
            (let* ((name (if (string-prefix-p "bright" colour)
                             (concat "bright-" (substring colour 6)) colour))
@@ -151,15 +166,19 @@ those); a tty frame and batch keep the name, which the terminal maps."
                       (and (stringp c) (not (string-prefix-p "unspecified" c)) c))))))
       colour))
 
+;; (financial-chart-theme--colours :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme--colours (theme)
   "THEME's colours with ANSI names mapped by `financial-chart-theme--ansi'."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for (k v) on theme by #'cddr
            append (list k (cond ((stringp v) (financial-chart-theme--ansi v))
                                 ((consp v) (mapcar #'financial-chart-theme--ansi v))
                                 (t v)))))
 
+;; (financial-chart-theme-halo :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme-halo (theme)
   "The halo colour under pinned labels in THEME: \"none\" on transparent."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bg (plist-get theme :background)))
     (or (plist-get theme :halo)
         (cond ((equal bg "transparent") "none")
@@ -167,8 +186,10 @@ those); a tty frame and batch keep the name, which the terminal maps."
               ((plist-member theme :background) "none")
               (t "#fcfcfb")))))
 
+;; (financial-chart-theme-config :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme-config (theme)
   "The eas spec \"config\" of THEME, or nil when it sets no frame colours."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bg (plist-get theme :background)) (fg (plist-get theme :foreground))
         (grid (plist-get theme :grid)) (muted (or (plist-get theme :muted) (plist-get theme :foreground))))
     (when (or bg fg)
@@ -181,10 +202,13 @@ those); a tty frame and batch keep the name, which the terminal maps."
                :legend (list :labelColor fg :titleColor fg)
                :title (list :color fg)))))))
 
+;; (financial-chart-theme-call :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme-call (theme fn)
   "Call FN with THEME's colours in force (see the commentary).
 Bind the palette, up, down and price colours, the levels' and zones'
 colour and the halo, for the duration of FN."
+  (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type fn (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((theme (financial-chart-theme--colours theme))
          (muted (plist-get theme :muted))
          (palette (plist-get theme :palette))
@@ -204,6 +228,7 @@ colour and the halo, for the duration of FN."
               financial-chart-studies-ribbon-colors))))
     (funcall fn theme)))
 
+;; (financial-chart-theme-describe :: (function () mixed))
 (defun financial-chart-theme-describe ()
   "The shipped themes as JSON-ready data."
   (vconcat (mapcar (lambda (e) (append (list :name (car e))

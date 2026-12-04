@@ -66,17 +66,26 @@
 (declare-function financial-chart-compose-read "financial-chart-eas-compose" (chart))
 (declare-function financial-chart-compose--bars "financial-chart-eas-compose" (chart))
 
+;; (financial-chart-fibonacci-time-zones :: mixed)
 (defconst financial-chart-fibonacci-time-zones [0 1 2 3 5 8 13 21 34 55 89 144 233]
   "Bar counts of the Fibonacci time zones.")
 
 ;;; Arguments
 
+;; (financial-chart-markup--key :: (function ((or nil symbol string (list mixed))) mixed))
 (defun financial-chart-markup--key (key)
   "KEY's JSON name."
+  (cl-check-type key (or null symbol string list))
   (substring (symbol-name key) 1))
 
+;; (financial-chart-markup--int :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--int (a key path default &optional minimum)
   "A's KEY as an integer of at least MINIMUM (1), else DEFAULT; PATH locates A."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type minimum (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (financial-chart-series-get a key)))
     (cond ((null v) default)
           ((and (integerp v) (>= v (or minimum 1))) v)
@@ -84,8 +93,13 @@
                                           "INVALID_ANNOTATION" "%s is an integer >= %d, got %S"
                                           (financial-chart-markup--key key) (or minimum 1) v)))))
 
+;; (financial-chart-markup--positive :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--positive (a key path default)
   "A's KEY as a number above 0, else DEFAULT; PATH locates A."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (financial-chart-series-get a key)))
     (cond ((null v) default)
           ((and (numberp v) (> v 0)) v)
@@ -93,8 +107,13 @@
                                           "INVALID_ANNOTATION" "%s is a number above 0, got %S"
                                           (financial-chart-markup--key key) v)))))
 
+;; (financial-chart-markup--choice :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--choice (a key path choices)
   "A's KEY, one of CHOICES (the first by default); PATH locates A."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
+  (cl-check-type choices (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (or (financial-chart-series-get a key) (car choices))))
     (unless (member v choices)
       (financial-chart-series-fail (format "%s/%s" path (financial-chart-markup--key key)) "INVALID_ANNOTATION"
@@ -102,32 +121,50 @@
                                    (string-join choices ", ") v))
     v))
 
+;; (financial-chart-markup--ratios :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--ratios (a path default)
   "A's \"levels\" ratios, else DEFAULT; PATH locates A."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((ratios (or (financial-chart-series-get a :levels) default)))
     (unless (and (or (vectorp ratios) (consp ratios)) (seq-every-p #'numberp ratios))
       (financial-chart-series-fail (concat path "/levels") "INVALID_ANNOTATION"
                                    "levels are ratios such as 1.618, got %S" ratios))
     (append ratios nil)))
 
+;; (financial-chart-markup--colour :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--colour (a)
   "A's \"color\", else the annotation colour."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (financial-chart-series-get a :color) financial-chart-annotation-color))
 
 ;;; Geometry
 
+;; (financial-chart-markup--bar-x :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-markup--bar-x (ctx i)
   "The x position of bar I in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (aref (plist-get ctx :xs) i))
 
+;; (financial-chart-markup--end :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--end (ctx)
   "The chart's last x position in CTX (past the bars when a series is shifted)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((xs (financial-chart-shift-draw-xs ctx))) (aref xs (1- (length xs)))))
 
+;; (financial-chart-markup--points :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--points (ctx a key path n auto)
   "A's KEY, N points [AT, Y], as (X . Y)s, else AUTO's N in CTX.
 AUTO is a function of no arguments returning N (X . Y)s or nil;
 PATH locates A."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
+  (cl-check-type n (or null number))
+  (cl-check-type auto (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((given (financial-chart-series-get a key)))
     (if given
         (let ((points (append given nil)))
@@ -146,39 +183,73 @@ PATH locates A."
                                        (financial-chart-series-get a :type)
                                        (financial-chart-markup--key key))))))
 
+;; (financial-chart-markup--last-pivots :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number)) mixed))
 (defun financial-chart-markup--last-pivots (ctx a path n)
   "The points of the latest swing.abc leg of CTX's bars as (X . Y)s, or nil.
 A gives \"deviation\" and \"atr\"; PATH locates A.  N must be 3."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
+  (cl-check-type n (or null number))
   (cl-assert (= n 3))
   (when-let* ((e (car (last (financial-chart-markup--events ctx a path "swing.abc" '(:deviation :atr))))))
     (let ((table (financial-chart-markup--index-table ctx)))
       (mapcar (lambda (p) (financial-chart-markup--event-point ctx table p))
               (plist-get (plist-get e :geometry) :points)))))
 
+;; (financial-chart-markup--line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--line (p1 p2 x)
   "The y at X on the line through points P1 and P2, (X . Y) each."
+  (cl-check-type p1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (= (car p1) (car p2)) (cdr p2)
     (+ (cdr p1) (* (/ (float (- (cdr p2) (cdr p1))) (- (car p2) (car p1))) (- x (car p1))))))
 
+;; (financial-chart-markup--segment-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--segment-row (x1 y1 x2 y2)
   "A rule row from (X1, Y1) to (X2, Y2)."
+  (cl-check-type x1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :time x1 :time2 x2 :y y1 :y2 y2))
 
+;; (financial-chart-markup--segments :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string)) mixed))
 (defun financial-chart-markup--segments (ctx name rows colour dash width)
   "A rule layer NAME drawing segment ROWS in COLOUR, DASH and WIDTH."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dash (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width (or null number string))
   (financial-chart-annotation--rule ctx name rows colour dash width
                                     :x "time" :x2 "time2" :y "y" :y2 "y2"))
 
+;; (financial-chart-markup--labels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--labels (ctx name rows colour &rest mark)
   "A text layer NAME of ROWS ({time, y, label}) in COLOUR; nil without ROWS.
 Its labels may move (an automatic markup's labels go around the others);
 pin them with `financial-chart-labels-pin'."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type mark (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when rows
     (list (financial-chart-labels--unpin (apply #'financial-chart-annotation--text ctx name rows colour mark)))))
 
+;; (financial-chart-markup--level-layers :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--level-layers (ctx a name start levels colour)
   "Horizontal rules NAME from START to the chart's end at LEVELS, labelled.
 LEVELS are (RATIO . PRICE); A gives dash and width."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type start (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((end (financial-chart-markup--end ctx))
          (rows (mapcar (lambda (l) (list :time start :time2 end :y (cdr l) :span0 start :span1 end
                                          :label (format "%s %.2f" (car l) (cdr l))))
@@ -191,18 +262,25 @@ LEVELS are (RATIO . PRICE); A gives dash and width."
                                              (mapcar (lambda (r) (plist-put (copy-sequence r) :time end)) rows)
                                              colour :align "right" :baseline "bottom" :dy -1)))))
 
+;; (financial-chart-markup--format-ratio :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--format-ratio (r)
   "Ratio R as a percent label."
+  (cl-check-type r (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (format "%s%%" (/ (round (* 1000 r)) 10.0)))
 
 ;;; Support and resistance
 
+;; (financial-chart-markup--support-resistance :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--support-resistance (ctx a name path)
   "Layers of the support-resistance annotation A named NAME at PATH in CTX.
 A view of level.auto-sr: each level's newest event, the MAX with the
 most touches (at least \"touches\"), most recent first, kept only when
 touched in the last \"window\" bars; support or resistance by the last
 close."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((events (financial-chart-markup--events ctx a path "level.auto-sr" '(:left :right :atr :tolerance)))
          (max (financial-chart-markup--int a :max path 4))
          (min-touches (financial-chart-markup--int a :touches path 1))
@@ -272,11 +350,16 @@ close."
 
 ;;; Candlestick patterns
 
+;; (financial-chart-markup--patterns :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--patterns (ctx a name path)
   "Layers of the patterns annotation A named NAME at PATH in CTX.
 A view of the pattern.* detectors (\"only\" names some, \"trend\" is
 passed to each that takes it, \"since\" keeps the last N bars); a plain
 doji on a bar with a dragonfly or gravestone doji is left out."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((only (financial-chart-series-get a :only))
          (only (cond ((null only) nil)
                      ((stringp only) (list only))
@@ -368,10 +451,15 @@ doji on a bar with a dragonfly or gravestone doji is left out."
 
 ;;; Zigzag and automatic trend lines
 
+;; (financial-chart-markup--zigzag :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--zigzag (ctx a name path)
   "Layers of the zigzag annotation A named NAME at PATH in CTX.
 A view of swing.zigzag: its confirmed pivots joined, and a dashed leg
 from the last one to the running extreme since."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((events (financial-chart-markup--events ctx a path "swing.zigzag" '(:deviation :atr)))
          (bars (vconcat (plist-get ctx :bars))) (n (length bars))
          (colour (financial-chart-markup--colour a))
@@ -407,17 +495,27 @@ from the last one to the running extreme since."
      (financial-chart-markup--labels ctx (concat name "-labels") labels colour
                                      :baseline "bottom" :dy -4))))
 
+;; (financial-chart-markup--extend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--extend (ctx p1 p2 extend)
   "The segment P1-P2 ((X . Y) each) extended per EXTEND in CTX, as a row."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type extend (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((xs (financial-chart-shift-draw-xs ctx))
          (x1 (if (member extend '("left" "both")) (aref xs 0) (car p1)))
          (x2 (if (member extend '("right" "both")) (aref xs (1- (length xs))) (car p2))))
     (financial-chart-markup--segment-row x1 (financial-chart-markup--line p1 p2 x1)
                                          x2 (financial-chart-markup--line p1 p2 x2))))
 
+;; (financial-chart-markup--auto-trendlines :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--auto-trendlines (ctx a name path)
   "Layers of the auto-trendlines annotation A named NAME at PATH in CTX.
 A view of trend.auto-lines: the newest support and resistance line."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((kind (financial-chart-markup--choice a :kind path '("both" "support" "resistance")))
          (extend (financial-chart-markup--choice a :extend path '("right" "none" "left" "both")))
          (events (financial-chart-markup--events ctx a path "trend.auto-lines" '(:left :right)))
@@ -443,8 +541,13 @@ A view of trend.auto-lines: the newest support and resistance line."
 
 ;;; Fibonacci extension and time zones
 
+;; (financial-chart-markup--fib-extension :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--fib-extension (ctx a name path)
   "Layers of the fib-extension annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (pcase-let* ((auto (lambda () (financial-chart-markup--last-pivots ctx a path 3)))
                (`(,from ,to ,then)
                 (if (or (financial-chart-series-get a :from) (financial-chart-series-get a :to)
@@ -480,8 +583,13 @@ A view of trend.auto-lines: the newest support and resistance line."
             colour [3 3] 1))
      (financial-chart-markup--level-layers ctx a name (car then) levels colour))))
 
+;; (financial-chart-markup--fib-timezones :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--fib-timezones (ctx a name path)
   "Layers of the fib-timezones annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((at (financial-chart-series-get a :at))
          (start (if at (financial-chart-annotation--bar ctx at (concat path "/at"))
                   (let ((first (car (financial-chart-markup--events ctx a path "swing.zigzag" '(:deviation :atr)))))
@@ -502,9 +610,13 @@ A view of trend.auto-lines: the newest support and resistance line."
 
 ;;; Channels and pitchforks
 
+;; (financial-chart-markup--clip-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--clip-row (row lo hi)
   "Segment ROW (:time :time2 :y :y2) cut to prices LO..HI, or nil when
 none of it lies there."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type lo (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((x1 (float (plist-get row :time))) (x2 (float (plist-get row :time2)))
          (y1 (float (plist-get row :y))) (y2 (float (plist-get row :y2)))
          (at (lambda (y) (if (= y1 y2) x1 (+ x1 (* (- x2 x1) (/ (- y y1) (- y2 y1))))))))
@@ -513,15 +625,24 @@ none of it lies there."
                    (c2 (cond ((< y2 lo) (cons (funcall at lo) lo)) ((> y2 hi) (cons (funcall at hi) hi)) (t (cons x2 y2)))))
                (list :time (car c1) :time2 (car c2) :y (cdr c1) :y2 (cdr c2)))))))
 
+;; (financial-chart-markup--clip-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-markup--clip-rows (ctx a rows)
   "ROWS cut to the bars' price range of CTX, unless A says \"clip\": false.
 A line that runs off the bars would rescale the chart (fc-gty.26)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (and (plist-member a :clip) (memq (plist-get a :clip) '(nil :false))) rows
     (let ((range (financial-chart-annotation--range ctx)))
       (delq nil (mapcar (lambda (r) (financial-chart-markup--clip-row r (car range) (cdr range))) rows)))))
 
+;; (financial-chart-markup--channel :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--channel (ctx a name path)
   "Layers of the channel annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (pcase-let* ((given (or (financial-chart-series-get a :from) (financial-chart-series-get a :to)))
                (`(,p1 ,p2 ,offset)
                 (if (not given)
@@ -568,8 +689,13 @@ A line that runs off the bars would rescale the chart (fc-gty.26)."
                                                    :y (+ (plist-get base :y2) offset) :label label))
                                        colour :align "right" :baseline "bottom" :dy -2)))))
 
+;; (financial-chart-markup--pitchfork :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--pitchfork (ctx a name path)
   "Layers of the pitchfork annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (pcase-let* ((`(,p1 ,p2 ,p3) (financial-chart-markup--points
                                 ctx a :points path 3 (lambda () (financial-chart-markup--last-pivots ctx a path 3))))
                (mid (cons (/ (+ (car p2) (car p3)) 2.0) (/ (+ (cdr p2) (cdr p3)) 2.0)))
@@ -590,8 +716,13 @@ A line that runs off the bars would rescale the chart (fc-gty.26)."
 
 ;;; Anchored VWAP
 
+;; (financial-chart-markup--anchored-vwap :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--anchored-vwap (ctx a name path)
   "Layers of the anchored-vwap annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (unless (plist-get ctx :volume)
     (financial-chart-series-fail path "NO_VOLUME" "anchored-vwap needs bars with \"volume\""))
   (let* ((bars (plist-get ctx :bars))
@@ -630,15 +761,24 @@ A line that runs off the bars would rescale the chart (fc-gty.26)."
 
 ;;; Measures
 
+;; (financial-chart-markup--change-label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--change-label (ctx from to)
   "The change from FROM to TO ((X . Y) each) as text: price, %, bars."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((d (- (cdr to) (cdr from)))
          (bars (abs (- (or (seq-position (financial-chart-shift-draw-xs ctx) (car to) #'=) 0)
                        (or (seq-position (financial-chart-shift-draw-xs ctx) (car from) #'=) 0)))))
     (format "%+.2f (%+.1f%%) %d bars" d (if (zerop (cdr from)) 0 (* 100.0 (/ d (cdr from)))) bars)))
 
+;; (financial-chart-markup--measure :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--measure (ctx a name path)
   "Layers of the measure annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((from (financial-chart-annotation--point ctx (financial-chart-series-get a :from) (concat path "/from")))
          (to (financial-chart-annotation--point ctx (financial-chart-series-get a :to) (concat path "/to")))
          (colour (or (financial-chart-series-get a :color) (plist-get ctx (if (>= (cdr to) (cdr from)) :up :down))))
@@ -657,8 +797,13 @@ A line that runs off the bars would rescale the chart (fc-gty.26)."
                                                         :y (max (cdr from) (cdr to)) :label label))
                                             colour :align "center" :baseline "bottom" :dy -2))))
 
+;; (financial-chart-markup--measured-move :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-markup--measured-move (ctx a name path)
   "Layers of the measured-move annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (pcase-let* ((`(,from ,to ,then)
                 (if (financial-chart-series-get a :from)
                     (mapcar (lambda (key)
@@ -690,9 +835,15 @@ A line that runs off the bars would rescale the chart (fc-gty.26)."
                                                                    (format "target %.2f" target))))
                                             colour :align "right" :baseline "bottom" :dy -2))))
 
+;; (financial-chart-markup--events :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--events (ctx a path detector keys)
   "DETECTOR's events over CTX's bars with A's KEYS as its parameters.
 A bad parameter is INVALID_ANNOTATION at PATH/KEY."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
+  (cl-check-type detector (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((params (cl-loop for k in keys
                          when (plist-member a k) append (list k (plist-get a k)))))
     (condition-case err
@@ -701,16 +852,23 @@ A bad parameter is INVALID_ANNOTATION at PATH/KEY."
        (financial-chart-series-fail (concat path (string-remove-prefix "/params" (or (plist-get (cddr err) :path) "")))
                                     "INVALID_ANNOTATION" "%s" (cadr err))))))
 
+;; (financial-chart-markup--index-table :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--index-table (ctx)
   "A hash from event times of CTX's bars to bar indices."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (vconcat (plist-get ctx :bars))) (table (make-hash-table :test #'equal)))
     (dotimes (i (length v)) (puthash (financial-chart-detector--time v i) i table))
     table))
 
+;; (financial-chart-markup--event-point :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--event-point (ctx table point)
   "Event POINT [TIME Y] as (X . Y) in CTX; TABLE maps times to bars."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type table (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type point (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cons (financial-chart-markup--bar-x ctx (gethash (aref point 0) table)) (aref point 1)))
 
+;; (financial-chart-markup-detectors :: mixed)
 (defconst financial-chart-markup-detectors
   '(("support-resistance" "level.auto-sr" (:left :right :atr :tolerance))
     ("zigzag" "swing.zigzag" (:deviation :atr))
@@ -724,8 +882,12 @@ A bad parameter is INVALID_ANNOTATION at PATH/KEY."
   "Annotation types drawn from a detector: (TYPE DETECTOR PARAM-KEYS [MANUAL-KEY]).
 With MANUAL-KEY present the annotation is hand-placed instead.")
 
+;; (financial-chart-markup--constant-event :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-markup--constant-event (bars a path)
   "Hand-placed annotation A at PATH as a constant event over BARS, or nil."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (let* ((v (vconcat bars))
          (index-of (lambda (at)
                      (let ((x (and at (or (stringp at) (numberp at)) (eas-time-parse at))))
@@ -767,12 +929,14 @@ With MANUAL-KEY present the annotation is hand-placed instead.")
                              (list :change_pct (* 100.0 (/ (- (cdr (cadr pts)) (cdr (car pts))) (cdr (car pts))))
                                    :bars (- (car (cadr pts)) (car (car pts))))))))))))
 
+;; (financial-chart-chart-events :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-chart-events (chart)
   "Every event a chart description's annotations show, as event/v1 data.
 Detector-backed annotations (`financial-chart-markup-detectors' and
 patterns) give their detector's events; hand-placed ones (level,
 trendline, box, buy, sell, event, text, measure) give constant events.
 CHART is a plist, JSON text or file; presets are expanded first."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((chart (financial-chart-presets-apply (financial-chart-compose-read chart)))
          (bars (car (financial-chart-compose--bars chart)))
          (panes (cons (cons "/price" (financial-chart-series-get chart :price))
@@ -799,6 +963,7 @@ CHART is a plist, JSON text or file; presets are expanded first."
                                                 append (list k (plist-get a k)))))
               (t (delq nil (list (financial-chart-markup--constant-event bars a path)))))))))
 
+;; (financial-chart-detect-main :: (function () mixed))
 (defun financial-chart-detect-main ()
   "Batch entry: detect from the command line and print the chart/v1 answer.
   --detector NAME --bars FILE [--params JSON] [--since N] [--limit N]
@@ -833,11 +998,13 @@ FILE is a JSON array of bars or a chart with \"bars\".  Exit 1 on failure."
       (terpri)
       (unless (eq (plist-get answer :ok) t) (kill-emacs 1)))))
 
+;; (financial-chart-check-chart :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-check-chart (chart)
   "Validate CHART (a plist, JSON text or file) before computing anything.
 Return the chart/v1 envelope: the bars' id and problems
 \(`financial-chart-check-bars'), presets that do not expand, unknown
 annotation types and bad detector parameters, each with its JSON path."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let (problems bars expanded)
     (condition-case err
         (let ((c (financial-chart-compose-read chart)))
@@ -884,6 +1051,7 @@ annotation types and bad detector parameters, each with its JSON path."
 
 ;;; Registration
 
+;; (financial-chart-markup-types :: mixed)
 (defconst financial-chart-markup-types
   '(("support-resistance" . financial-chart-markup--support-resistance)
     ("patterns" . financial-chart-markup--patterns)

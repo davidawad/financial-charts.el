@@ -12,17 +12,27 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
+;; (financial-chart--oscillator-period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart--oscillator-period (value default name)
   "Return positive integer VALUE or DEFAULT; identify invalid NAME."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (setq value (or value default))
   (unless (and (integerp value) (> value 0))
     (signal 'wrong-type-argument (list (format "%s must be a positive integer" name)
                                        value)))
   value)
 
+;; (financial-chart--oscillator-window-extreme :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart--oscillator-window-extreme (bars index window field mode)
   "Get MODE extreme of FIELD over BARS ending at INDEX for WINDOW bars.
 Return nil if the window is incomplete or contains missing/non-numeric data."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type index (or null number))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type mode (or null symbol string))
   (when (>= index (1- window))
     (let ((start (- index window -1))
           (extreme nil)
@@ -38,8 +48,12 @@ Return nil if the window is incomplete or contains missing/non-numeric data."
         (setq start (1+ start)))
       (and valid extreme))))
 
+;; (financial-chart--oscillator-sma-at :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--oscillator-sma-at (values index window)
   "Return mean of WINDOW values ending at INDEX, or nil if unavailable."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type index (or null number))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (when (>= index (1- window))
     (let ((start (- index window -1))
           (sum 0.0)
@@ -52,11 +66,15 @@ Return nil if the window is incomplete or contains missing/non-numeric data."
         (setq start (1+ start)))
       (and valid (/ sum window)))))
 
+;; (financial-chart-stochastic :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-stochastic (bars &optional k-period d-period)
   "Return Stochastic %K and %D descriptors over BARS.
 K-PERIOD defaults to 14 and D-PERIOD to 3.  Missing high, low, or
 close values invalidate the affected window.  %D is the simple moving
 average of %K.  Results stay aligned with BARS and use nil for warm-up."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type k-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type d-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setq k-period (financial-chart--oscillator-period k-period 14 "k-period")
         d-period (financial-chart--oscillator-period d-period 3 "d-period"))
   (let* ((k-values
@@ -81,10 +99,13 @@ average of %K.  Results stay aligned with BARS and use nil for warm-up."
                 :unit :percent :panel :oscillator :scale :fixed
                 :bounds '(0 . 100)))))
 
+;; (financial-chart-williams-r :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-williams-r (bars &optional period)
   "Return Williams %R descriptor over BARS (PERIOD defaults to 14).
 Missing high, low, or close values invalidate the affected window;
 results stay aligned with BARS and use nil for warm-up."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (financial-chart--oscillator-period period 14 "period"))
   (cl-loop for index from 0 below (length bars)
            for highest = (financial-chart--oscillator-window-extreme
@@ -97,12 +118,17 @@ results stay aligned with BARS and use nil for warm-up."
                      (* -100.0 (/ (float (- highest close))
                                   (- highest lowest))))))
 
+;; (financial-chart-ultimate-oscillator :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-ultimate-oscillator
     (bars &optional short-period medium-period long-period)
   "Return Ultimate Oscillator descriptor over BARS.
 Periods default to 7, 14, and 28.  True range and buying pressure
 require the prior bar's :close; missing source values invalidate each
 affected window.  Results stay aligned with BARS and use nil for warm-up."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type short-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type medium-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type long-period (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setq short-period (financial-chart--oscillator-period short-period 7 "short-period")
         medium-period (financial-chart--oscillator-period medium-period 14 "medium-period")
         long-period (financial-chart--oscillator-period long-period 28 "long-period"))

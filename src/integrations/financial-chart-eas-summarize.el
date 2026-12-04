@@ -48,11 +48,13 @@
 (declare-function financial-chart-compose--bars "financial-chart-eas-compose" (chart))
 (declare-function financial-chart-compose--pane-series "financial-chart-eas-compose" (pane bars path))
 
+;; (financial-chart-series-reference-levels :: mixed)
 (defvar financial-chart-series-reference-levels
   '(("rsi" 70 30) ("money-flow-index" 80 20) ("stochastic" 80 20) ("williams-r" -20 -80)
     ("ultimate-oscillator" 70 30))
   "Overbought and oversold levels of bounded oscillators, by indicator.")
 
+;; (financial-chart-series-state-functions :: mixed)
 (defvar financial-chart-series-state-functions
   '(("adx" . financial-chart-summarize--adx-state)
     ("dmi" . financial-chart-summarize--adx-state))
@@ -60,17 +62,23 @@
 An indicator not listed uses `financial-chart-series-reference-levels'
 or its slope.")
 
+;; (financial-chart-evidence-verdict-function :: mixed)
 (defvar financial-chart-evidence-verdict-function #'financial-chart-evidence-verdict
   "Function of a detector name returning its evidence plist, or nil (untested).
 Default: the newest record in `financial-chart-evidence-directory'.")
 
+;; (financial-chart-summarize--adx-state :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--adx-state (values _bars)
   "Trending when the last of VALUES is 25 or more, else ranging."
+  (cl-check-type values (or null list vector hash-table record))
   (let ((v (car (last (delq nil (append values nil))))))
     (and v (if (>= v 25) "trending" "ranging"))))
 
+;; (financial-chart-summarize--slope-state :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--slope-state (values bars)
   "up, down or flat: the last of VALUES against 5 bars before, in average ranges."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((v (vconcat values)) (n (length v)) (k 5))
     (when (and (> n k) (aref v (1- n)) (aref v (- n 1 k)))
       (let* ((range (/ (cl-loop for i from (- n k) below n
@@ -80,8 +88,12 @@ Default: the newest record in `financial-chart-evidence-directory'.")
              (slope (/ (- (aref v (1- n)) (aref v (- n 1 k))) (* k (if (> range 0) range 1.0)))))
         (cond ((> slope 0.05) "up") ((< slope -0.05) "down") (t "flat"))))))
 
+;; (financial-chart-summarize--state :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--state (indicator values bars)
   "The state of series VALUES of INDICATOR over BARS."
+  (cl-check-type indicator (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((fn (cdr (assoc indicator financial-chart-series-state-functions)))
         (levels (cdr (assoc indicator financial-chart-series-reference-levels)))
         (last (car (last (delq nil (append values nil))))))
@@ -91,33 +103,44 @@ Default: the newest record in `financial-chart-evidence-directory'.")
                                    (t "neutral")))
           (t (financial-chart-summarize--slope-state values bars)))))
 
+;; (financial-chart-summarize--annotations :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--annotations (chart type)
   "Every annotation of TYPE in CHART's panes."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type type (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for pane in (cons (financial-chart-series-get chart :price)
                              (append (financial-chart-series-get chart :panes) nil))
            append (seq-filter (lambda (a) (equal (financial-chart-series-get a :type) type))
                               (append (financial-chart-series-get pane :annotations) nil))))
 
+;; (financial-chart-summarize--round :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--round (x)
   "X to 2 decimals."
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (numberp x) (/ (fround (* (float x) 100)) 100.0)))
 
 (declare-function financial-chart-live-view-chart "financial-chart-eas-live" (id))
 
+;; (financial-chart-summarize--source :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--source (chart)
   "CHART as a description: an open view's name gives the chart behind it."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (and (stringp chart) (boundp 'eas-views) (gethash chart eas-views)
            (or (financial-chart-live-view-chart chart)
                (financial-chart-series-fail "" "NOT_A_FINANCIAL_CHART"
                                             "View %s was not composed by financial-chart" chart)))
       (financial-chart-compose-read chart)))
 
+;; (financial-chart-summarize :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-summarize (chart &key (since 20) (max-events 8))
   "A scene digest of CHART: what it shows.
 CHART is a description (a plist, JSON text or file) or the name of an
 open eas view of a composed chart, read from its current rows.  SINCE is
 how many bars back counts as recent (20); MAX-EVENTS caps the recent
 events (8).  Pure for a description."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type since (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type max-events (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((chart (financial-chart-presets-apply (financial-chart-summarize--source chart)))
          (bars (car (financial-chart-compose--bars chart)))
          (v (vconcat bars)) (n (length v))
@@ -197,8 +220,15 @@ events (8).  Pure for a description."
           :evidence evidence
           :text (financial-chart-summarize--text close levels fib recent states evidence))))
 
+;; (financial-chart-summarize--text :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--text (close levels fib recent states evidence)
   "One paragraph of the digest: CLOSE, LEVELS, FIB, RECENT, STATES, EVIDENCE."
+  (cl-check-type close (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type fib (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type recent (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type states (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type evidence (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((below (seq-find (lambda (l) (equal (plist-get l :side) "below")) levels))
          (above (seq-find (lambda (l) (equal (plist-get l :side) "above")) levels))
          (osc (cl-loop for (k v) on states by #'cddr
@@ -231,9 +261,12 @@ events (8).  Pure for a description."
                              (plist-get (plist-get evidence (intern (concat ":" d))) :status))))))
      " ")))
 
+;; (financial-chart-summarize-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize-verb (chart &optional since)
   "`financial-chart-summarize' of CHART (a description or a view's name) in
 the chart/v1 envelope with its cost."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type since (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((start (float-time)))
     (condition-case err
         (let ((digest (financial-chart-summarize chart :since (or since 20))))
@@ -246,8 +279,11 @@ the chart/v1 envelope with its cost."
                    :message (if (stringp (cadr err)) (cadr err) (error-message-string err))
                    :evidence (list :path (or (plist-get (cddr err) :path) :null)))))))
 
+;; (financial-chart-summarize--agent-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--agent-verb (pos opts)
   "Answer summarize VIEW (first of POS) for the eas agent door; OPTS :since."
+  (cl-check-type pos (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type opts (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((id (format "%s" (eas-agent-arg-required pos 0 "a view id (see views)" "summarize")))
          (answer (financial-chart-summarize-verb id (eas-agent-arg-number opts :since))))
     (if (eq (plist-get answer :ok) t)

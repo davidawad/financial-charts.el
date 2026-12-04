@@ -122,17 +122,17 @@ Its defaults with its :invariance, then each of its :variants."
   (let ((bars (financial-chart-harness-test--bars 600)))
     (dolist (name (financial-chart-detector-names))
      (pcase-dolist (`(,params . ,invariance) (financial-chart-harness-test--cases name))
-      (dolist (transform (list (cons 'scale (lambda (y) (* 4.0 y)))
-                               (cons 'scale (lambda (y) (* 0.37 y)))
-                               (cons 'shift (lambda (y) (+ y 250.0)))))
-        (when (memq (car transform) invariance)
-          (let* ((fn (cdr transform))
-                 (moved (vconcat (mapcar (lambda (b) (cl-loop for (k v) on b by #'cddr
-                                                              append (list k (if (memq k '(:open :high :low :close))
-                                                                                 (funcall fn v) v))))
-                                         bars)))
-                 (a (financial-chart-detect name bars params))
-                 (b (financial-chart-detect name moved params)))
+      (let ((a (financial-chart-detect name bars params)))
+        (dolist (transform (list (cons 'scale (lambda (y) (* 4.0 y)))
+                                 (cons 'scale (lambda (y) (* 0.37 y)))
+                                 (cons 'shift (lambda (y) (+ y 250.0)))))
+          (when (memq (car transform) invariance)
+            (let* ((fn (cdr transform))
+                   (moved (vconcat (mapcar (lambda (b) (cl-loop for (k v) on b by #'cddr
+                                                                append (list k (if (memq k '(:open :high :low :close))
+                                                                                   (funcall fn v) v))))
+                                           bars)))
+                   (b (financial-chart-detect name moved params)))
             (should (equal (list name (car transform) (mapcar (lambda (e) (plist-get e :id)) b))
                            (list name (car transform) (mapcar (lambda (e) (plist-get e :id)) a))))
             (cl-loop for x in a for y in b
@@ -144,7 +144,7 @@ Its defaults with its :invariance, then each of its :variants."
                                                   (financial-chart-harness-test--same (plist-get x :evidence) (plist-get y :evidence))
                                                   (financial-chart-harness-test--same
                                                    (financial-chart-harness-test--map-y (plist-get x :geometry) fn)
-                                                   (plist-get y :geometry))))))))))))))
+                                                   (plist-get y :geometry)))))))))))))))
 
 (ert-deftest financial-chart-harness-determinism ()
   (let ((bars (financial-chart-harness-test--bars 400)))

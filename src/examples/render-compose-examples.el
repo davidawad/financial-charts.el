@@ -21,8 +21,10 @@
 (require 'cl-lib)
 (require 'financial-chart)
 
+;; (render-compose-examples--bars :: (function ((or nil number)) mixed))
 (defun render-compose-examples--bars (n)
   "N synthetic weekday bars from 2026-03-02, a seeded random walk."
+  (cl-check-type n (or null number))
   (let ((seed 20261006) (close 100.0) (day (eas-time-ms 2026 3 2)) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
@@ -41,6 +43,7 @@
           (setq close next)))
       (nreverse bars))))
 
+;; (render-compose-examples--charts :: mixed)
 (defconst render-compose-examples--charts
   '(("candles" "Candlesticks, SMA 10/30 cross fill, volume, RSI and MACD"
      (:style "candles"

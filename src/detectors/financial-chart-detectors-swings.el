@@ -32,20 +32,37 @@
 (require 'seq)
 (require 'financial-chart-detector-api)
 
-(defsubst financial-chart-swing--h (v i) (plist-get (aref v i) :high))
-(defsubst financial-chart-swing--l (v i) (plist-get (aref v i) :low))
-(defsubst financial-chart-swing--c (v i) (plist-get (aref v i) :close))
+;; (financial-chart-swing--h :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-swing--h (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :high))
+;; (financial-chart-swing--l :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-swing--l (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :low))
+;; (financial-chart-swing--c :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-swing--c (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :close))
 
+;; (financial-chart-swing--range :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--range (v from to)
   "Mean high-low range of bars FROM..TO of V (clamped), at least a tiny positive."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((from (max 0 from)) (to (min (1- (length v)) to))
          (n (max 1 (1+ (- to from))))
          (r (/ (cl-loop for j from from to to sum (- (financial-chart-swing--h v j) (financial-chart-swing--l v j)))
                (float n))))
     (if (> r 0) r 1e-12)))
 
+;; (financial-chart-swing--atr :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil int string symbol)) mixed))
 (defun financial-chart-swing--atr (v i &optional period)
   "Mean true range of the PERIOD (14) bars ending at bar I of V."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (or period 14)) (from (max 0 (- i period -1))))
     (/ (cl-loop for j from from to i
                 for h = (financial-chart-swing--h v j) for l = (financial-chart-swing--l v j)
@@ -54,14 +71,20 @@
                         (max (- h l) (abs (- h pc)) (abs (- l pc))))))
        (float (1+ (- i from))))))
 
+;; (financial-chart-swing--clamp :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--clamp (x)
   "X clamped to [0, 1]."
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (max 0.0 (min 1.0 (float x))))
 
 ;;; swing.pivot
 
+;; (financial-chart-swing--pivots :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--pivots (v left right)
   "Raw swing pivot events of V with LEFT and RIGHT bars."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type left (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type right (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length v)) events)
     (cl-loop
      for i from left below (- n right)
@@ -87,6 +110,7 @@
                     events)))))
     (nreverse events)))
 
+;; (financial-chart-swing--pivot-params :: mixed)
 (defconst financial-chart-swing--pivot-params
   '((:name left :type integer :default 3 :min 1 :doc "bars before a pivot it must exceed")
     (:name right :type integer :default 3 :min 1 :doc "bars after it that confirm it"))
@@ -106,10 +130,14 @@
 
 ;;; swing.zigzag
 
+;; (financial-chart-swing--zigzag :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--zigzag (v deviation atr)
   "Confirmed zigzag pivots of V as raw events, oldest first.
 A reversal of DEVIATION percent from the running extreme (or ATR times
 the 14-bar average true range when ATR is set) confirms it."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type deviation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type atr (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (length v)) (d (/ deviation 100.0)) dir (ext-i 0) (ext 0.0) (hi-i 0) (lo-i 0)
          (last-price nil) events)
     (cl-labels ((h (i) (financial-chart-swing--h v i))
@@ -149,13 +177,17 @@ the 14-bar average true range when ATR is set) confirms it."
                     (setq dir 'up ext-i i ext (h i))))))))
     (nreverse events)))
 
+;; (financial-chart-swing--zigzag-params :: mixed)
 (defconst financial-chart-swing--zigzag-params
   '((:name deviation :type number :default 5 :min 0.01 :doc "percent reversal that confirms a pivot")
     (:name atr :type number :default nil :min 0.01 :doc "if set, the reversal in multiples of the 14-bar ATR instead"))
   "Parameters of the zigzag-based detectors.")
 
+;; (financial-chart-swing--zigzag-of :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--zigzag-of (v p)
   "Zigzag of V with parameters P."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-swing--zigzag v (plist-get p :deviation) (plist-get p :atr)))
 
 (financial-chart-register-detector
@@ -171,9 +203,13 @@ the 14-bar average true range when ATR is set) confirms it."
 
 ;;; swing.abc and fib.extension
 
+;; (financial-chart-swing--abc :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--abc (v p &optional ratios)
   "Each three consecutive zigzag pivots A, B, C of V (params P) as raw events.
 With RATIOS, add extension levels C + r(B - A)."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type ratios (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((pivots (financial-chart-swing--zigzag-of v p)))
     (cl-loop
      for (a b c) on pivots while c
@@ -203,6 +239,7 @@ With RATIOS, add extension levels C + r(B - A)."
  :example "examples/indicators/pitchfork.json"
  :doc "three-pivot legs of the zigzag")
 
+;; (financial-chart-fibonacci-extension-ratios :: mixed)
 (defconst financial-chart-fibonacci-extension-ratios [0 0.618 1 1.272 1.618 2 2.618]
   "Default Fibonacci extension ratios.")
 
@@ -223,14 +260,19 @@ With RATIOS, add extension levels C + r(B - A)."
 
 ;;; fib.retracement
 
+;; (financial-chart-fibonacci-ratios :: mixed)
 (defconst financial-chart-fibonacci-ratios [0 0.236 0.382 0.5 0.618 0.786 1]
   "Default Fibonacci retracement ratios.")
 
+;; (financial-chart-swing--retracements :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--retracements (v window ratios)
   "A raw event each time the high-low swing of the last WINDOW bars of V changes.
 WINDOW nil means every bar so far.  The swing runs from whichever of
 the highest high and lowest low (first occurrence) comes first to the
 other; levels are TO - r(TO - FROM) for RATIOS."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type ratios (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length v)) (hi 0) (lo 0) prev events)
     (cl-loop
      for i from 0 below n
@@ -277,9 +319,15 @@ other; levels are TO - r(TO - FROM) for RATIOS."
 
 ;;; level.auto-sr
 
+;; (financial-chart-level-touches :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-level-touches (v y band from to)
   "Visits of bars FROM..TO of V to the level Y within BAND: runs of
 consecutive bars whose range comes within BAND of Y count once each."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type band (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((visits 0) (inside nil))
     (cl-loop for i from (max 0 from) to (min to (1- (length v)))
              for touching = (and (<= (financial-chart-swing--l v i) (+ y band))
@@ -288,13 +336,21 @@ consecutive bars whose range comes within BAND of Y count once each."
              do (setq inside touching))
     visits))
 
+;; (financial-chart-level-band :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-level-band (v p y i)
   "The auto-sr band of level Y at bar I of V with params P."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (if (plist-get p :tolerance) (* (plist-get p :tolerance) (abs y))
     (* (plist-get p :atr) (financial-chart-swing--atr v i))))
 
+;; (financial-chart-swing--auto-sr :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--auto-sr (v p)
   "Raw support/resistance events of V with params P: one per pivot touch."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((pivots (sort (financial-chart-swing--pivots v (plist-get p :left) (plist-get p :right))
                        (lambda (a b) (or (< (plist-get a :confirmed) (plist-get b :confirmed))
                                          (and (= (plist-get a :confirmed) (plist-get b :confirmed))
@@ -338,9 +394,12 @@ consecutive bars whose range comes within BAND of Y count once each."
 
 ;;; trend.auto-lines
 
+;; (financial-chart-swing--trend-lines :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-swing--trend-lines (v p)
   "Raw trend-line events of V (params P).
 A line through each pair of consecutive swing lows or swing highs."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((pivots (financial-chart-swing--pivots v (plist-get p :left) (plist-get p :right)))
         (last (list (cons "low" nil) (cons "high" nil))) events)
     (dolist (pv pivots)

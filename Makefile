@@ -1,11 +1,12 @@
 EMACS ?= emacs
 TESTS := $(sort $(shell find src -type f -name '*-test.el' -print))
+COVERAGE_TESTS := $(TESTS) $(sort $(wildcard test/financial-chart-3d*-test.el))
 # eas.el, the chart engine, is a separate package: a checkout of it beside
 # this one by default, overridable (make test EAS=/path/to/eas.el).
 EAS ?= ../../Personal/emacs/eas.el
 SRC_DIRS := src src/core src/indicators src/detectors src/charts src/integrations src/examples
 LOAD_PATHS := -L $(EAS)/src $(foreach dir,$(SRC_DIRS),-L $(dir))
-SOURCES := $(shell find src -type f -name '*.el' ! -name '*-test.el' -print)
+SOURCES := $(shell find src -type f -name '*.el' ! -name '*-test.el' ! -path '*/.elsa/*' -print)
 PACKAGE_LOAD_PATHS := $(foreach dir,$(wildcard .deps/elpa/*),-L $(dir))
 
 ERT = $(EMACS) -Q --batch $(LOAD_PATHS) -L test $(foreach t,$(1),-l $(t)) \
@@ -30,23 +31,27 @@ clean:
 
 # Coverage and static-analysis gates.  Keep the file set aligned with the
 # package sources and ERT suite above.
-coverage:
+coverage: deps-3d
 	mkdir -p coverage
 	UNDERCOVER_FORCE=1 $(EMACS) -Q --batch $(PACKAGE_LOAD_PATHS) -L test $(LOAD_PATHS) \
 	  --eval '(require (quote undercover))' \
 	  --eval '(undercover "src/*.el" "src/**/*.el" (:exclude "src/*-test.el" "src/**/*-test.el" "../eas-el/src/*.el" "../eas-el/src/**/*.el") (:report-format (quote text)) (:report-file "coverage/undercover.txt") (:send-report nil))' \
-	  $(foreach t,$(TESTS),-l $(t)) -f ert-run-tests-batch-and-exit
+	  $(foreach t,$(COVERAGE_TESTS),-l $(t)) -f ert-run-tests-batch-and-exit
 	awk 'NF && $$1 != "==" { n++; if ($$4 != "100%") { print; bad=1 } } END { if (n == 0 || bad) exit 1 }' coverage/undercover.txt
 
-branch-coverage:
-	$(EMACS) -Q --batch $(LOAD_PATHS) -L test -l lint/elisp-branch-coverage.el \
-	  -f elisp-branch-coverage-batch --min 100 --src $(SOURCES) --test $(TESTS)
+branch-coverage: deps-3d
+	$(EMACS) -Q --batch $(LOAD_PATHS) -L test -L $(GRAPHICS_DIR)/lisp \
+	  --eval '(require (quote testcover))' \
+	  -l lint/elisp-branch-coverage.el \
+	  -f elisp-branch-coverage-batch --min 100 --missing --src $(SOURCES) --test $(COVERAGE_TESTS)
 
 types:
 	$(EMACS) -Q --batch -l lint/elisp-type-coverage.el \
 	  -f elisp-type-coverage-batch --min 100 $(SOURCES)
-	$(EMACS) -Q --batch --eval '(progn (setq package-user-dir ".deps/elpa") (package-initialize))' \
-	  $(LOAD_PATHS) -l elsa -f elsa-run -with-exit $(SOURCES)
+	@status=0; for source in $(SOURCES); do \
+	  lint/elsa30 -L . $(LOAD_PATHS) -L test/deps/graphics-el/lisp \
+	    -L $(EAS)/src "$$source" || status=1; \
+	  done; exit $$status
 
 contracts:
 	$(EMACS) -Q --batch -l lint/elisp-contract-coverage.el \

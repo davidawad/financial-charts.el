@@ -28,13 +28,21 @@
 (require 'financial-chart-detector-api)
 (require 'financial-chart-detectors-swings)
 
-(defsubst financial-chart-tools--f (v i k) (plist-get (aref v i) k))
+;; (financial-chart-tools--f :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defsubst financial-chart-tools--f (v i k) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (plist-get (aref v i) k))
 
+;; (financial-chart-tools--channel :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-tools--channel (v start end)
   "The least-squares channel of V's closes over bars START..END.
 Return (LOW-START LOW-END HIGH-START HIGH-END SLOPE): the line through
 the closes moved down and up by the largest distance of a low or high
 from it, at START and END, and its slope per bar."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type start (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((m (float (1+ (- end start))))
          (xm (/ (cl-loop for i from start to end sum i) m))
          (ym (/ (cl-loop for i from start to end sum (financial-chart-tools--f v i :close)) m))
@@ -50,9 +58,12 @@ from it, at START and END, and its slope per bar."
     (list (- (funcall at start) off) (- (funcall at end) off)
           (+ (funcall at start) off) (+ (funcall at end) off) slope)))
 
+;; (financial-chart-tools--channels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-tools--channels (v p)
   "Raw channel.regression events of V with params P: one per bar from the
 first full window (every bar so far when WINDOW is null, from bar 1)."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((window (plist-get p :window)) events)
     (cl-loop
      for i from (if window (1- window) 1) below (length v)
@@ -81,9 +92,12 @@ first full window (every bar so far when WINDOW is null, from bar 1)."
  :example "examples/indicators/channel.json"
  :doc "the regression channel as of each bar")
 
+;; (financial-chart-tools--anchored-crosses :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-tools--anchored-crosses (v p)
   "Raw vwap.anchored events of V with params P: closes crossing the VWAP
 anchored at the current anchor."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((anchor-kind (plist-get p :anchor)) (window (plist-get p :window))
          (anchor nil) (pv 0.0) (vol 0.0) (prev-side nil) events)
     (cl-loop

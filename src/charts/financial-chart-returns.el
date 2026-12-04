@@ -18,15 +18,23 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-returns-default-bins :: mixed)
 (defconst financial-chart-returns-default-bins 20
   "Default number of bins in a period-return histogram.")
 
+;; (financial-chart-returns--invalid :: (function ((or nil number) (or nil string) (or nil string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-returns--invalid (index code fmt &rest args)
   "Signal `financial-chart-invalid-data' at INDEX, field y: CODE, FMT and ARGS."
+  (cl-check-type index (or null number))
+  (cl-check-type code (or null string))
+  (cl-check-type fmt (or null string))
+  (cl-check-type args (or null list vector hash-table record))
   (apply #'financial-chart--invalid index "y" code fmt args))
 
+;; (financial-chart-returns--points :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-returns--points (series)
   "Return numeric SERIES observations as plists with :index, :x and :value."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-validate 'area series)
   (let (points)
     (cl-loop for point across (vconcat series)
@@ -39,8 +47,10 @@
                       points))
     (nreverse points)))
 
+;; (financial-chart-returns--drawdown-records :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-returns--drawdown-records (series)
   "Return SERIES observations annotated with their running drawdown."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((peak nil)
         records)
     (dolist (point (financial-chart-returns--points series))
@@ -60,19 +70,23 @@
               records)))
     (nreverse records)))
 
+;; (financial-chart-drawdowns :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-drawdowns (series)
   "Return running drawdowns for SERIES as (X . FRACTION) points.
 X is each supplied series coordinate, or its zero-based source index
 when the point has no coordinate.  A drawdown of -0.2 means -20%."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (point)
             (cons (or (plist-get point :x) (plist-get point :index))
                   (plist-get point :drawdown)))
           (financial-chart-returns--drawdown-records series)))
 
+;; (financial-chart-returns :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-returns (series)
   "Return simple period returns for consecutive non-nil values in SERIES.
 Each result is a fraction: 0.05 means a 5% return.  A zero prior value
 signals `financial-chart-invalid-data' because simple return is undefined."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((points (financial-chart-returns--points series))
         previous
         returns)
@@ -90,10 +104,13 @@ signals `financial-chart-invalid-data' because simple return is undefined."
         (setq previous value)))
     (nreverse returns)))
 
+;; (financial-chart-histogram-bins :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int)) mixed))
 (defun financial-chart-histogram-bins (returns &optional bins)
   "Split numeric RETURNS into BINS equal-width buckets.
 Return a list of (LOWER UPPER COUNT) triples; the final bucket includes
 its upper edge.  BINS defaults to `financial-chart-returns-default-bins'."
+  (cl-check-type returns (or null list vector hash-table record))
+  (cl-check-type bins (or null integer))
   (setq bins (or bins financial-chart-returns-default-bins))
   (unless (and (integerp bins) (> bins 0))
     (financial-chart--invalid nil "bins" "invalid_bins" "bins must be a positive integer"))
@@ -121,8 +138,10 @@ its upper edge.  BINS defaults to `financial-chart-returns-default-bins'."
                                   (+ low (* (- high low) (/ (1+ index) (float bins)))))
                  collect (list bin-low bin-high (aref counts index)))))))
 
+;; (financial-chart-returns--statistics :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-returns--statistics (returns)
   "Return (MEAN . SAMPLE-STDEV) of RETURNS; a lone value has stdev zero."
+  (cl-check-type returns (or null list vector hash-table record))
   (when returns
     (let* ((n (length returns))
            (mean (/ (apply #'+ returns) (float n)))

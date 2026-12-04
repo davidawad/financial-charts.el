@@ -33,30 +33,40 @@
 (require 'cl-lib)
 (require 'seq)
 
+;; (financial-chart-label-char-width :: mixed)
 (defvar financial-chart-label-char-width 7
   "Estimated pixels per label character.")
 
+;; (financial-chart-label-height :: mixed)
 (defvar financial-chart-label-height 12
   "Estimated pixel height of a label.")
 
+;; (financial-chart-label-max-steps :: mixed)
 (defvar financial-chart-label-max-steps 2
   "Label heights a label may move up or down to find a free place.")
 
+;; (financial-chart-label-assumed-width :: mixed)
 (defvar financial-chart-label-assumed-width 800
   "Pane width in pixels assumed when the chart's width is \"container\".")
 
+;; (financial-chart-labels--text-layer-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--text-layer-p (layer)
   "Non-nil when LAYER is a text layer of inline rows on time and y."
+  (cl-check-type layer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((mark (plist-get layer :mark)) (enc (plist-get layer :encoding)))
     (and (equal (plist-get mark :type) "text")
          (vectorp (plist-get (plist-get layer :data) :values))
          (equal (plist-get (plist-get enc :y) :field) "y")
          (plist-get (plist-get enc :x) :field))))
 
+;; (financial-chart-labels--box :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--box (row mark scale)
   "ROW's label box (X0 Y0 X1 Y1) in pixels for text MARK under SCALE.
 SCALE is (:x0 :x1 :y0 :y1 :width :height), the pane's data extents and
 size."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type mark (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((text (format "%s" (or (plist-get row :label) "")))
          (w (* financial-chart-label-char-width (length text)))
          (h financial-chart-label-height)
@@ -70,18 +80,30 @@ size."
          (y0 (pcase (plist-get mark :baseline) ("bottom" (- py h)) ("top" py) (_ (- py (/ h 2.0))))))
     (list x0 y0 (+ x0 w) (+ y0 h))))
 
+;; (financial-chart-labels--overlap-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--overlap-p (a b)
   "Non-nil when boxes A and B overlap."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (< (nth 0 a) (nth 2 b)) (< (nth 0 b) (nth 2 a))
        (< (nth 1 a) (nth 3 b)) (< (nth 1 b) (nth 3 a))))
 
+;; (financial-chart-labels--shift :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--shift (box dy)
   "BOX moved DY pixels down."
+  (cl-check-type box (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dy (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list (nth 0 box) (+ (nth 1 box) dy) (nth 2 box) (+ (nth 3 box) dy)))
 
+;; (financial-chart-labels--segment-hits-box-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--segment-hits-box-p (x1 y1 x2 y2 box)
   "Non-nil when the segment (X1, Y1)-(X2, Y2) crosses BOX (X0 Y0 X1 Y1).
 Liang-Barsky clipping."
+  (cl-check-type x1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y2 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type box (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((t0 0.0) (t1 1.0) (dx (- x2 x1)) (dy (- y2 y1)) (inside t))
     (cl-loop for (p q) in (list (list (- dx) (- x1 (nth 0 box))) (list dx (- (nth 2 box) x1))
                                 (list (- dy) (- y1 (nth 1 box))) (list dy (- (nth 3 box) y1)))
@@ -92,19 +114,28 @@ Liang-Barsky clipping."
                            (when (> t0 t1) (setq inside nil))))))
     inside))
 
+;; (financial-chart-labels--px :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--px (scale x y)
   "Data point (X, Y) in pane pixels under SCALE, as (PX . PY)."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cons (* (/ (- x (plist-get scale :x0)) (max 1e-9 (float (- (plist-get scale :x1) (plist-get scale :x0)))))
            (plist-get scale :width))
         (* (/ (- (plist-get scale :y1) y) (max 1e-9 (float (- (plist-get scale :y1) (plist-get scale :y0)))))
            (plist-get scale :height))))
 
+;; (financial-chart-labels-obstacles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-obstacles (scale xs bars series)
   "Obstacles of a pane for `financial-chart-labels-declutter' under SCALE.
 XS are the bars' x positions; BARS (bar plists, or nil off the price
 pane) give candle bodies as boxes; SERIES (vectors of one value or nil
 per bar) give their lines as segments.  Return (:boxes :segments) in
 pixels."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xs (vconcat xs)) (n (length xs))
          (half (* 0.35 (/ (plist-get scale :width) (max 1.0 (float n))))))
     (list
@@ -122,10 +153,13 @@ pixels."
                                                       (q (financial-chart-labels--px scale (aref xs i) b)))
                                                   (list (car p) (cdr p) (car q) (cdr q))))))))
 
+;; (financial-chart-labels-layer-obstacles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-layer-obstacles (scale layers)
   "Obstacles drawn by LAYERS under SCALE: rule rows (levels, trend lines)
 as segments, point marks (pattern markers, pivots) as small boxes.
 Return (:segments :markers) in pixels, for `financial-chart-labels-declutter'."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let (segments markers)
     (dolist (l layers)
       (let ((type (plist-get (plist-get l :mark) :type))
@@ -144,16 +178,24 @@ Return (:segments :markers) in pixels, for `financial-chart-labels-declutter'."
                                    (push (list (- (car p) 5) (- (cdr p) 5) (+ (car p) 5) (+ (cdr p) 5)) markers))))))))
     (list :segments segments :markers markers)))
 
+;; (financial-chart-labels--merge-obstacles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--merge-obstacles (a b)
   "Obstacles A and B together."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :boxes (append (plist-get a :boxes) (plist-get b :boxes))
         :segments (append (plist-get a :segments) (plist-get b :segments))
         :markers (append (plist-get a :markers) (plist-get b :markers))))
 
+;; (financial-chart-labels--cost :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--cost (box placed obstacles k)
   "How bad BOX is: other labels in PLACED, then candle bodies and series
 lines of OBSTACLES, with markers almost as bad as labels, then the
 distance K it moved."
+  (cl-check-type box (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type placed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type obstacles (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (+ (* 100 (cl-count-if (lambda (p) (financial-chart-labels--overlap-p box p)) placed))
      ;; A label over a marker hides the signal it names.
      (* 50 (cl-count-if (lambda (m) (financial-chart-labels--overlap-p box m)) (plist-get obstacles :markers)))
@@ -164,11 +206,19 @@ distance K it moved."
      ;; A step costs less than a candle body, more than one line.
      (* 4 (/ (abs k) (float financial-chart-label-height)))))
 
+;; (financial-chart-labels--leader-cost :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--leader-cost (scale row k box placed leader-segs price-per-px)
   "What leaders cost a label of ROW moved K pixels down to BOX: 100 for
 each label in PLACED its leader would cross, and for each leader in
 LEADER-SEGS the box sits on.  SCALE and PRICE-PER-PX map prices to
 pixels.  Return (COST . SEGMENT), SEGMENT the leader or nil."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type box (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type placed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type leader-segs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price-per-px (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((seg (unless (zerop k)
                 (let ((p (financial-chart-labels--px scale (plist-get row :time) (plist-get row :y)))
                       (q (financial-chart-labels--px scale (plist-get row :time)
@@ -185,9 +235,12 @@ pixels.  Return (COST . SEGMENT), SEGMENT the leader or nil."
                               leader-segs)))
     (cons (* 100 (+ crossed sat-on)) seg)))
 
+;; (financial-chart-labels--leaders :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-labels--leaders (layer rows)
   "A thin rule layer joining each moved label of LAYER to where it was.
 ROWS are (:time :y ANCHOR :y2 NEW); nil without any."
+  (cl-check-type layer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (when rows
     (let ((enc (plist-get layer :encoding)))
       (list :name (concat (or (plist-get layer :name) "labels") "-leaders")
@@ -196,10 +249,12 @@ ROWS are (:time :y ANCHOR :y2 NEW); nil without any."
                         :strokeWidth 0.6 :opacity 0.6)
             :encoding (list :x (plist-get enc :x) :y (plist-get enc :y) :y2 '(:field "y2"))))))
 
+;; (financial-chart-label-halo-color :: mixed)
 (defvar financial-chart-label-halo-color "#fcfcfb"
   "The halo drawn under pinned labels: the pane's background colour.
 \"none\" draws none; the chart's theme binds it (fc-gty.34).")
 
+;; (financial-chart-labels-pin :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-pin (layer)
   "LAYER, a text layer, with its labels pinned to their line.
 The placement pass keeps each on its y (a level's or a Fibonacci
@@ -211,6 +266,7 @@ last bar at its own y, the tags stacked in order (fc-gty.30).  The
 others are placed around them.  A layer whose :label-pin is t (a
 hand-placed annotation's label) never moves at all.  It is drawn with
 a halo in `financial-chart-label-halo-color', so it reads over candles."
+  (cl-check-type layer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (plist-put (plist-put (copy-sequence layer) :label-pin 'slide) :mark
              ;; A halo in the pane's colour keeps it readable over candles (fc-gty.28).
              (append (plist-get layer :mark)
@@ -218,25 +274,35 @@ a halo in `financial-chart-label-halo-color', so it reads over candles."
                      (unless (member financial-chart-label-halo-color '(nil "none"))
                        (list :stroke financial-chart-label-halo-color :strokeWidth 3)))))
 
+;; (financial-chart-label-max-slides :: mixed)
 (defvar financial-chart-label-max-slides 4
   "Label widths a pinned label may slide along its line, each way.")
 
+;; (financial-chart-labels--shift-x :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--shift-x (box dx)
   "BOX moved DX pixels right."
+  (cl-check-type box (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list (+ (nth 0 box) dx) (nth 1 box) (+ (nth 2 box) dx) (nth 3 box)))
 
+;; (financial-chart-labels--unpin :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--unpin (layer)
   "LAYER without the :label-pin key (not part of the spec)."
+  (cl-check-type layer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (plist-member layer :label-pin)
       (cl-loop for (k v) on layer by #'cddr unless (eq k :label-pin) append (list k v))
     layer))
 
+;; (financial-chart-labels--stack-tags :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels--stack-tags (rows scale price-per-px)
   "Stack price-tag ROWS (plists with :y, changed in place) in the margin.
 In price order, each at its own y unless that overlaps the one before,
 an overlapping run centred on its own levels a label height apart: the
 smallest moves that keep every tag apart and in order, inside the pane
 of SCALE.  PRICE-PER-PX turns pixels into prices."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price-per-px (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((h financial-chart-label-height)
          (py (lambda (y) (cdr (financial-chart-labels--px scale 0 y))))
          (items (sort (mapcar (lambda (r) (cons (funcall py (plist-get r :y)) r)) rows)
@@ -260,6 +326,7 @@ of SCALE.  PRICE-PER-PX turns pixels into prices."
                  for target = (+ start (* i h))
                  do (plist-put (cdr m) :y (- (plist-get (cdr m) :y) (* (- target (car m)) price-per-px))))))))
 
+;; (financial-chart-labels-declutter :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-declutter (layers scale &optional obstacles)
   "LAYERS with their text labels placed off each other and off OBSTACLES.
 SCALE is (:x0 :x1 :y0 :y1 :width :height) of the pane; OBSTACLES is
@@ -268,6 +335,9 @@ label tries its place and up to `financial-chart-label-max-steps' label
 heights up or down inside the pane, and takes the least bad (another
 label worst, then a candle body, then a line, then distance); a label
 that moved gets a leader line back to its place."
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type obstacles (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((placed nil) (leader-segs nil) (tag-rows nil)
         (h financial-chart-label-height)
         (price-per-px (/ (- (plist-get scale :y1) (plist-get scale :y0)) (float (plist-get scale :height)))))
@@ -381,12 +451,19 @@ that moved gets a leader line back to its place."
                          (financial-chart-labels--leaders layer (nreverse leaders))))))))
       (financial-chart-labels--stack-tags tag-rows scale price-per-px))))
 
+;; (financial-chart-labels-scale :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil number string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-scale (layers xs width height y-range &optional x-last)
   "The SCALE of `financial-chart-labels-declutter' for a pane.
 XS are its x positions, WIDTH its width (a number, else
 `financial-chart-label-assumed-width'), HEIGHT its height, Y-RANGE
 \(LOW . HIGH) its data's range or nil; the label rows of LAYERS widen it.
 X-LAST is the last bar's x, where a margin for price tags begins."
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
+  (cl-check-type y-range (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x-last (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((ys (cl-loop for l in layers when (financial-chart-labels--text-layer-p l)
                       append (cl-loop for r across (plist-get (plist-get l :data) :values)
                                       when (numberp (plist-get r :y)) collect (plist-get r :y))))

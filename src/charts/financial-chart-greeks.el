@@ -8,12 +8,15 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 (require 'cl-lib)
 
+;; (financial-chart-greeks--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-greeks--validate (data)
   "Signal unless DATA is a list of dollar-Greek rows by expiry and strike."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (proper-list-p data)
     (financial-chart--invalid nil nil "not_a_list" "Greeks data must be a list of row plists"))
   (cl-loop for row in data for i from 0
@@ -40,22 +43,28 @@
                                             "%s must be a finite dollar exposure" field))))
   t)
 
+;; (financial-chart-greeks--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-greeks--values (data _props)
   "The four dollar Greek exposures in DATA, for chart summaries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (apply #'append
          (mapcar (lambda (row) (mapcar (lambda (key) (plist-get row key))
                                        '(:delta :gamma :vega :theta))) data)))
 
+;; (financial-chart-greeks--from-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-greeks--from-json (data)
   "JSON rows DATA as plist rows for the `greeks-by-strike' kind."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (row)
             (list :expiry (alist-get 'expiry row) :strike (alist-get 'strike row)
                   :delta (alist-get 'delta row) :gamma (alist-get 'gamma row)
                   :vega (alist-get 'vega row) :theta (alist-get 'theta row)))
           (append data nil)))
 
+;; (financial-chart-greeks--to-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-greeks--to-json (data)
   "Greeks DATA as JSON-compatible row objects."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (vconcat
    (mapcar (lambda (row)
              `((expiry . ,(plist-get row :expiry)) (strike . ,(plist-get row :strike))

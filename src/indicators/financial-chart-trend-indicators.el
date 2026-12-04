@@ -13,12 +13,18 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
+;; (financial-chart-trend--closes :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trend--closes (bars)
   "Extract closes from normalized BARS."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (bar) (plist-get bar :close)) bars))
 
+;; (financial-chart-trend--positive-period :: (function ((or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-trend--positive-period (period default name)
   "Return PERIOD or DEFAULT, signaling if it is not a positive integer."
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (setq period (or period default))
   (unless (and (integerp period) (> period 0))
     (signal 'financial-chart-invalid-indicator
@@ -26,9 +32,12 @@
                   :period period)))
   period)
 
+;; (financial-chart-trend--wma-values :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int string symbol)) mixed))
 (defun financial-chart-trend--wma-values (values period)
   "Compute PERIOD weighted moving averages over VALUES.
 Each complete window is weighted from 1 for oldest to PERIOD for newest."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type period (or null integer string symbol))
   (let ((weight-sum (/ (* period (1+ period)) 2.0))
         (result nil))
     (dotimes (index (length values))
@@ -46,9 +55,12 @@ Each complete window is weighted from 1 for oldest to PERIOD for newest."
           (push (and valid (/ weighted weight-sum)) result))))
     (nreverse result)))
 
+;; (financial-chart-trend--ema-values :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int string symbol)) mixed))
 (defun financial-chart-trend--ema-values (values period)
   "Compute an EMA with PERIOD and an initial simple-average seed.
 A nil input emits nil and resets the seed, so later values can recover."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type period (or null integer string symbol))
   (let ((alpha (/ 2.0 (1+ period)))
         (seed nil)
         (ema nil)
@@ -71,14 +83,20 @@ A nil input emits nil and resets the seed, so later values can recover."
           (push nil result)))))
     (nreverse result)))
 
+;; (financial-chart-trend-wma :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-trend-wma (bars &optional period)
   "Return weighted moving average of BARS, defaulting to period 20."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (financial-chart-trend--positive-period period 20 "WMA"))
   (financial-chart-trend--wma-values
    (financial-chart-trend--closes bars) period))
 
+;; (financial-chart-trend-dema :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-trend-dema (bars &optional period)
   "Return double exponential moving average of BARS, defaulting to 20."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (financial-chart-trend--positive-period period 20 "DEMA"))
   (let* ((close (financial-chart-trend--closes bars))
          (ema1 (financial-chart-trend--ema-values close period))
@@ -86,8 +104,11 @@ A nil input emits nil and resets the seed, so later values can recover."
     (cl-mapcar (lambda (one two) (and one two (- (* 2.0 one) two)))
                ema1 ema2)))
 
+;; (financial-chart-trend-tema :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-trend-tema (bars &optional period)
   "Return triple exponential moving average of BARS, defaulting to 20."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (financial-chart-trend--positive-period period 20 "TEMA"))
   (let* ((close (financial-chart-trend--closes bars))
          (ema1 (financial-chart-trend--ema-values close period))
@@ -97,8 +118,11 @@ A nil input emits nil and resets the seed, so later values can recover."
                  (and one two three (- (+ (* 3.0 one) three) (* 3.0 two))))
                ema1 ema2 ema3)))
 
+;; (financial-chart-trend-hma :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-trend-hma (bars &optional period)
   "Return Hull moving average of BARS, defaulting to period 16."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (setq period (financial-chart-trend--positive-period period 16 "HMA"))
   (let* ((half (max 1 (/ period 2)))
          (root (max 1 (floor (sqrt period))))
@@ -111,11 +135,16 @@ A nil input emits nil and resets the seed, so later values can recover."
                           half-wma full-wma)))
     (financial-chart-trend--wma-values diff root)))
 
+;; (financial-chart-trend-kama :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trend-kama (bars &optional period fast slow)
   "Return Kaufman adaptive moving average of BARS.
 PERIOD defaults to 10; FAST and SLOW smoothing periods default to 2 and 30.
 The first output appears after PERIOD price changes, seeded from the close
 at that point.  Missing closes reset the seed and warm-up."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
+  (cl-check-type fast (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type slow (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setq period (financial-chart-trend--positive-period period 10 "KAMA")
         fast (financial-chart-trend--positive-period fast 2 "KAMA fast")
         slow (financial-chart-trend--positive-period slow 30 "KAMA slow"))

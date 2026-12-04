@@ -47,30 +47,36 @@
 (require 'financial-chart-core)
 (require 'financial-chart-eas-series)
 
+;; (financial-chart-presets-directory :: mixed)
 (defcustom financial-chart-presets-directory
   (expand-file-name "presets" financial-chart-root)
   "This package's directory of chart markup presets, one NAME.json each."
   :type 'directory
   :group 'financial-chart)
 
+;; (financial-chart-preset-directories :: mixed)
 (defcustom financial-chart-preset-directories nil
   "Owner directories of presets, searched in order before the package's.
 A NAME.json here shadows the package's preset of that name."
   :type '(repeat directory)
   :group 'financial-chart)
 
+;; (financial-chart-presets--list-keys :: mixed)
 (defconst financial-chart-presets--list-keys
   '(:studies :series :annotations :fills :rules :zones :panes)
   "Keys whose lists a preset appends to.")
 
+;; (financial-chart-presets--meta-keys :: mixed)
 (defconst financial-chart-presets--meta-keys
   '(:preset :presets :doc :preset/v1 :cohort)
   "Keys of a preset that describe it and are not merged.")
 
+;; (financial-chart-presets--directories :: (function () mixed))
 (defun financial-chart-presets--directories ()
   "Preset directories in search order."
   (append financial-chart-preset-directories (list financial-chart-presets-directory)))
 
+;; (financial-chart-presets-list :: (function () mixed))
 (defun financial-chart-presets-list ()
   "Names of the presets in every preset directory, sorted, without repeats."
   (sort (delete-dups
@@ -80,24 +86,33 @@ A NAME.json here shadows the package's preset of that name."
                                  (directory-files dir nil "\\`[^.].*\\.json\\'"))))
         #'string<))
 
+;; (financial-chart-preset-file :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-preset-file (name)
   "The file of preset NAME, or nil."
+  (cl-check-type name (or null string symbol))
   (when (and (stringp name) (string-match-p "\\`[[:alnum:]_-]+\\'" name))
     (cl-loop for dir in (financial-chart-presets--directories)
              for file = (expand-file-name (concat name ".json") dir)
              when (file-readable-p file) return file)))
 
+;; (financial-chart-preset-get :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-preset-get (name)
   "Preset NAME's fragment from the preset directories, or nil."
+  (cl-check-type name (or null string symbol))
   (when-let* ((file (financial-chart-preset-file name)))
     (eas-json-read-file file)))
 
+;; (financial-chart-presets--object-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--object-p (value)
   "Non-nil when VALUE is a parsed JSON object."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (listp value) (keywordp (car value))))
 
+;; (financial-chart-presets--names :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-presets--names (value path)
   "The \"preset\" VALUE as ((NAME . PATH) ...); PATH locates it."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (cond ((null value) nil)
         ((stringp value) (list (cons value path)))
         ((or (vectorp value) (and (consp value) (not (keywordp (car value)))))
@@ -112,14 +127,19 @@ A NAME.json here shadows the package's preset of that name."
 
 ;;; Merge laws
 
+;; (financial-chart-presets--strip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--strip (entry)
   "ENTRY without its \"origin\"."
+  (cl-check-type entry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (financial-chart-presets--object-p entry)
       (cl-loop for (k v) on entry by #'cddr unless (eq k :origin) append (list k v))
     entry))
 
+;; (financial-chart-presets--entry-id :: (function ((or nil symbol string (list mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--entry-id (key entry)
   "The id under which list KEY's ENTRY replaces an earlier one, or nil."
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type entry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((e (financial-chart-presets--strip entry))
          (obj (financial-chart-presets--object-p e))
          (canon (lambda (x) (eas-json-encode (eas-json-canonical x)))))
@@ -137,8 +157,12 @@ A NAME.json here shadows the package's preset of that name."
                  (t (format "%s:%s" key (funcall canon e)))))
           (t (format "%s:%s" key (funcall canon e))))))
 
+;; (financial-chart-presets--append :: (function ((or nil symbol string (list mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--append (key base over)
   "List KEY's BASE with OVER appended; a repeated id replaces in place."
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type base (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type over (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((out (append base nil)))
     (dolist (e (append over nil))
       (let* ((id (financial-chart-presets--entry-id key e))
@@ -147,8 +171,11 @@ A NAME.json here shadows the package's preset of that name."
         (if pos (setf (nth pos out) e) (setq out (append out (list e))))))
     (vconcat out)))
 
+;; (financial-chart-presets--merge :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--merge (base over)
   "OVER merged onto BASE by the merge laws (see the commentary)."
+  (cl-check-type base (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type over (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((out (copy-sequence base)))
     (cl-loop for (k v) on over by #'cddr
              unless (memq k financial-chart-presets--meta-keys)
@@ -167,9 +194,12 @@ A NAME.json here shadows the package's preset of that name."
                                              (t v))))))
     out))
 
+;; (financial-chart-presets--tag :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-presets--tag (fragment origin)
   "FRAGMENT with every list entry's \"origin\" set to ORIGIN (a string).
 A bare string entry (a study or series name) becomes an object."
+  (cl-check-type fragment (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type origin (or null symbol string))
   (cl-loop for (k v) on fragment by #'cddr
            append (list k
                         (cond ((and (memq k financial-chart-presets--list-keys)
@@ -190,10 +220,16 @@ A bare string entry (a study or series name) becomes an object."
 
 ;;; Resolution
 
+;; (financial-chart-presets--resolve :: (function ((or nil string symbol) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--resolve (name path inline seen tag)
   "Preset NAME (at PATH) with its own presets merged under it.
 INLINE is the chart's \"presets\" object; SEEN the names being
 expanded; TAG non-nil sets each entry's origin."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
+  (cl-check-type inline (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type seen (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type tag (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (member name seen)
     (financial-chart-series-fail path "PRESET_CYCLE" "Preset %s includes itself (%s)"
                                  name (string-join (reverse (cons name seen)) " -> ")))
@@ -215,8 +251,11 @@ expanded; TAG non-nil sets each entry's origin."
                   under :initial-value nil)
        (if tag (financial-chart-presets--tag fragment (concat "preset:" name)) fragment)))))
 
+;; (financial-chart-presets--apply :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--apply (chart tag)
   "CHART with its presets merged in; TAG non-nil records provenance."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type tag (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((inline (financial-chart-series-get chart :presets))
         (names (financial-chart-presets--names (financial-chart-series-get chart :preset) "/preset")))
     (when (and inline (not (financial-chart-presets--object-p inline)))
@@ -232,20 +271,26 @@ expanded; TAG non-nil sets each entry's origin."
         ;; Bars and other scalars of the chart pass through untouched.
         (if (plist-member chart :bars) (plist-put merged :bars (plist-get chart :bars)) merged)))))
 
+;; (financial-chart-presets-apply :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets-apply (chart)
   "CHART with its \"preset\" names merged in; CHART itself if it names none."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-presets--apply chart nil))
 
 (declare-function financial-chart-compose-read "financial-chart-eas-compose" (chart))
 
+;; (financial-chart-expand :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-expand (chart)
   "CHART (a plist, JSON text or file) with its presets merged by the merge
 laws and every list entry's provenance in \"origin\": \"preset:NAME\"
 or \"chart\".  Pure; the result composes like CHART."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-presets--apply (financial-chart-compose-read chart) t))
 
+;; (financial-chart-expand-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-expand-verb (chart)
   "`financial-chart-expand' in the chart/v1 envelope, without the bars."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (condition-case err
       (let ((expanded (financial-chart-expand chart)))
         (list :contract "chart/v1" :ok t
@@ -258,6 +303,7 @@ or \"chart\".  Pure; the result composes like CHART."
 
 ;;; Describe and lint
 
+;; (financial-chart-presets-describe :: (function () mixed))
 (defun financial-chart-presets-describe ()
   "The presets as JSON-ready data: directories, names and each one's \"doc\"."
   (list :directories (vconcat (financial-chart-presets--directories))
@@ -267,6 +313,7 @@ or \"chart\".  Pure; the result composes like CHART."
                                                    :null)))
                                   (financial-chart-presets-list)))))
 
+;; (financial-chart-presets-lint :: (function () mixed))
 (defun financial-chart-presets-lint ()
   "Problems with the preset files as (NAME . MESSAGE), empty when clean.
 Each is preset/v1 naming its file, has a \"doc\" and expands."

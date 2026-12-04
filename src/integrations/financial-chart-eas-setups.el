@@ -36,8 +36,13 @@
 (require 'financial-chart-eas-markups)
 (require 'financial-chart-eas-labels)
 
+;; (financial-chart-setups-annotation--ma-cross :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-setups-annotation--ma-cross (ctx a name path)
   "Layers of the ma-cross annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (let* ((fast (financial-chart-markup--int a :fast path 50 2))
          (slow (financial-chart-markup--int a :slow path 200 2))
          (since (financial-chart-markup--int a :since path nil))
@@ -76,8 +81,13 @@
                         :baseline (if (eq direction 'bullish) "top" "bottom")
                         :dy (if (eq direction 'bullish) 9 -9)))))))
 
+;; (financial-chart-setups-annotation--volume-profile :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil string)) mixed))
 (defun financial-chart-setups-annotation--volume-profile (ctx a name path)
   "Layers of the volume-profile annotation A named NAME at PATH in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type path (or null string))
   (unless (plist-get ctx :volume)
     (financial-chart-series-fail path "NO_VOLUME" "volume-profile needs bars with \"volume\""))
   (let* ((window (financial-chart-markup--int a :window path nil 2))
@@ -121,9 +131,16 @@
       (list (list "POC" poc nil 1.5) (list "VAH" vah [4 2] 1) (list "VAL" val [4 2] 1))
       colour))))
 
+;; (financial-chart-setups-annotation--levels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups-annotation--levels (ctx name x0 side levels colour)
   "Rules NAME across CTX's bars at LEVELS, (LABEL PRICE DASH WIDTH) each.
 Labels sit at the left (X0) edge unless SIDE is left, then at the right."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type x0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type side (or null symbol string))
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type colour (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((end (financial-chart-markup--end ctx)) (left (equal side "right")))
     (cl-loop for (label y dash width) in levels for i from 0
              for row = (list :time x0 :time2 end :y y :span0 x0 :span1 end :label (format "%s %.2f" label y))

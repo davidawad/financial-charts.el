@@ -20,13 +20,17 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-matrix--sequence-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--sequence-p (value)
   "Whether VALUE is a finite list or a non-string vector."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (proper-list-p value)
       (and (vectorp value) (not (stringp value)))))
 
+;; (financial-chart-matrix--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--validate (data)
   "Signal unless DATA is a labeled rectangular numeric matrix."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (proper-list-p data) (cl-evenp (length data))
                (plist-member data :labels) (plist-member data :rows))
     (financial-chart--invalid nil nil "not_a_matrix" "expected (:labels LABELS :rows ROWS)"))
@@ -70,20 +74,26 @@
           (financial-chart--invalid row-index (format "rows[%d]" column-index) "not_a_number"
                                     "cell %d must be numeric, got %S" column-index value)))))))
 
+;; (financial-chart-matrix--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--values (data _props)
   "Every cell value in matrix DATA, for summaries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (apply #'append (mapcar (lambda (row) (append row nil))
                           (append (plist-get data :rows) nil))))
 
+;; (financial-chart-matrix--from-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--from-json (data)
   "JSON-parsed matrix DATA (labels, rows, column_labels) as a matrix plist."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (append (list :labels (alist-get 'labels data))
           (when (alist-get 'column_labels data)
             (list :column-labels (alist-get 'column_labels data)))
           (list :rows (alist-get 'rows data))))
 
+;; (financial-chart-matrix--to-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--to-json (data)
   "Matrix DATA as a JSON object."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (append `((labels . ,(vconcat (plist-get data :labels)))
             (rows . ,(vconcat (mapcar #'vconcat (plist-get data :rows)))))
           (when (plist-get data :column-labels)
@@ -104,8 +114,11 @@ JSON: {\"labels\": [...], \"rows\": [[...], ...], \"column_labels\": [...]}."
         :from-json financial-chart-matrix--from-json
         :to-json financial-chart-matrix--to-json))
 
+;; (financial-chart-matrix--check-bins :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-matrix--check-bins (data props)
   "Validate PROPS' :bins for a volume profile of DATA."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (financial-chart-volume-profile data (or (plist-get props :bins) 24))
   t)
 

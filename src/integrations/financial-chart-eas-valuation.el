@@ -50,45 +50,63 @@
 (require 'financial-chart-core)
 (require 'financial-chart-validate)
 
+;; (financial-chart-valuation-contract :: mixed)
 (defconst financial-chart-valuation-contract "valuation.stadium/1"
   "The stadium contract this package renders.")
 
+;; (financial-chart-valuation-approaches :: mixed)
 (defconst financial-chart-valuation-approaches
   '("income" "market" "cost" "arbitrage" "contingent_claim" "statistical" "heuristic")
   "Approaches, in legend order.")
 
+;; (financial-chart-valuation-statuses :: mixed)
 (defconst financial-chart-valuation-statuses '("ok" "skipped" "error" "not_implemented"))
+;; (financial-chart-valuation-roles :: mixed)
 (defconst financial-chart-valuation-roles '("value" "diagnostic"))
 
 ;;; Access
 
+;; (financial-chart-valuation--get :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-valuation--get (plist key)
   "PLIST's KEY, nil when absent or null."
+  (cl-check-type plist (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (let ((v (plist-get plist key)))
     (unless (memq v '(:null :false)) v)))
 
+;; (financial-chart-valuation--items :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--items (value)
   "VALUE (vector or list) as a list."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((vectorp value) (append value nil))
         ((memq value '(nil :null)) nil)
         (t value)))
 
+;; (financial-chart-valuation--stadium :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--stadium (data)
   "The stadium inside DATA, which is bare or valuation-rs's envelope."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (and (eas-object-p data) data (plist-get data :data) (null (plist-get data :rows)))
       (plist-get data :data)
     data))
 
 ;;; Validation
 
+;; (financial-chart-valuation--number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--number (value index field)
   "Signal not_a_number unless VALUE is finite."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (financial-chart--finite-p value)
     (financial-chart--invalid index field "not_a_number"
                               "%s must be a finite number, got %S" field value)))
 
+;; (financial-chart-valuation--validate-detail :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-valuation--validate-detail (detail index)
   "Signal invalid_detail unless DETAIL is a Valuation tree."
+  (cl-check-type detail (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
   (unless (eas-object-p detail)
     (financial-chart--invalid index "detail" "invalid_detail" "detail must be an object"))
   (unless (numberp (plist-get detail :value))
@@ -102,10 +120,12 @@
   (dolist (component (financial-chart-valuation--items (plist-get detail :components)))
     (financial-chart-valuation--validate-detail (plist-get component :valuation) index)))
 
+;; (financial-chart-valuation-validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation-validate (data)
   "Signal `financial-chart-invalid-data' unless DATA is a valuation.stadium/1.
 DATA is the stadium object or its {contract, ok, data} envelope.  Return
 the stadium."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((stadium (financial-chart-valuation--stadium data)))
     (unless (and (consp stadium) (keywordp (car stadium)))
       (financial-chart--invalid nil nil "not_a_plist" "a stadium is a JSON object, got %S" stadium))
@@ -134,8 +154,11 @@ the stadium."
         (setq index (1+ index))))
     stadium))
 
+;; (financial-chart-valuation--validate-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-valuation--validate-row (row index)
   "Signal unless ROW (number INDEX) is a stadium row."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
   (unless (and (consp row) (keywordp (car row)))
     (financial-chart--invalid index nil "not_a_plist" "a row is a JSON object, got %S" row))
   (dolist (field '(:method :status :approach :unit))
@@ -168,8 +191,11 @@ the stadium."
 
 ;;; Formatting
 
+;; (financial-chart-valuation--format :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-valuation--format (value unit)
   "VALUE as text for UNIT: percent for rates, grouped for money, else 4 digits."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type unit (or null symbol string))
   (cond ((not (numberp value)) "-")
         ((member unit '("rate" "ratio_pct" "yield")) (format "%.2f%%" (* 100.0 value)))
         ((member unit '("usd" "eur" "gbp")) (financial-chart-valuation--group (format "%.0f" value)))
@@ -178,8 +204,10 @@ the stadium."
         ((<= (abs value) 0.0) "0")
         (t (format "%.4g" value))))
 
+;; (financial-chart-valuation--group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--group (digits)
   "DIGITS (an integer string, maybe negative) with thousands commas."
+  (cl-check-type digits (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((sign (if (string-prefix-p "-" digits) "-" "")) (s (string-remove-prefix "-" digits)))
     (while (string-match "\\`\\([0-9]+\\)\\([0-9]\\{3\\}\\)" s)
       (setq s (replace-match "\\1,\\2" nil nil s)))
@@ -187,12 +215,16 @@ the stadium."
       (setq s (replace-match "\\1,\\2\\3" nil nil s)))
     (concat sign s)))
 
+;; (financial-chart-valuation--approach-label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--approach-label (approach)
   "APPROACH with underscores as spaces."
+  (cl-check-type approach (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (replace-regexp-in-string "_" " " approach))
 
+;; (financial-chart-valuation--weights-text :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--weights-text (weights)
   "WEIGHTS in a compact, readable form."
+  (cl-check-type weights (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((null weights) "")
         ((numberp weights) (format "%s" weights))
         ((stringp weights) weights)
@@ -207,19 +239,25 @@ the stadium."
                               (financial-chart-valuation--items weights)) ", "))
         (t (format "%s" weights))))
 
+;; (financial-chart-valuation--row-unit-label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--row-unit-label (row)
   "ROW's human-readable unit label, with legacy UNIT fallback."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (financial-chart-valuation--get row :unit_label)
       (financial-chart-valuation--unit-label (plist-get row :unit))))
 
+;; (financial-chart-valuation--row-weights :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--row-weights (row)
   "ROW's displayed weights, preferring WEIGHTS over legacy WEIGHT."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((weights (or (financial-chart-valuation--get row :weights)
                      (financial-chart-valuation--get row :weight))))
     (when weights (format "weights %s" (financial-chart-valuation--weights-text weights)))))
 
+;; (financial-chart-valuation--missing-note :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--missing-note (row)
   "A skipped ROW's note: the inputs it needs."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((names (mapcar (lambda (m)
                          (if (eas-object-p m)
                              (plist-get m :name)
@@ -229,8 +267,10 @@ the stadium."
           ((financial-chart-valuation--get row :reason) (format "%s" (plist-get row :reason)))
           (t "skipped"))))
 
+;; (financial-chart-valuation--note :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--note (row)
   "ROW's note for the strip beneath the field."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((status (plist-get row :status)) (unit (plist-get row :unit))
          (note (cond ((equal status "skipped") (financial-chart-valuation--missing-note row))
                      ((equal status "error")
@@ -241,19 +281,25 @@ the stadium."
          (weights (financial-chart-valuation--row-weights row)))
     (if weights (format "%s; %s" note weights) note)))
 
+;; (financial-chart-valuation--unit-label :: (function ((or nil symbol string)) mixed))
 (defun financial-chart-valuation--unit-label (unit)
   "UNIT as a short label."
+  (cl-check-type unit (or null symbol string))
   (replace-regexp-in-string "_" " " unit))
 
+;; (financial-chart-valuation--title :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--title (stadium)
   "The header text of STADIUM: asset, class and profile."
+  (cl-check-type stadium (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (format "%s  (%s, %s)"
           (or (financial-chart-valuation--get stadium :asset) "valuation")
           (plist-get stadium :class)
           (or (financial-chart-valuation--get stadium :profile) "default")))
 
+;; (financial-chart-valuation--caption :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--caption (stadium)
   "The caption of STADIUM: counts, dispersion, mean and median."
+  (cl-check-type stadium (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((summary (financial-chart-valuation--get stadium :summary))
          (value-unit (car (financial-chart-valuation--items (plist-get summary :units))))
          (fmt (lambda (v) (financial-chart-valuation--format v (or value-unit "")))))
@@ -275,12 +321,17 @@ the stadium."
 
 ;;; Rows
 
+;; (financial-chart-valuation--row-name :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--row-name (row)
   "ROW's display name."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (financial-chart-valuation--get row :name) (plist-get row :method)))
 
+;; (financial-chart-valuation--rank :: (function ((or nil number (list mixed) (vector mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-valuation--rank (rows key)
   "ROWS (plists with :value and :approach) sorted by KEY, as a list."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type key (or null symbol string list))
   (sort (copy-sequence rows)
         (lambda (a b)
           (if (eq key :approach)
@@ -289,6 +340,7 @@ the stadium."
                 (if (= pa pb) (> (plist-get a :value) (plist-get b :value)) (< pa pb)))
             (> (plist-get a :value) (plist-get b :value))))))
 
+;; (financial-chart-valuation-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation-rows (data)
   "Lower stadium DATA (validated) to the rows the valuation-stadium template draws.
 Every row has band, label, series, note and method.  Band `value' rows
@@ -297,6 +349,7 @@ rank_approach; band `marker' rows (reference, weighted_mean, median) a
 value; `diagnostic', `skipped', `error' and `not_implemented' rows
 the strip's note; `header' and `caption' rows the title and the
 dispersion line."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((stadium (financial-chart-valuation-validate data))
          (summary (financial-chart-valuation--get stadium :summary))
          (all (financial-chart-valuation--items (plist-get stadium :rows)))
@@ -362,8 +415,10 @@ dispersion line."
 
 ;;; Drill-down: the traceable tree
 
+;; (financial-chart-valuation--source-text :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--source-text (source)
   "SOURCE (an assumption's provenance) as e.g. \"fred DGS10 as of 2026-11-06\"."
+  (cl-check-type source (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((kind (financial-chart-valuation--get source :kind))
         (ref (financial-chart-valuation--get source :ref))
         (as-of (financial-chart-valuation--get source :as_of)))
@@ -371,8 +426,11 @@ dispersion line."
                                  (and as-of (format "as of %s" as-of))))
                  " ")))
 
+;; (financial-chart-valuation--scalar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-valuation--scalar (value unit)
   "VALUE (number, string or array) as short text for UNIT."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type unit (or null symbol string))
   (cond ((eq value :false) "false")
         ((eq value t) "true")
         ((eq value :null) "null")
@@ -388,8 +446,11 @@ dispersion line."
                  ))
         (t (format "%s" value))))
 
+;; (financial-chart-valuation--lookup :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-valuation--lookup (valuation name)
   "NAME's value in VALUATION: a line, an assumption or a component."
+  (cl-check-type valuation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (or (cl-loop for line in (financial-chart-valuation--items (plist-get valuation :lines))
                when (equal (plist-get line :key) name) return (cons (plist-get line :value) nil))
       (cl-loop for a in (financial-chart-valuation--items (plist-get valuation :assumptions))
@@ -399,20 +460,30 @@ dispersion line."
                when (equal (plist-get c :key) name)
                return (cons (plist-get (plist-get c :valuation) :value) nil))))
 
+;; (financial-chart-valuation--stars :: (function ((or nil int)) mixed))
 (defun financial-chart-valuation--stars (depth)
   "An outline heading prefix for DEPTH (1 is a top heading)."
+  (cl-check-type depth (or null integer))
   (concat (make-string depth ?*) " "))
 
+;; (financial-chart-valuation--lookup-scoped :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-valuation--lookup-scoped (scope name)
   "NAME's value in the first of SCOPE's valuations (innermost first) that has it."
+  (cl-check-type scope (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (cl-some (lambda (v) (financial-chart-valuation--lookup v name)) scope))
 
+;; (financial-chart-valuation--tree-lines :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--tree-lines (valuation depth head &optional outer)
   "Outline lines for VALUATION at heading DEPTH, headed HEAD.
 OUTER is the enclosing valuations, so a component's line can show the
 value of a parent's assumption it is from.
 Lines, assumptions and components are sub-headings; a line shows its
 formula and the values of what it is `from'."
+  (cl-check-type valuation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type depth (or null integer))
+  (cl-check-type head (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type outer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((stars (lambda (n) (financial-chart-valuation--stars (+ depth n))))
          (indent (make-string (+ depth 2) ?\s))
          (out (list (format "%s%s = %s%s" (funcall stars 0) head
@@ -469,8 +540,11 @@ formula and the values of what it is `from'."
       (dolist (w warnings) (push (format "%s%s" indent w) out)))
     (nreverse out)))
 
+;; (financial-chart-valuation--find-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-valuation--find-row (stadium method)
   "STADIUM's row for METHOD, or signal not_found."
+  (cl-check-type stadium (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type method (or null symbol string))
   (or (seq-find (lambda (r) (equal (plist-get r :method) method))
                 (financial-chart-valuation--items (plist-get stadium :rows)))
       (financial-chart--invalid nil "method" "unknown_method"
@@ -480,6 +554,7 @@ formula and the values of what it is `from'."
                                                       (plist-get stadium :rows)))
                                              ", "))))
 
+;; (financial-chart-valuation-trace :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-valuation-trace (data method)
   "The traceable tree of METHOD's row in stadium DATA, an outline as a string.
 Value, then its lines (formula and the values it is from), assumptions
@@ -487,6 +562,8 @@ with provenance (`risk_free_rate = 0.0431 (fred DGS10 as of
 2026-11-06)') and components, each a sub-tree.  Signals
 `financial-chart-invalid-data' for an unknown METHOD, or a row with no
 detail (skipped, errored)."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type method (or null symbol string))
   (let* ((stadium (financial-chart-valuation-validate data))
          (row (financial-chart-valuation--find-row stadium method))
          (detail (financial-chart-valuation--get row :detail)))
@@ -499,6 +576,7 @@ detail (skipped, errored)."
              "\n")
             "\n")))
 
+;; (financial-chart-valuation--method :: mixed)
 (defvar-local financial-chart-valuation--method nil
   "The method a trace buffer shows.")
 
@@ -509,9 +587,13 @@ detail (skipped, errored)."
 
 (define-key financial-chart-valuation-trace-mode-map (kbd "q") #'quit-window)
 
+;; (financial-chart-valuation-drill :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation-drill (data method &optional show)
   "Open METHOD's trace of stadium DATA in a buffer; display it when SHOW.
 Return the buffer, named *valuation: METHOD*."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type method (or null symbol string))
+  (cl-check-type show (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((text (financial-chart-valuation-trace data method))
         (buffer (get-buffer-create (format "*valuation: %s*" method))))
     (with-current-buffer buffer
@@ -524,8 +606,11 @@ Return the buffer, named *valuation: METHOD*."
     (when show (pop-to-buffer buffer))
     buffer))
 
+;; (financial-chart-valuation--drill-action :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--drill-action (target view)
   "The `valuation-drill' action: open the trace of TARGET's method in VIEW."
+  (cl-check-type target (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((row (plist-get target :row))
          (method (plist-get row :method))
          (stadium (financial-chart-valuation--stadium
@@ -544,8 +629,10 @@ Return the buffer, named *valuation: METHOD*."
 
 ;;; Adapter
 
+;; (financial-chart-valuation--lower :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-valuation--lower (data)
   "Adapter body: validate stadium DATA with eas errors and lower it to rows."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (condition-case err
       (eas-data-make (vconcat (financial-chart-valuation-rows data)))
     (financial-chart-error

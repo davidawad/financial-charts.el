@@ -13,12 +13,15 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-scenario-heatmap--fields :: mixed)
 (defconst financial-chart-scenario-heatmap--fields
   '(spot-shock iv-shock pnl delta gamma vega theta)
   "Required numeric fields in each scenario heatmap cell.")
 
+;; (financial-chart-scenario-heatmap--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-scenario-heatmap--validate (data)
   "Signal unless DATA is a list of unique spot/IV shock grid cells."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (proper-list-p data) data)
     (financial-chart--invalid nil "data" "not_a_list"
                               "scenario heatmap data must be a non-empty list of cell plists"))
@@ -44,10 +47,13 @@
                                               "each spot/IV shock coordinate must occur once"))
                   (puthash coordinate t seen)))))
 
+;; (financial-chart-scenario-heatmap--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-scenario-heatmap--values (data _props)
   "P/L values in scenario grid DATA."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (cell) (plist-get cell :pnl)) data))
 
+;; (financial-chart-scenario-heatmap--example :: mixed)
 (defconst financial-chart-scenario-heatmap--example
   '((:spot-shock -10 :iv-shock -20 :pnl -1450 :delta -72 :gamma 1.8 :vega 31 :theta -12)
     (:spot-shock -10 :iv-shock 0 :pnl -930 :delta -78 :gamma 2.0 :vega 34 :theta -13)

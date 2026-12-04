@@ -29,14 +29,18 @@
 (require 'financial-chart-core)
 (require 'financial-chart-series)
 
+;; (financial-chart--finite-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--finite-p (value)
   "Non-nil when VALUE is a number that is neither NaN nor infinite."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (numberp value)
        (or (integerp value)
            (and (not (isnan value)) (< (abs value) 1.0e+INF)))))
 
+;; (financial-chart--validate-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--validate-series (data)
   "Signal unless DATA is a SERIES: numbers, (X Y) or (X . Y), nil Y allowed."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (or (proper-list-p data) (vectorp data))
     (financial-chart--invalid nil nil "not_a_list" "series must be a list or vector, got %S" data))
   (let ((i 0))
@@ -50,8 +54,10 @@
                                     "Y must be a finite number (or nil to skip), got %S" y)))
       (cl-incf i))))
 
+;; (financial-chart--validate-payoff :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--validate-payoff (data)
   "Signal unless DATA is a PAYOFF: numeric (PRICE PNL), ascending price."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart--validate-series data)
   (let ((i 0) prev)
     (seq-doseq (p data)
@@ -68,8 +74,10 @@
         (setq prev x))
       (cl-incf i))))
 
+;; (financial-chart--validate-labeled :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--validate-labeled (data)
   "Signal unless DATA is a list of (LABEL . NUMBER)."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (proper-list-p data)
     (financial-chart--invalid nil nil "not_a_list" "labeled data must be a list, got %S" data))
   (cl-loop for p in data for i from 0
@@ -80,8 +88,11 @@
              (financial-chart--invalid i "value" "not_a_number"
                                        "expected (LABEL . NUMBER), got %S" p))))
 
+;; (financial-chart--validate-bar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart--validate-bar (bar i)
   "Signal unless BAR, element I, is a bar/v1 plist with consistent prices."
+  (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (unless (and (proper-list-p bar) (cl-evenp (length bar)) (keywordp (car bar)))
     (financial-chart--invalid i nil "not_a_plist"
                               "a bar is a plist (:open :high :low :close [:volume] [:time]), got %S" bar))
@@ -107,10 +118,12 @@
       (financial-chart--invalid i "volume" "negative_volume"
                                 "volume must be a non-negative number when present, got %S" volume))))
 
+;; (financial-chart--time-ms :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--time-ms (time)
   "TIME as epoch milliseconds, or nil when it is neither a number nor ISO 8601.
 Declarative JSON may give bar times as epoch milliseconds or as ISO
 8601 dates (\"2026-03-02\") or datetimes (\"2026-03-02T14:30:00Z\")."
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((financial-chart--finite-p time) time)
         ((and (stringp time)
               (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\([T ][0-9:.]+\\(Z\\|[+-][0-9:]+\\)?\\)?\\'" time))
@@ -119,6 +132,7 @@ Declarative JSON may give bar times as epoch milliseconds or as ISO
                           (if (string-match-p "[T ]" time) time (concat time "T00:00:00Z"))))))
            (and parsed (* 1000 (float-time parsed)))))))
 
+;; (financial-chart--validate-ohlc :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--validate-ohlc (data)
   "Signal unless DATA is a list of bar/v1 plists, oldest first.
 Each bar has finite :open :high :low :close with high >= max(open,
@@ -126,6 +140,7 @@ close) >= min(open, close) >= low, and a non-negative :volume when
 present.  When any bar has :time, every bar has one (epoch
 milliseconds or an ISO 8601 date/datetime) and the times strictly
 increase."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (proper-list-p data)
     (financial-chart--invalid nil nil "not_a_list" "bars must be a list of bar/v1 plists, got %S" data))
   (let ((timed (cl-some (lambda (bar) (and (proper-list-p bar) (cl-evenp (length bar))
@@ -149,9 +164,12 @@ increase."
                                              time prev))
                  (setq prev time))))))
 
+;; (financial-chart--validate-scale :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--validate-scale (series scale)
   "Signal unless SCALE (`linear' or `log', nil = linear) suits SERIES.
 A log scale needs every Y positive."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (memq scale '(nil linear log))
     (financial-chart--invalid nil "scale" "invalid_scale" ":scale must be `linear' or `log', got %S" scale))
   (when (eq scale 'log)
@@ -163,12 +181,16 @@ A log scale needs every Y positive."
                                       "log scale requires positive values; use :scale 'linear or a positive Y")))
         (cl-incf index)))))
 
+;; (financial-chart-validate-indicator-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-validate-indicator-series (series bars &optional name)
   "Signal unless indicator SERIES lines up with BARS, one value per bar.
 SERIES is a list or vector of numbers-or-nil, or an indicator-series/v1
 plist whose :values are those and whose optional :timestamps must equal
 each bar's :time.  NAME (default SERIES' :name) labels the messages
 and is the error's :field.  Returns t."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type name (or null string symbol))
   (let* ((plist (and (consp series) (keywordp (car series))))
          (values (append (if plist (plist-get series :values) series) nil))
          (stamps (and plist (append (plist-get series :timestamps) nil)))

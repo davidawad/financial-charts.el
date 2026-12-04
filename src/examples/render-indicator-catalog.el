@@ -21,8 +21,10 @@
 (require 'cl-lib)
 (require 'financial-chart)
 
+;; (render-indicator-catalog--bars :: (function ((or nil number)) mixed))
 (defun render-indicator-catalog--bars (n)
   "N synthetic weekday bars from 2026-02-02, a seeded random walk."
+  (cl-check-type n (or null number))
   (let ((seed 20261007) (close 100.0) (day (eas-time-ms 2026 2 2)) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
@@ -41,6 +43,7 @@
           (setq close next)))
       (nreverse bars))))
 
+;; (render-indicator-catalog--charts :: mixed)
 (defconst render-indicator-catalog--charts
   '(("ichimoku" "Ichimoku cloud: spans 26 bars ahead, chikou 26 back" (:studies ["ichimoku"]) [])
     ("bollinger" "Bollinger Bands (20, 2) with the channel shaded" (:studies ["bollinger"]) [(:study "volume" :height 50)])

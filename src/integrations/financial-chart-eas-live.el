@@ -48,11 +48,14 @@
 
 ;;; Events in the spec
 
+;; (financial-chart-live-markups :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-markups (chart xs)
   "The events CHART's annotations show, for x-eas.markups.
 XS are the bars' x positions (trading slots or times).  Each is
 \(:id :x :marker :label :direction :strength); hand-placed annotations are
 left out.  :marker is true for events a view marks on one bar."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((xs (vconcat xs)))
     (vconcat
      (cl-loop for e in (financial-chart-chart-events chart)
@@ -67,8 +70,10 @@ left out.  :marker is true for events a view marks on one bar."
                             :strength (/ (fround (* 100 (plist-get e :strength))) 100.0)
                             :verdict (or (plist-get (financial-chart-evidence-verdict d) :status) "untested"))))))
 
+;; (financial-chart-live-markups-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-markups-p (chart)
   "Non-nil when CHART has an annotation drawn from a detector."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for pane in (cons (plist-get chart :price) (append (plist-get chart :panes) nil))
            thereis (cl-loop for a across (vconcat (plist-get pane :annotations))
                             thereis (and (listp a)
@@ -79,8 +84,12 @@ left out.  :marker is true for events a view marks on one bar."
 
 ;;; Readout
 
+;; (financial-chart-live--events-at :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live--events-at (events x &optional markers)
   "EVENTS (x-eas.markups rows) whose x is X; only markers when MARKERS."
+  (cl-check-type events (or null list vector hash-table record))
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type markers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (seq-filter (lambda (e) (and (equal (plist-get e :x) x) (or (not markers) (eq (plist-get e :marker) t))))
               (append events nil)))
 
@@ -113,16 +122,21 @@ short label and strength, coloured UP for bullish and DOWN for bearish."
 
 ;;; Live verbs
 
+;; (financial-chart-live--markups :: mixed)
 (defvar financial-chart-live--markups (make-hash-table :test #'equal)
   "View id to the x-eas.markups of the spec it opened with.
 Resolving strips x-eas from a view's spec, so `eas-view-open-functions'
 keeps them here.")
 
+;; (financial-chart-live--charts :: mixed)
 (defvar financial-chart-live--charts (make-hash-table :test #'equal)
   "View id to the chart description (without bars) it was composed from.")
 
+;; (financial-chart-live--remember :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live--remember (view source)
   "Keep the x-eas.markups of SOURCE, the spec VIEW opened with."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type source (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((spec (cond ((and (listp source) (keywordp (car source))) source)
                     ((and (stringp source) (string-prefix-p "{" (string-trim-left source)))
                      (ignore-errors (eas-json-parse source))))))
@@ -133,9 +147,11 @@ keeps them here.")
         (puthash (eas-view-id view) chart financial-chart-live--charts)
       (remhash (eas-view-id view) financial-chart-live--charts))))
 
+;; (financial-chart-live-view-chart :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-view-chart (id)
   "The chart description behind live view ID, bars rebuilt from its rows, or nil.
 The rows are the view's current data, so pushed bars are included."
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when-let* ((view (gethash id eas-views))
               (chart (gethash id financial-chart-live--charts)))
     (let* ((rows (append (eas-data-rows (eas-view-data view)) nil))
@@ -152,12 +168,16 @@ The rows are the view's current data, so pushed bars are included."
 
 (add-hook 'eas-view-open-functions #'financial-chart-live--remember)
 
+;; (financial-chart-live--view-events :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live--view-events (view)
   "The x-eas.markups VIEW opened with."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (append (gethash (eas-view-id view) financial-chart-live--markups) nil))
 
+;; (financial-chart-live-markups-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-markups-verb (pos _opts)
   "Answer markups VIEW (first of POS): its events and those on the hovered bar."
+  (cl-check-type pos (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((id (format "%s" (eas-agent-arg-required pos 0 "a view id (see views)" "markups")))
          (view (eas-view-get id))
          (events (financial-chart-live--view-events view))
@@ -169,14 +189,21 @@ The rows are the view's current data, so pushed bars are included."
                                             (financial-chart-live--events-at events x))))
                   (eas-agent-live-cmd "focus" id "ID"))))
 
+;; (financial-chart-live-focus-event :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-focus-event (view id &optional bars)
   "The event/v1 zooming VIEW to BARS bars (20) around markup event ID, or nil."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (when-let* ((e (seq-find (lambda (e) (equal (plist-get e :id) id)) (financial-chart-live--view-events view))))
     (let* ((x (plist-get e :x)) (half (/ (or bars 20) 2)))
       (list :type "brush" :param "zoom" :x (vector (- x half) (+ x half))))))
 
+;; (financial-chart-live-focus-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-live-focus-verb (pos opts)
   "Answer focus VIEW ID (POS): zoom VIEW around event ID; OPTS :bars is the width."
+  (cl-check-type pos (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type opts (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((id (format "%s" (eas-agent-arg-required pos 0 "a view id (see views)" "focus")))
          (event-id (eas-agent-arg-required pos 1 "a markup event id (see markups)" "focus"))
          (view (eas-view-get id))
@@ -188,6 +215,7 @@ The rows are the view's current data, so pushed bars are included."
       (eas-agent-ok (append (list :focused event-id) (eas-dispatch id event))
                     (eas-agent-live-cmd "markups" id)))))
 
+;; (financial-chart-live-register-verbs :: (function () mixed))
 (defun financial-chart-live-register-verbs ()
   "Register the markups and focus verbs with the eas agent door."
   (when (fboundp 'eas-agent-register-verb)
@@ -203,6 +231,7 @@ The rows are the view's current data, so pushed bars are included."
 
 ;;; Doctor
 
+;; (financial-chart-markups-doctor-checks :: (function () mixed))
 (defun financial-chart-markups-doctor-checks ()
   "Health rows of the markups tower: (:name :status :detail :remediation)."
   (let* ((lint (financial-chart-detector-lint))

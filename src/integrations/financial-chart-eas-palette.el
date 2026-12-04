@@ -25,6 +25,7 @@
   "Colours of composed financial charts."
   :group 'financial-chart)
 
+;; (financial-chart-palette :: mixed)
 (defcustom financial-chart-palette
   '("#2962ff" "#ff9800" "#9c27b0" "#00897b" "#e91e63" "#795548"
     "#00bcd4" "#827717" "#3f51b5" "#f4511e" "#607d8b" "#8bc34a")
@@ -33,18 +34,22 @@ No entry should be close to `financial-chart-palette-up' or
 `financial-chart-palette-down', which mean rising and falling."
   :type '(repeat string))
 
+;; (financial-chart-palette-up :: mixed)
 (defcustom financial-chart-palette-up "#26a69a"
   "Colour of rising bars, candles and the above-baseline fill."
   :type 'string)
 
+;; (financial-chart-palette-down :: mixed)
 (defcustom financial-chart-palette-down "#ef5350"
   "Colour of falling bars, candles and the below-baseline fill."
   :type 'string)
 
+;; (financial-chart-palette-price :: mixed)
 (defcustom financial-chart-palette-price "#455a64"
   "Colour of the price line, step and area styles."
   :type 'string)
 
+;; (financial-chart-palette-homes :: mixed)
 (defcustom financial-chart-palette-homes
   '(("sma" . 0) ("ema" . 1) ("rsi" . 2) ("macd" . 0) ("macd-signal" . 1)
     ("macd-histogram" . 10) ("bollinger-bands" . 3) ("vwap" . 4) ("wma" . 5)
@@ -55,12 +60,15 @@ An indicator not listed hashes its name onto the palette, so it still
 keeps one colour across charts."
   :type '(alist :key-type string :value-type integer))
 
+;; (financial-chart-palette-home :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-palette-home (name)
   "Home index into `financial-chart-palette' of indicator NAME (a string)."
+  (cl-check-type name (or null string symbol))
   (mod (or (cdr (assoc name financial-chart-palette-homes))
            (cl-reduce (lambda (acc c) (mod (+ (* acc 31) c) 65521)) name :initial-value 7))
        (length financial-chart-palette)))
 
+;; (financial-chart-palette-assign :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-palette-assign (entries)
   "Colours for ENTRIES, a list of (KEY . NAME) in chart order.
 KEY identifies one series (an indicator with its parameters and
@@ -70,6 +78,7 @@ colour.  Another KEY of the same NAME (SMA 50 after SMA 20) takes the
 next palette colour after the home that is neither held nor the home
 of another NAME in ENTRIES, so a repeat never takes an indicator's own
 colour.  Return an alist (KEY . COLOUR) in first-seen order."
+  (cl-check-type entries (or null list vector hash-table record))
   (let* ((n (length financial-chart-palette))
          (keys (cl-remove-duplicates entries :key #'car :test #'equal :from-end t))
          (homes (mapcar (lambda (e) (financial-chart-palette-home (cdr e))) keys))

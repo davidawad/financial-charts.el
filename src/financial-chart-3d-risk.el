@@ -68,6 +68,7 @@
 
 (defvar graphics-eas-domain-rows)
 
+;; (financial-chart-3d-risk-templates :: mixed)
 (defconst financial-chart-3d-risk-templates
   '("risk-correlation" "risk-contribution" "risk-factor-exposure" "risk-stress"
     "risk-underwater" "risk-return-distribution" "risk-frontier")
@@ -75,24 +76,38 @@
 
 ;;; Helpers
 
+;; (financial-chart-3d-risk--key :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-3d-risk--key (name)
   "Plist keyword for NAME (a string or keyword)."
+  (cl-check-type name (or null string symbol))
   (if (keywordp name) name (intern (concat ":" name))))
 
+;; (financial-chart-3d-risk--opt :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--opt (graphics name &optional default)
   "Option NAME (a string) of GRAPHICS, DEFAULT when absent or null."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (plist-get graphics (financial-chart-3d-risk--key name))))
     (if (or (null v) (eq v :null)) default v)))
 
+;; (financial-chart-3d-risk--on :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--on (graphics name default)
   "Boolean option NAME of GRAPHICS (JSON false is false), DEFAULT when absent."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (financial-chart-3d-risk--opt graphics name :absent)))
     (cond ((eq v :absent) default)
           ((memq v '(nil :false)) nil)
           (t t))))
 
+;; (financial-chart-3d-risk--field :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--field (graphics channel default)
   "The field keyword of CHANNEL in GRAPHICS's encoding, else DEFAULT's."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type channel (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((spec (plist-get (financial-chart-3d-risk--opt graphics "encoding")
                           (financial-chart-3d-risk--key channel)))
          (name (cond ((stringp spec) spec)
@@ -100,77 +115,117 @@
                      (t default))))
     (financial-chart-3d-risk--key name)))
 
+;; (financial-chart-3d-risk--value :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-3d-risk--value (row key)
   "ROW's value at KEY; nil for null, false or missing."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (let ((v (plist-get row key)))
     (unless (memq v '(:null :false)) v)))
 
+;; (financial-chart-3d-risk--number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-3d-risk--number (row key)
   "ROW's value at KEY as a float, or nil when it is not a number."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (let ((v (financial-chart-3d-risk--value row key)))
     (and (numberp v) (float v))))
 
+;; (financial-chart-3d-risk--categories :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--categories (values)
   "Distinct VALUES: sorted when all are numbers, else in first-seen order."
+  (cl-check-type values (or null list vector hash-table record))
   (let ((seen (delete-dups (copy-sequence (delq nil values)))))
     (if (seq-every-p #'numberp seen) (sort seen #'<) seen)))
 
+;; (financial-chart-3d-risk--r3 :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--r3 (v)
   "V rounded to 3 decimals, as graphics.el's marks round."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (/ (fround (* v 1000.0)) 1000.0))
 
+;; (financial-chart-3d-risk--rows :: (function ((or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--rows (rows)
   "ROWS as a list: a vector or list of plists, or a data/v1 object."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (keywordp (car-safe rows)) (append (plist-get rows :rows) nil) (append rows nil)))
 
+;; (financial-chart-3d-risk--domain :: (function ((or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--domain (rows)
   "ROWS and the rows a time encoding's scales span (`graphics-eas-domain-rows')."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (and (boundp 'graphics-eas-domain-rows) graphics-eas-domain-rows)
       (append graphics-eas-domain-rows rows)
     rows))
 
+;; (financial-chart-3d-risk--index :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--index (values)
   "A hash table of VALUES to their positions."
+  (cl-check-type values (or null list vector hash-table record))
   (let ((index (make-hash-table :test #'equal)))
     (cl-loop for v in values for i from 0 do (puthash v i index))
     index))
 
+;; (financial-chart-3d-risk--spread :: (function ((or nil number) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--spread (i n half)
   "Position I of N spread evenly over -HALF..HALF (0 for a single one)."
+  (cl-check-type i (or null number))
+  (cl-check-type n (or null number))
+  (cl-check-type half (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (> n 1) (- (* 2 half (/ i (float (1- n)))) half) 0.0))
 
+;; (financial-chart-3d-risk--rgb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--rgb (color)
   "COLOR \"#rrggbb\" as a list of three numbers."
+  (cl-check-type color (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (mapcar (lambda (i) (string-to-number (substring color i (+ i 2)) 16)) '(1 3 5)))
 
+;; (financial-chart-3d-risk--blend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--blend (from to u)
   "The colour U (0 to 1) of the way from colour FROM to TO."
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type u (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((u (max 0.0 (min 1.0 u))))
     (apply #'format "#%02x%02x%02x"
            (cl-mapcar (lambda (a b) (round (+ a (* u (- b a)))))
                       (financial-chart-3d-risk--rgb from) (financial-chart-3d-risk--rgb to)))))
 
+;; (financial-chart-3d-risk--ramp :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--ramp (stops u)
   "The colour at U in [0, 1] of the evenly spaced colour STOPS."
+  (cl-check-type stops (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type u (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (1- (length stops)))
          (p (* (max 0.0 (min 1.0 u)) n))
          (i (min (1- n) (floor p))))
     (financial-chart-3d-risk--blend (nth i stops) (nth (1+ i) stops) (- p i))))
 
+;; (financial-chart-3d-risk-up-color :: mixed)
 (defconst financial-chart-3d-risk-up-color "#26a69a" "Positive values: gains, long exposure.")
+;; (financial-chart-3d-risk-down-color :: mixed)
 (defconst financial-chart-3d-risk-down-color "#ef5350" "Negative values: losses, short exposure.")
+;; (financial-chart-3d-risk-muted-color :: mixed)
 (defconst financial-chart-3d-risk-muted-color "#3b4a63" "A value near zero; the diagonal.")
+;; (financial-chart-3d-risk-axis-color :: mixed)
 (defconst financial-chart-3d-risk-axis-color "#d2ddeb" "Axes, as graphics.el draws them.")
+;; (financial-chart-3d-risk-grid-color :: mixed)
 (defconst financial-chart-3d-risk-grid-color "#344769" "Floor grids, as graphics.el draws them.")
+;; (financial-chart-3d-risk-mark-color :: mixed)
 (defconst financial-chart-3d-risk-mark-color "#ffb74d" "Markers: VaR, the worst drawdown, the best Sharpe.")
 
+;; (financial-chart-3d-risk-series-colors :: mixed)
 (defconst financial-chart-3d-risk-series-colors
   ["#4c78a8" "#f58518" "#e45756" "#72b7b2" "#54a24b"
    "#eeca3b" "#b279a2" "#ff9da6" "#9d755d" "#bab0ac"]
   "Vega's tableau10, the colours eas gives the same series in 2D.")
 
+;; (financial-chart-3d-risk--signed-color :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--signed-color (graphics v top)
   "The colour of V on GRAPHICS's diverging scale, full at |V| = TOP."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type top (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-3d-risk--blend
    (financial-chart-3d-risk--opt graphics "mid_color" financial-chart-3d-risk-muted-color)
    (if (< v 0)
@@ -178,30 +233,48 @@
      (financial-chart-3d-risk--opt graphics "up_color" financial-chart-3d-risk-up-color))
    (if (> top 0) (+ 0.25 (* 0.75 (/ (abs v) top))) 1.0)))
 
+;; (financial-chart-3d-risk--axes :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--axes (x0 x1 y0 y1 z0 z1)
   "Axis segments along the back left corner: X0..X1 and Z0..Z1 at y 0, Y0..Y1 up."
+  (cl-check-type x0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type z0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type z1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :id "axes" :type "segments" :color financial-chart-3d-risk-axis-color
         :segments (vector (vector x0 0 z0 x1 0 z0) (vector x0 0 z0 x0 0 z1)
                           (vector x0 (financial-chart-3d-risk--r3 y0) z0
                                   x0 (financial-chart-3d-risk--r3 y1) z0))))
 
+;; (financial-chart-3d-risk--rectangle :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--rectangle (x0 x1 y z0 z1)
   "The four segments framing X0..X1 by Z0..Z1 at height Y."
+  (cl-check-type x0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type y (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type z0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type z1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (vector (vector x0 y z0 x1 y z0) (vector x1 y z0 x1 y z1)
           (vector x1 y z1 x0 y z1) (vector x0 y z1 x0 y z0)))
 
 ;;; Correlation matrices as rows
 
+;; (financial-chart-3d-risk--matrix-labels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--matrix-labels (object)
   "The labels of correlation OBJECT (:labels, :assets, :names or :symbols)."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (append (or (plist-get object :labels) (plist-get object :assets)
               (plist-get object :names) (plist-get object :symbols))
           nil))
 
+;; (financial-chart-3d-risk--matrix-values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--matrix-values (object)
   "The square matrix of correlation OBJECT (:matrix, :correlation or :values)."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (plist-get object :matrix) (plist-get object :correlation) (plist-get object :values)))
 
+;; (financial-chart-3d-risk-matrix-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk-matrix-rows (object &optional window)
   "Rows {window, row, column, value} of correlation OBJECT.
 OBJECT is one matrix, a plist (:labels [...] :matrix [[...] ...])
@@ -213,6 +286,8 @@ matrix (default 0).  Rows run window by window, row by row, so they
 replay as the risk-correlation template's animation.  Signals
 `financial-chart-invalid-data' when a matrix is not square over its
 labels."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type window (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((series (cond ((plist-get object :windows) (append (plist-get object :windows) nil))
                       ((and (sequencep object) (not (keywordp (car-safe object)))) (append object nil)))))
     (if series
@@ -235,6 +310,7 @@ labels."
 
 ;;; fc-risk-grid3d: signed bars on a category grid
 
+;; (financial-chart-3d-risk--grid-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--grid-mark (graphics rows)
   "Primitives of the fc-risk-grid3d mark: GRAPHICS over ROWS.
 Channels x and z (categories: the floor's columns and rows) and y (a
@@ -246,6 +322,8 @@ draws the cells whose x equals z as flat muted tiles (a correlation
 matrix's ones).  `net' NAME adds a column NAME per z, the sum of its
 row.  Every cell keeps its place and its bar in each frame (an empty
 cell has a flat one), so a frame-by-frame replay tweens bar by bar."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d-risk--field graphics "x" "column"))
          (zk (financial-chart-3d-risk--field graphics "z" "row"))
          (yk (financial-chart-3d-risk--field graphics "y" "value"))
@@ -326,12 +404,17 @@ cell has a flat one), so a frame-by-frame replay tweens bar by bar."
 
 ;;; fc-risk-ribbons3d: signed slabs per series
 
+;; (financial-chart-3d-risk-underwater-rows :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk-underwater-rows (rows &optional xk sk yk)
   "ROWS with :drawdown, the percent below each series' running high.
 XK, SK and YK name the x, series and value fields (default :date,
 :strategy, :equity).  Rows keep their order; each series' high runs
 over its rows in that order, oldest first.  Drawdown is 0 at a new high
 and negative below it.  Rows without a number value are dropped."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type xk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type sk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type yk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((xk (or xk :date)) (sk (or sk :strategy)) (yk (or yk :equity))
         (peaks (make-hash-table :test #'equal)))
     (delq nil (mapcar (lambda (r)
@@ -346,6 +429,7 @@ and negative below it.  Rows without a number value are dropped."
                                                 0.0))))))
                       rows))))
 
+;; (financial-chart-3d-risk--ribbons-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--ribbons-mark (graphics rows)
   "Primitives of the fc-risk-ribbons3d mark: GRAPHICS over ROWS.
 One slab per series (channel z, in first-seen order, the series
@@ -360,6 +444,8 @@ of the tallest and the deepest slab, `extent' [x, 0] the x span
 and `band' the share of it a slab is deep (default 0.35).  `stack' S
 lifts each series' zero plane S times `height' above the next one's
 toward the front, a ridgeline whose slabs never hide each other."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d-risk--field graphics "x" "date"))
          (zk (financial-chart-3d-risk--field graphics "z" "series"))
          (yk (financial-chart-3d-risk--field graphics "y" "value"))
@@ -456,8 +542,11 @@ toward the front, a ridgeline whose slabs never hide each other."
 
 ;;; fc-risk-histogram3d: histograms across lanes
 
+;; (financial-chart-3d-risk-quantile :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk-quantile (values p)
   "The P quantile (0 to 1) of VALUES, linear between order statistics."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((v (vconcat (sort (mapcar #'float values) #'<)))
          (n (length v)))
     (cond ((= n 0) nil)
@@ -465,6 +554,7 @@ toward the front, a ridgeline whose slabs never hide each other."
           (t (let* ((h (* p (1- n))) (i (min (- n 2) (floor h))))
                (+ (aref v i) (* (- h i) (- (aref v (1+ i)) (aref v i)))))))))
 
+;; (financial-chart-3d-risk-histograms :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-3d-risk-histograms (rows &key (xk :return) (zk :horizon) (bins 21) (level 0.95) domain)
   "Histograms of ROWS' XK values per ZK lane on shared bins.
 BINS equal bins span the XK values of DOMAIN (default ROWS).  A plist:
@@ -474,6 +564,12 @@ order of DOMAIN) and :histograms, one plist per lane present in ROWS
 values, :var, the historical value-at-risk at LEVEL: minus the lane's
 1 - LEVEL quantile, so a positive loss, and :cvar, minus the mean of
 the values at or below that quantile)."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type xk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type zk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bins (or null integer))
+  (cl-check-type level (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type domain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((domain (or domain rows))
          (xs (delq nil (mapcar (lambda (r) (financial-chart-3d-risk--number r xk)) domain)))
          (low (if xs (apply #'min xs) 0.0))
@@ -501,6 +597,7 @@ the values at or below that quantile)."
                                               (- (/ (apply #'+ tail) (float (length tail))))))))))
                         lanes)))))
 
+;; (financial-chart-3d-risk--histogram-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--histogram-mark (graphics rows)
   "Primitives of the fc-risk-histogram3d mark: GRAPHICS over ROWS.
 Channel x (a number: returns) binned into `bins' (default 21) shared
@@ -513,6 +610,8 @@ lane on the tallest one's scale instead.  Each
 lane's value-at-risk at `level' (default 0.95) is ruled across it, a
 gate standing at its quantile; a rule on the floor marks zero.  The
 height scale spans every lane, a replay's too."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d-risk--field graphics "x" "return"))
          (zk (financial-chart-3d-risk--field graphics "z" "horizon"))
          (bins (max 2 (financial-chart-3d-risk--opt graphics "bins" 21)))
@@ -580,6 +679,7 @@ height scale spans every lane, a replay's too."
 
 ;;; fc-risk-frontier3d: frontiers as a surface coloured by Sharpe
 
+;; (financial-chart-3d-risk--frontier-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--frontier-mark (graphics rows)
   "Primitives of the fc-risk-frontier3d mark: GRAPHICS over ROWS.
 Channels x (volatility, across), y (return, up), z (date: one curve
@@ -592,6 +692,8 @@ below 1 it is a ribbon per curve with a gap before the next.  The newest
 curve is drawn white, every curve's point of greatest color value
 marked and joined across the curves.  Scales span every row, a
 replay's too."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d-risk--field graphics "x" "vol"))
          (yk (financial-chart-3d-risk--field graphics "y" "ret"))
          (zk (financial-chart-3d-risk--field graphics "z" "date"))
@@ -682,9 +784,12 @@ replay's too."
 
 ;;; fc-efficient-frontier3d: one risk-return frontier and labelled choices
 
+;; (financial-chart-3d-risk--efficient-frontier-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--efficient-frontier-mark (graphics rows)
   "Primitives for one efficient frontier and its labelled portfolio choices.
 Rows contain kind, risk, return and optional label."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d-risk--field graphics "x" "risk"))
          (yk (financial-chart-3d-risk--field graphics "y" "return"))
          (zk (financial-chart-3d-risk--field graphics "z" "kind"))
@@ -730,19 +835,29 @@ Rows contain kind, risk, return and optional label."
 
 ;;; Registration
 
+;; (financial-chart-3d-risk--ribbons-replay :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--ribbons-replay (graphics rows)
   "The ribbons mark, replayed by its `replay' field if it has one.
 See `financial-chart-3d--replay'."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-3d--replay graphics rows nil #'financial-chart-3d-risk--ribbons-mark))
 
+;; (financial-chart-3d-risk--histogram-replay :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--histogram-replay (graphics rows)
   "The histogram mark replayed horizon by horizon (`financial-chart-3d--replay')."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-3d--replay graphics rows "horizon" #'financial-chart-3d-risk--histogram-mark))
 
+;; (financial-chart-3d-risk--frontier-replay :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-risk--frontier-replay (graphics rows)
   "The frontier mark replayed date by date (`financial-chart-3d--replay')."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-3d--replay graphics rows "date" #'financial-chart-3d-risk--frontier-mark))
 
+;; (financial-chart-3d-risk-marks :: mixed)
 (defconst financial-chart-3d-risk-marks
   '(("fc-risk-grid3d" . financial-chart-3d-risk--grid-mark)
     ("fc-risk-ribbons3d" . financial-chart-3d-risk--ribbons-replay)
@@ -751,6 +866,7 @@ See `financial-chart-3d--replay'."
     ("fc-efficient-frontier3d" . financial-chart-3d-risk--efficient-frontier-mark))
   "The portfolio-risk 3D marks this file adds to graphics.el: (MARK . FUNCTION).")
 
+;; (financial-chart-3d-risk--register-marks :: (function () mixed))
 (defun financial-chart-3d-risk--register-marks ()
   "Register `financial-chart-3d-risk-marks' with graphics.el."
   (dolist (m financial-chart-3d-risk-marks)
@@ -769,15 +885,24 @@ See `financial-chart-3d--replay'."
 (declare-function financial-chart-3d-metric-round "financial-chart-3d" (v digits))
 (declare-function financial-chart-3d-metric-key-name "financial-chart-3d" (key))
 
+;; (financial-chart-3d-risk--need :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil string)) mixed))
 (defun financial-chart-3d-risk--need (value index field code message)
   "VALUE, or signal `financial-chart-invalid-data' at entry INDEX's FIELD."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type code (or null string))
+  (cl-check-type message (or null string))
   (or value (financial-chart--invalid index field code "%s" message)))
 
+;; (financial-chart-3d-risk--from-correlation :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-correlation (_template output args)
   "risk-correlation bindings from stats.rolling.correlation OUTPUT.
 OUTPUT is {windows: [{window, labels, matrix}]}, or a series of
 entries {as_of, output}, each output such windows or one matrix that
 the entry's as_of stamps."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (let ((windows
          (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
                   for out = (plist-get e :output)
@@ -787,10 +912,12 @@ the entry's as_of stamps."
                                            out))))))
     (list :data (vconcat (financial-chart-3d-risk-matrix-rows (list :windows (vconcat windows)))))))
 
+;; (financial-chart-3d-risk--from-factor-regression :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--from-factor-regression (_template output _args)
   "risk-factor-exposure bindings from stats.rolling.factor_regression OUTPUT.
 OUTPUT is {windows: [{window, betas: {FACTOR: beta}}]} (or a series of
 entries {output}); rows {date, factor, beta}, one per window and factor."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for windows = (financial-chart-3d-risk--need
                           (financial-chart-3d-metric-list
@@ -807,12 +934,15 @@ entries {output}); rows {date, factor, beta}, one per window and factor."
                                                          :factor (financial-chart-3d-metric-key-name k)
                                                          :beta (financial-chart-3d-risk--r3 v))))))))
 
+;; (financial-chart-3d-risk--from-beta-weighted-delta :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-beta-weighted-delta (_template output args)
   "risk-factor-exposure bindings from port.beta_weighted_delta OUTPUT by date.
 OUTPUT is the metric's output (one date, ARGS's :as-of) or entries
 {as_of, output}; its inputs.positions give one row per position
 {date, factor: asset, beta: quantity x multiplier x delta x
 underlying_price x beta}, the terms the output's value sums."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for date = (financial-chart-3d-metric-stamp e args '(:as_of :time :date) i)
            for positions = (financial-chart-3d-risk--need
@@ -829,11 +959,14 @@ underlying_price x beta}, the terms the output's value sums."
                                                    (or (financial-chart-3d-metric-get p :underlying_price) 0)
                                                    (or (financial-chart-3d-metric-get p :beta) 1) 1.0))))))))
 
+;; (financial-chart-3d-risk--from-risk-contribution :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-risk-contribution (_template output args)
   "risk-contribution bindings from stats.risk_contribution OUTPUT by date.
 Each entry {as_of, output, labels?}: value.assets[].fraction_of_variance
 \(a fraction) is the asset's contribution in percent.  The assets are
 indices; :labels (the entry's, else ARGS's) names them in order."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for date = (financial-chart-3d-metric-stamp e args '(:as_of :time :date) i)
            for labels = (financial-chart-3d-metric-list (financial-chart-3d-metric-stamp e args '(:labels)))
@@ -852,10 +985,13 @@ indices; :labels (the entry's, else ARGS's) names them in order."
                                                                id))
                                          :contribution (financial-chart-3d-metric-round (* 100 share) 2)))))))
 
+;; (financial-chart-3d-risk--from-stress :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-stress (_template output args)
   "risk-stress bindings from port.stress OUTPUT, one per scenario.
 Each entry {scenario, output}: inputs.exposures give each asset's
 P/L, weight x scenario_return, in percent of NAV."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for scenario = (financial-chart-3d-metric-stamp e args '(:scenario :name) (format "Scenario %d" (1+ i)))
            for exposures = (financial-chart-3d-risk--need
@@ -870,15 +1006,20 @@ P/L, weight x scenario_return, in percent of NAV."
                                                   (or (financial-chart-3d-metric-get x :scenario_return) 0))
                                                3)))))))
 
+;; (financial-chart-3d-risk--returns :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-risk--returns (output)
   "The return samples a stats.var / var_cvar / max_drawdown OUTPUT echoes."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-3d-metric-list (or (financial-chart-3d-metric-get output :inputs :returns)
                                       (financial-chart-3d-metric-get output :inputs :input :returns))))
 
+;; (financial-chart-3d-risk--from-var :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-var (_template output args)
   "risk-return-distribution bindings from stats.var (or var_cvar) OUTPUT.
 Each entry {horizon, output}: inputs.returns (fractions) are the
 horizon's samples, in percent."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for horizon = (financial-chart-3d-metric-stamp e args '(:horizon) (format "h%d" (1+ i)))
            append (cl-loop for r in (financial-chart-3d-risk--need
@@ -888,11 +1029,14 @@ horizon's samples, in percent."
                            collect (list :horizon (format "%s" horizon)
                                          :return (financial-chart-3d-metric-round (* 100 r) 4)))))))
 
+;; (financial-chart-3d-risk--from-max-drawdown :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-max-drawdown (_template output args)
   "risk-underwater bindings from stats.max_drawdown OUTPUT, one per strategy.
 Each entry {strategy, output, dates?}: the returns it echoes compound
 from 100 into the strategy's equity, one row per period (dates, else
 the period's index; 0 is the start)."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for strategy = (financial-chart-3d-metric-stamp e args '(:strategy :name) (format "Strategy %d" (1+ i)))
            for returns = (financial-chart-3d-risk--need
@@ -905,12 +1049,15 @@ the period's index; 0 is the start)."
                              collect (list :date (or (nth k dates) k) :strategy strategy
                                            :equity (financial-chart-3d-metric-round equity 4))))))))
 
+;; (financial-chart-3d-risk--from-frontier :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-risk--from-frontier (_template output args)
   "risk-frontier bindings from port.frontier OUTPUT.
 OUTPUT is {asof, rf, labels, points: [{vol, ret, sharpe}]}, its as-of
 series {series: [...]}, or entries {as_of, output} of either.  vol and
 ret are fractions unless :output-scale (ARGS's or the entry's) is 100,
 the metric's output_scale; rows are in percent."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (let ((rows nil))
     (cl-loop
      for e in (financial-chart-3d-metric-entries output) for i from 0
@@ -932,6 +1079,7 @@ the metric's output_scale; rows are in percent."
                         rows)))))))
     (list :data (vconcat (nreverse rows)))))
 
+;; (financial-chart-3d-risk-metric-adapters :: mixed)
 (defconst financial-chart-3d-risk-metric-adapters
   '(("stats.rolling.correlation" "risk-correlation" financial-chart-3d-risk--from-correlation)
     ("stats.rolling.factor_regression" "risk-factor-exposure" financial-chart-3d-risk--from-factor-regression)
@@ -948,12 +1096,17 @@ the metric's output_scale; rows are in percent."
 
 ;;; Opening, in 3D or 2D
 
+;; (financial-chart-3d-risk-open :: (function ((or nil string symbol) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-3d-risk-open (name &key bindings id show)
   "Open risk template NAME (\"risk-correlation\", ...) and return its eas view.
 In 3D (its fc3d/ variant) when graphics.el is available, else the 2D
 template: the fallback draws the same BINDINGS (default the example).
 ID names the view; SHOW draws it, in a graphics.el buffer or an eas
 one."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type bindings (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type show (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (member name financial-chart-3d-risk-templates)
     (signal 'financial-chart-invalid-data
             (list (format "No risk template %S; templates: %s" name

@@ -67,11 +67,13 @@
 
 (defvar financial-chart-version)
 
+;; (financial-chart-evidence-directory :: mixed)
 (defcustom financial-chart-evidence-directory nil
   "Directory of evidence/v1 records (owner data), or nil for none."
   :type '(choice (const :tag "None" nil) directory)
   :group 'financial-chart)
 
+;; (financial-chart-evaluate-references :: mixed)
 (defvar financial-chart-evaluate-references
   '(("pattern." . "Bulkowski, T. 2008, \"Encyclopedia of Candlestick Charts\", Wiley (per-pattern statistics)")
     ("level." . "Osler, C. 2000, \"Support for Resistance\", FRBNY Economic Policy Review 6(2)")
@@ -80,10 +82,15 @@
 
 ;;; Returns
 
+;; (financial-chart-evaluate--entries :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--entries (events bars horizon costs)
   "Signed forward returns of EVENTS over BARS at HORIZON, net of COSTS.
 Each is (INDEX . RETURN): entry at the open after confirmed_index, exit
 at the open HORIZON bars later; events too near the end are dropped."
+  (cl-check-type events (or null list vector hash-table record))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type horizon (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type costs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length bars)))
     (cl-loop for e in events
              for dir = (pcase (plist-get e :direction) ("bullish" 1) ("bearish" -1) (_ nil))
@@ -92,26 +99,41 @@ at the open HORIZON bars later; events too near the end are dropped."
              when (and dir (< exit n))
              collect (cons entry (- (* dir (financial-chart-evaluate--ret bars entry exit)) (* 2 costs))))))
 
+;; (financial-chart-evaluate--ret :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--ret (bars entry exit)
   "The return from the open of bar ENTRY to the open of bar EXIT of BARS."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type entry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type exit (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((a (plist-get (aref bars entry) :open)) (b (plist-get (aref bars exit) :open)))
     (if (and (numberp a) (numberp b) (/= a 0)) (/ (- b a) (float a)) 0.0)))
 
+;; (financial-chart-evaluate--mean :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--mean (xs)
   "Mean of XS, 0 when empty."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if xs (/ (apply #'+ xs) (float (length xs))) 0.0))
 
+;; (financial-chart-evaluate--sd :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--sd (xs)
   "Sample standard deviation of XS (1e-12 when undefined)."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length xs)))
     (if (< n 2) 1e-12
       (let ((m (financial-chart-evaluate--mean xs)))
         (max 1e-12 (sqrt (/ (cl-loop for x in xs sum (expt (- x m) 2)) (1- n))))))))
 
+;; (financial-chart-evaluate--draw-means :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--draw-means (sets dirs horizon costs draws rng)
   "DRAWS means of random entries: for each bars set of SETS (BARS . FROM . TO),
 as many entries between FROM and TO as its DIRS (a list of signs per
 set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
+  (cl-check-type sets (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dirs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type horizon (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type costs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rng (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop repeat draws
            collect (financial-chart-evaluate--mean
                     (cl-loop for (bars from . to) in sets for ds in dirs
@@ -122,15 +144,19 @@ set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
                                                        (- (* d (financial-chart-evaluate--ret bars entry (+ entry horizon)))
                                                           (* 2 costs))))))))
 
+;; (financial-chart-evaluate--rng :: (function ((or nil int)) mixed))
 (defun financial-chart-evaluate--rng (seed)
   "A deterministic generator from SEED: a function of N returning 0..N-1."
+  (cl-check-type seed (or null integer))
   (let ((state (logand seed #xffffffff)))
     (lambda (n)
       (setq state (logand (+ (* state 1103515245) 12345) #x7fffffff))
       (% state n))))
 
+;; (financial-chart-evaluate--code-version :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-evaluate--code-version (name)
   "A stable hash of detector NAME's definition, parameters and package version."
+  (cl-check-type name (or null string symbol))
   (let ((e (financial-chart-detector name)))
     (substring (secure-hash 'sha256 (format "%S" (list financial-chart-version
                                                        (plist-get e :definition) (plist-get e :params)
@@ -139,8 +165,11 @@ set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
 
 ;;; The run
 
+;; (financial-chart-evaluate--split-index :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--split-index (bars in-sample-end)
   "The first out-of-sample index of BARS for IN-SAMPLE-END (fraction or time)."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type in-sample-end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length bars)))
     (cond ((floatp in-sample-end) (floor (* in-sample-end n)))
           ((stringp in-sample-end)
@@ -150,6 +179,7 @@ set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
                n))
           (t (floor (* 0.7 n))))))
 
+;; (financial-chart-evaluate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-evaluate (detectors universe &key params (horizons '(1 5 20)) (costs-bps 5)
                                               (draws 1000) (in-sample-end 0.7) (seed 20261126)
                                               (mean-block 10) actions directory)
@@ -164,6 +194,17 @@ bootstrap's mean block length in bars.  The verdict reads the
 out-of-sample events at the middle horizon.  With
 DIRECTORY (default `financial-chart-evidence-directory') each record is
 also written there as a content-addressed file; return the records."
+  (cl-check-type detectors (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type universe (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
+  (cl-check-type horizons (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type costs-bps (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type in-sample-end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type seed (or null integer))
+  (cl-check-type mean-block (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type actions (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type directory (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((directory (or directory financial-chart-evidence-directory))
          (costs (/ costs-bps 10000.0))
          (sets (mapcar (lambda (u)
@@ -301,9 +342,12 @@ also written there as a content-addressed file; return the records."
 
 ;;; Records
 
+;; (financial-chart-evidence-write :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evidence-write (record directory)
   "Write evidence RECORD under DIRECTORY as a new content-addressed file.
 Return its path; an identical record is the same file."
+  (cl-check-type record (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type directory (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (make-directory directory t)
   (let* ((json (json-serialize record :null-object :null :false-object :false))
          (file (expand-file-name (format "%s-%s.json" (plist-get record :evidence/v1)
@@ -313,8 +357,11 @@ Return its path; an identical record is the same file."
       (with-temp-file file (insert (decode-coding-string json 'utf-8) "\n")))
     file))
 
+;; (financial-chart-evidence-records :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evidence-records (name &optional directory)
   "Evidence records of detector NAME in DIRECTORY, newest first."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type directory (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((directory (or directory financial-chart-evidence-directory)))
     (when (and directory (file-directory-p directory))
       (sort (mapcar (lambda (f) (with-temp-buffer
@@ -324,11 +371,14 @@ Return its path; an identical record is the same file."
                     (directory-files directory t (concat "\\`" (regexp-quote name) "-[0-9a-f]\\{16\\}\\.json\\'")))
             (lambda (a b) (string< (plist-get b :created) (plist-get a :created)))))))
 
+;; (financial-chart-evidence-verdict :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evidence-verdict (name &optional directory)
   "Detector NAME's newest evidence, or nil.
 A plist (:status VERDICT :p P :n N :stale BOOL).
 Stale when its code_version is not the detector's now, or it is older
 than 90 days."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type directory (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when-let* ((r (car (financial-chart-evidence-records name directory))))
     (let ((age (- (float-time) (float-time (date-to-time (plist-get r :created))))))
       (list :status (plist-get r :verdict) :p (plist-get r :reality_check_p) :n (plist-get r :n_oos)
@@ -336,8 +386,12 @@ than 90 days."
                            (> age (* 90 86400)))
                        t :false)))))
 
+;; (financial-chart-evaluate-verb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate-verb (detectors universe &rest options)
   "`financial-chart-evaluate' in the chart/v1 envelope: verdicts and files."
+  (cl-check-type detectors (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type universe (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type options (or null list hash-table vector string symbol))
   (let ((start (float-time)))
     (condition-case err
         (let ((records (apply #'financial-chart-evaluate detectors universe options)))
@@ -350,14 +404,18 @@ than 90 days."
       (financial-chart-invalid-detection
        (list :contract "chart/v1" :ok :false :reason (plist-get (cddr err) :code) :message (cadr err))))))
 
+;; (financial-chart-evaluate--before-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--before-p (a b)
   "Non-nil when time A is before time B (both ISO strings or both epoch ms)."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((and (numberp a) (numberp b)) (< a b))
         ((and (stringp a) (stringp b)) (string< a b))
         (t (signal 'financial-chart-invalid-detection
                    (list (format "Times %S and %S are not both ISO or both epoch ms" a b)
                          :code "INVALID_TIME" :path "/actions")))))
 
+;; (financial-chart-adjust-bars :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-adjust-bars (bars actions)
   "BARS (bar/v1, oldest first) back-adjusted for corporate ACTIONS.  Pure.
 ACTIONS are plists (:time T :split R) -- R new shares per old share, 2
@@ -368,6 +426,8 @@ prices by R and multiplies its volume by R; a dividend multiplies its
 prices by 1 - D / C, C the close of the bar before T (the usual
 total-return back-adjustment).  Bars at or after T are as given.
 Return a new list of bars."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type actions (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((v (vconcat (mapcar #'copy-sequence (append bars nil))))
          (n (length v))
          (actions (sort (copy-sequence (append actions nil))
@@ -396,12 +456,17 @@ Return a new list of bars."
             (aset v i b)))))
     (append v nil)))
 
+;; (financial-chart-stationary-bootstrap-indices :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-stationary-bootstrap-indices (n mean-block draws rng)
   "DRAWS index lists of length N from the stationary bootstrap.
 Politis, D. and Romano, J. 1994, \"The Stationary Bootstrap\", JASA 89:
 each index follows the previous one (wrapping at N) with probability
 1 - 1/MEAN-BLOCK and restarts at a uniform index otherwise.  RNG is a
 function of K giving 0..K-1."
+  (cl-check-type n (or null number))
+  (cl-check-type mean-block (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rng (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((p (/ 1.0 (max 1.0 mean-block))) (scale 1000000))
     (cl-loop repeat draws
              collect (let ((i (funcall rng n)))
@@ -410,10 +475,14 @@ function of K giving 0..K-1."
                                                             (funcall rng n)
                                                           (% (1+ i) n)))))))))
 
+;; (financial-chart-evaluate--means :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--means (f draws)
   "Mean of series F (a vector) under each index list of DRAWS."
+  (cl-check-type f (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (mapcar (lambda (idx) (/ (cl-loop for i in idx sum (aref f i)) (float (length idx)))) draws))
 
+;; (financial-chart-reality-check :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-reality-check (series draws)
   "White's Reality Check p-value of each of SERIES against zero.
 SERIES are vectors of one performance differential per period (the same
@@ -424,6 +493,8 @@ mean(f_k); each draw's V* = max_k sqrt(n) (mean(f*_k) - mean(f_k)); the
 p-value is the share of draws with V* >= V.  Return (:p P :stat V
 :model-p (P_k ...)), P_k the share of draws with V* >= sqrt(n) mean(f_k):
 each model against the family's null, a single-step correction."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (length (car series)))
          (means (mapcar (lambda (f) (financial-chart-evaluate--mean (append f nil))) series))
          (v (apply #'max (mapcar (lambda (m) (* (sqrt n) m)) means)))
@@ -437,6 +508,7 @@ each model against the family's null, a single-step correction."
                                           (float (length draws))))
                            means))))
 
+;; (financial-chart-spa :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-spa (series draws)
   "Hansen's SPA consistent p-value of SERIES against zero (see
 `financial-chart-reality-check' for SERIES and DRAWS).  Hansen, P. 2005,
@@ -448,6 +520,8 @@ else 0 (the consistent choice, which drops hopeless models), so
 T* = max(0, max_k sqrt(n) (mean(f*_k) - g(mean(f_k))) / w_k).  The
 p-value is the share of draws with T* >= T.  Return (:p P :stat T
 :model-p (P_k ...)) as `financial-chart-reality-check'."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (length (car series)))
          (loglog (max 0.0 (log (max 1.0 (log (max 1.0 (float n)))))))
          (means (mapcar (lambda (f) (financial-chart-evaluate--mean (append f nil))) series))
@@ -468,12 +542,18 @@ p-value is the share of draws with T* >= T.  Return (:p P :stat T
                             collect (let ((tk (max 0.0 (/ (* (sqrt n) m) w))))
                                       (/ (cl-count-if (lambda (x) (>= x tk)) tstar) (float (length draws))))))))
 
+;; (financial-chart-evaluate--period-series :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--period-series (events bars from horizon costs)
   "The per-bar return of trading EVENTS over BARS from bar FROM on, a vector.
 Each event holds its direction from the open after confirmed_index for
 HORIZON bars; a bar's value is the mean over open trades of their
 signed open-to-open return, less COSTS on the bars a trade opens and
 closes; 0 when flat (the benchmark is cash)."
+  (cl-check-type events (or null list vector hash-table record))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type horizon (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type costs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (length bars)) (len (max 0 (- n from 1)))
          (sum (make-vector len 0.0)) (count (make-vector len 0)) (cost (make-vector len 0.0)))
     (dolist (e events)

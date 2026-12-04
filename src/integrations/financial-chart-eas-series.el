@@ -38,47 +38,70 @@
 (require 'financial-chart-eas-palette)
 (require 'financial-chart-eas-styles)
 
+;; (financial-chart-series-styles :: mixed)
 (defconst financial-chart-series-styles '("line" "step" "histogram" "area" "dots")
   "How a series of a composed chart may be drawn.")
 
+;; (financial-chart-series-bar-fields :: mixed)
 (defconst financial-chart-series-bar-fields '("open" "high" "low" "close" "volume")
   "Bar columns a series or a fill may name.")
 
+;; (financial-chart-series-max-shift :: mixed)
 (defconst financial-chart-series-max-shift 500
   "Most bars a series may be shifted (\"shift\") either way.")
 
+;; (financial-chart-series-get :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-series-get (object key)
   "KEY of parsed JSON OBJECT, with JSON null and false as nil."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (let ((value (and (listp object) (plist-get object key))))
     (if (memq value '(:null :false)) nil value)))
 
+;; (financial-chart-series-fail :: (function ((or nil string) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series-fail (path code format-string &rest args)
   "Signal `financial-chart-invalid-chart' at PATH with CODE.
 The message is FORMAT-STRING applied to ARGS."
+  (cl-check-type path (or null string))
+  (cl-check-type code (or null string))
+  (cl-check-type format-string (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (signal 'financial-chart-invalid-chart
           (list (apply #'format format-string args) :code code :path path)))
 
+;; (financial-chart-series-array :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string)) mixed))
 (defun financial-chart-series-array (object key path)
   "OBJECT's KEY as a list: it must be a JSON array (or absent).
 PATH locates OBJECT."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
   (let ((value (financial-chart-series-get object key)))
     (unless (or (vectorp value) (and (listp value) (not (keywordp (car value)))))
       (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name key) 1)) "INVALID_SERIES"
                                    "%s is an array, got %S" (substring (symbol-name key) 1) value))
     (append value nil)))
 
+;; (financial-chart-series--number-list :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series--number-list (seq)
   "SEQ (a list or vector) as a list of numbers and nils."
+  (cl-check-type seq (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (mapcar (lambda (v) (if (numberp v) v nil)) (append seq nil)))
 
+;; (financial-chart-series--slug :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series--slug (value)
   "VALUE (a number or string) as an id fragment."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (replace-regexp-in-string "[^[:alnum:].]+" "-" (format "%s" value)))
 
 ;;; Resolving one entry
 
+;; (financial-chart-series--indicator :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series--indicator (item bars path)
   "Series of indicator ITEM evaluated on BARS; PATH locates ITEM."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let* ((name (format "%s" (or (financial-chart-series-get item :indicator)
                                 (financial-chart-series-get item :name))))
          (symbol (intern name))
@@ -128,8 +151,12 @@ PATH locates OBJECT."
                :values (vconcat (financial-chart-series--number-list (plist-get out :values))))))
      outputs)))
 
+;; (financial-chart-series--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series--values (item bars path)
   "The precomputed series of ITEM, one value per bar of BARS; PATH locates it."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let ((values (financial-chart-series-get item :values))
         (label (or (financial-chart-series-get item :label)
                    (financial-chart-series-get item :id) "values")))
@@ -146,8 +173,12 @@ PATH locates OBJECT."
                 :label label :key (list "values" label) :palette label :default-style "line"
                 :values (vconcat (financial-chart-series--number-list values))))))
 
+;; (financial-chart-series--field :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series--field (item bars path)
   "The bar column series of ITEM over BARS; PATH locates it."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let ((field (financial-chart-series-get item :field)))
     (unless (member field financial-chart-series-bar-fields)
       (financial-chart-series-fail (concat path "/field") "UNKNOWN_FIELD"
@@ -160,10 +191,14 @@ PATH locates OBJECT."
                                                        (and (numberp v) v)))
                                          bars))))))
 
+;; (financial-chart-series-resolve :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series-resolve (item bars path)
   "Series plists of series entry ITEM over BARS; PATH locates ITEM.
 Each carries :id :label :key :palette :values and ITEM's styling
 :style :color :width :dash :above :below, and :shift (bars, 0 for none)."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let* ((item (if (stringp item) (list :indicator item) item))
          (series (cond ((not (and (listp item) (keywordp (car item))))
                         (financial-chart-series-fail path "INVALID_SERIES"
@@ -211,11 +246,13 @@ Each carries :id :label :key :palette :values and ITEM's styling
 
 ;;; The whole chart's series
 
+;; (financial-chart-series-finish :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series-finish (series)
   "Give each of SERIES (in chart order) a :column, unique :label and :color.
 Series with equal :key share a column and a colour (an indicator in two
 panes); distinct series get distinct labels and, unless given a :color,
 palette colours by `financial-chart-palette-assign'."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((colours (financial-chart-palette-assign
                    (cl-loop for s in series unless (plist-get s :color)
                             collect (cons (plist-get s :key) (plist-get s :palette)))))
@@ -238,9 +275,14 @@ palette colours by `financial-chart-palette-assign'."
                  s)))
      series)))
 
+;; (financial-chart-series-ref :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series-ref (ref series bars path)
   "Values of fill end REF: a number, a series id or label, or a bar field.
 SERIES are the chart's finished series, BARS its bars; PATH locates REF."
+  (cl-check-type ref (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (cond ((numberp ref) (make-vector (length bars) ref))
         ((and (stringp ref)
               (cl-find-if (lambda (s) (or (equal (plist-get s :id) ref) (equal (plist-get s :label) ref)))
@@ -255,9 +297,14 @@ SERIES are the chart's finished series, BARS its bars; PATH locates REF."
             path "UNKNOWN_SERIES" "Fill end %S is not a number, bar field or series; series ids: %s"
             ref (mapconcat (lambda (s) (plist-get s :id)) series ", ")))))
 
+;; (financial-chart-series-fill :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-series-fill (fill series bars path)
   "FILL (a \"fills\" entry) as (:a VALUES :b VALUES . STYLE).
 SERIES and BARS resolve its \"between\" ends; PATH locates FILL."
+  (cl-check-type fill (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let ((between (append (financial-chart-series-get fill :between) nil)))
     (unless (= (length between) 2)
       (financial-chart-series-fail (concat path "/between") "INVALID_FILL"

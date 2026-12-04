@@ -23,8 +23,12 @@
 (require 'financial-chart-detector-api)
 (require 'financial-chart-detectors-swings)
 
+;; (financial-chart-setups--average :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil int string symbol)) mixed))
 (defun financial-chart-setups--average (v kind period)
   "KIND (\"sma\" or \"ema\") of V's closes over PERIOD bars, nil in warm-up."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type period (or null integer string symbol))
   (let ((n (length v)) (alpha (/ 2.0 (1+ period))) (prev nil) out)
     (dotimes (i n)
       (push
@@ -38,8 +42,11 @@
        out))
     (nreverse out)))
 
+;; (financial-chart-setups--crosses :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--crosses (v p)
   "Raw cross.ma events of V with params P."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((fast (plist-get p :fast)) (slow (plist-get p :slow)) (kind (plist-get p :average))
          (a (financial-chart-setups--average v kind fast))
          (b (financial-chart-setups--average v kind slow))
@@ -78,10 +85,17 @@
 
 ;;; Volume profile
 
+;; (financial-chart-setups--profile-bins :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--profile-bins (v start end bins lo hi)
   "The volume of V's bars START..END in BINS equal price bins from LO to HI.
 Each bar's volume is spread across the bins its high-low range covers,
 in proportion to the overlap; a bar with no range goes in one bin."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type start (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bins (or null integer))
+  (cl-check-type lo (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((vols (make-vector bins 0.0)) (width (/ (- hi lo) bins)))
     (cl-loop for j from start to end
              for h = (financial-chart-swing--h v j) for l = (financial-chart-swing--l v j)
@@ -95,11 +109,14 @@ in proportion to the overlap; a bar with no range goes in one bin."
                            do (cl-incf (aref vols k) (* vol (/ overlap (- h l)))))))
     vols))
 
+;; (financial-chart-setups--value-area :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--value-area (vols fraction)
   "The bins (LOW . HIGH) of the value area of VOLS holding FRACTION of the volume.
 It grows from the point of control, adding at each step the two bins on
 whichever side holds more (Dalton, Jones and Dalton 1990).  Also return
 the point-of-control bin as the cdr: ((LOW . HIGH) . POC)."
+  (cl-check-type vols (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type fraction (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   ;; Volumes within a part in 10^9 are equal: ties go to the lower bin (the
   ;; POC) and to the side above (the area), so price scaling and shifting
   ;; cannot change the answer through rounding.
@@ -116,11 +133,17 @@ the point-of-control bin as the cdr: ((LOW . HIGH) . POC)."
           (setq sum (+ sum down)) (setq low (max 0 (- low 2))))))
     (cons (cons low high) poc)))
 
+;; (financial-chart-setups-volume-profile :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups-volume-profile (bars start end bins fraction)
   "The volume profile of BARS (a vector) START..END in BINS price bins.
 Return (:lo :hi :bins VOLUMES :poc PRICE :vah PRICE :val PRICE :poc-share S):
 point of control (middle of the busiest bin) and the value area holding
 FRACTION of the volume (its upper and lower edges)."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type start (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type end (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bins (or null integer))
+  (cl-check-type fraction (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((lo (cl-loop for j from start to end minimize (financial-chart-swing--l bars j)))
          (hi (cl-loop for j from start to end maximize (financial-chart-swing--h bars j)))
          (hi (if (> hi lo) hi (+ lo 1e-9)))
@@ -134,8 +157,11 @@ FRACTION of the volume (its upper and lower edges)."
           :val (+ lo (* width (car (car area))))
           :poc-share (if (> total 0) (/ (aref vols (cdr area)) total) 0.0))))
 
+;; (financial-chart-setups--profiles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-setups--profiles (v p)
   "Raw profile.volume events of V with params P: one per bar."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((window (plist-get p :window)) (bins (plist-get p :bins)) (fraction (plist-get p :value_area))
         events)
     (cl-loop for i from 1 below (length v)

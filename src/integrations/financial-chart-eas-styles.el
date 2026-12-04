@@ -34,6 +34,7 @@
 (define-error 'financial-chart-invalid-chart
   "financial-chart: invalid chart description" 'financial-chart-error)
 
+;; (financial-chart-styles :: mixed)
 (defconst financial-chart-styles
   '(("candles" . "Japanese candlesticks: a low-high wick and an open-close body, filled, up/down coloured")
     ("hollow" . "hollow candlesticks: rising bodies outlined, falling bodies filled")
@@ -47,11 +48,13 @@
 
 ;;; Rows and encodings
 
+;; (financial-chart-styles-x :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-x (ctx)
   "The x encoding of CTX's rows.
 CTX's :x-title titles the axis; :x-hidden drops its labels (a pane
 above the bottom one).  On a trading-time axis CTX's :x-scale and
 :x-axis place the bar slots and their date ticks."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((axis (append (plist-get ctx :x-axis)
                       (when (plist-get ctx :x-hidden) '(:labels :false)))))
     (append (list :field "time" :type (plist-get ctx :x-type)
@@ -59,19 +62,32 @@ above the bottom one).  On a trading-time axis CTX's :x-scale and
             (when-let* ((scale (plist-get ctx :x-scale))) (list :scale scale))
             (when axis (list :axis axis)))))
 
+;; (financial-chart-styles-y :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-styles-y (field &optional title)
   "A quantitative y encoding of FIELD with an unzeroed scale and TITLE."
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type title (or null string))
   (list :field field :type "quantitative" :scale '(:zero :false)
         :title (or title :null)))
 
+;; (financial-chart-styles-up-down :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-up-down (ctx open close)
   "A colour encoding: CTX's up colour when CLOSE >= OPEN, else down."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type open (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type close (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :condition (list :test (format "datum.%s >= datum.%s" close open)
                          :value (plist-get ctx :up))
         :value (plist-get ctx :down)))
 
+;; (financial-chart-styles-line-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-line-mark (type color width dash &rest more)
   "A TYPE mark plist with COLOR, stroke WIDTH, DASH and MORE properties."
+  (cl-check-type type (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type color (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width (or null number string))
+  (cl-check-type dash (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type more (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (append (list :type type :color color)
           (when width (list :strokeWidth width))
           (when (and dash (> (length dash) 0)) (list :strokeDash (vconcat dash)))
@@ -79,11 +95,13 @@ above the bottom one).  On a trading-time axis CTX's :x-scale and
 
 ;;; Heikin-Ashi
 
+;; (financial-chart-styles-heikin-ashi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-heikin-ashi (bars)
   "Heikin-Ashi columns of BARS: an alist (FIELD . VECTOR).
 ha_close is the bar's OHLC mean; ha_open the mean of the previous
 Heikin-Ashi open and close (the first bar's open and close); ha_high
 and ha_low extend the high and low to the Heikin-Ashi body."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let (opens closes highs lows prev-open prev-close)
     (dolist (bar bars)
       (let* ((o (plist-get bar :open)) (h (plist-get bar :high))
@@ -100,11 +118,13 @@ and ha_low extend the high and low to the Heikin-Ashi body."
 
 ;;; Candles and bars
 
+;; (financial-chart-styles-aggregate :: mixed)
 (defvar financial-chart-styles-aggregate 1
   "Bars per drawn candle, a number: above 1 when the bars outnumber the
 columns of a text render, so every bar shows in an aggregated candle
 \(fc-gty.33; set by `financial-chart-compose-render').")
 
+;; (financial-chart-styles-aggregate-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-aggregate-rows (ctx k)
   "CTX's bars in runs of K (a number) consecutive bars, one OHLC row each.
 Bar I joins run floor(I / K), so N bars make ceiling(N / K) runs of
@@ -112,6 +132,8 @@ one or more whole bars, evenly spaced K bars apart: one per text
 column when K is bars per column.  A row has the first open, the
 highest high, the lowest low, the last close and the mean volume (runs
 of one and of two bars stay comparable)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((bars (vconcat (plist-get ctx :bars))) (xs (plist-get ctx :xs)) (n (length bars))
          (runs (ceiling (/ n (float k))))
          (at (lambda (p)
@@ -133,20 +155,37 @@ of one and of two bars stay comparable)."
                                :close (plist-get (aref bars (1- end)) :close))
                          (when vols (list :volume (/ (apply #'+ vols) (float (length vols)))))))))))
 
+;; (financial-chart-styles--aggregated :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--aggregated (ctx layers)
   "LAYERS drawing CTX's aggregated bars, while
 `financial-chart-styles-aggregate' is above 1."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (<= financial-chart-styles-aggregate 1) layers
     (let ((rows (financial-chart-styles-aggregate-rows ctx financial-chart-styles-aggregate)))
       (mapcar (lambda (l) (append (list :data (list :values rows)) l)) layers))))
 
+;; (financial-chart-styles--candles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--candles (ctx o h l c &optional hollow)
   "Candle layers of CTX over fields O H L C; HOLLOW outlines rising bodies.
 With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type o (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type h (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type l (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type c (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hollow (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-styles--aggregated ctx (financial-chart-styles--candles-1 ctx o h l c hollow)))
 
+;; (financial-chart-styles--candles-1 :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--candles-1 (ctx o h l c &optional hollow)
   "Candle layers of CTX over fields O H L C; HOLLOW outlines rising bodies."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type o (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type h (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type l (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type c (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type hollow (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((x (financial-chart-styles-x ctx))
         (colour (financial-chart-styles-up-down ctx o c))
         (up (format "datum.%s >= datum.%s" c o)))
@@ -166,13 +205,17 @@ With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
                    :encoding (list :x x :y (financial-chart-styles-y o) :y2 (list :field c)
                                    :color colour)))))))
 
+;; (financial-chart-styles--tick-width :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--tick-width (xs)
   "Half the median gap between consecutive XS, times 0.8: an OHLC tick."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((gaps (sort (cl-loop for (a b) on (append xs nil) while b collect (- b a)) #'<)))
     (* 0.4 (if gaps (nth (/ (length gaps) 2) gaps) 1))))
 
+;; (financial-chart-styles--ohlc :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--ohlc (ctx)
   "OHLC bar layers of CTX: a low-high rule, open tick left, close tick right."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((x (financial-chart-styles-x ctx))
          (colour (financial-chart-styles-up-down ctx "open" "close"))
          (w (financial-chart-styles--tick-width (plist-get ctx :xs))))
@@ -193,8 +236,13 @@ With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
 
 ;;; Lines
 
+;; (financial-chart-styles--price-line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--price-line (ctx price type &rest more)
   "A TYPE (line or area) layer of PRICE's field in CTX with MORE mark props."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type type (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type more (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((field (or (plist-get price :field) "close")))
     (list :name (format "price-%s" type)
           :mark (apply #'financial-chart-styles-line-mark type
@@ -203,18 +251,27 @@ With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
           :encoding (list :x (financial-chart-styles-x ctx)
                           :y (financial-chart-styles-y field "price")))))
 
+;; (financial-chart-styles-rule-layer :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil string symbol)) mixed))
 (defun financial-chart-styles-rule-layer (y color dash width &optional name)
   "A horizontal rule at Y drawn in COLOR, DASH and WIDTH, named NAME."
+  (cl-check-type y (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type color (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dash (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width (or null number string))
+  (cl-check-type name (or null string symbol))
   (append (when name (list :name name))
           (list :data (list :values (vector (list :level y)))
                 :mark (financial-chart-styles-line-mark "rule" color width dash)
                 :encoding (list :y (list :field "level" :type "quantitative")))))
 
+;; (financial-chart-styles-price :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-price (ctx price)
   "PRICE's style as (:columns ALIST :layers LIST) over CTX's rows.
 CTX carries :bars :xs :x-type :up :down :price-color and :closes.
 PRICE is the price pane: :style, :field, :color, :width, :dash,
 :baseline, :above, :below."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((style (or (plist-get price :style) "candles")))
     (pcase style
       ("candles" (list :layers (financial-chart-styles--candles ctx "open" "high" "low" "close")))
@@ -234,8 +291,11 @@ PRICE is the price pane: :style, :field, :color, :width, :dash,
                                (mapconcat #'car financial-chart-styles ", "))
                        :code "UNKNOWN_STYLE" :path "/price/style" :field "style"))))))
 
+;; (financial-chart-styles--baseline :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--baseline (ctx price)
   "Baseline style of PRICE in CTX: fills either side of a level, then the line."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((field (or (plist-get price :field) "close"))
          (values (plist-get ctx :closes))
          (level (or (plist-get price :baseline)
@@ -254,8 +314,15 @@ PRICE is the price pane: :style, :field, :color, :width, :dash,
 
 ;;; Fills between two series
 
+;; (financial-chart-styles--cross :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--cross (x0 a0 b0 x1 a1 b1)
   "The row where A crosses B between (X0 A0 B0) and (X1 A1 B1), or nil."
+  (cl-check-type x0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b0 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b1 (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((d0 (- a0 b0)) (d1 (- a1 b1)))
     (when (< (* d0 d1) 0)
       (let* ((f (/ (float d0) (- d0 d1)))
@@ -263,12 +330,16 @@ PRICE is the price pane: :style, :field, :color, :width, :dash,
              (y (+ a0 (* f (- a1 a0)))))
         (list :time x :a y :b y :lo y)))))
 
+;; (financial-chart-styles-fill-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles-fill-rows (xs as bs)
   "Rows {time, a, b, lo, seg} for the fill between series AS and BS.
 XS, AS and BS are aligned sequences; a nil (or :null) in either series
 starts a new segment SEG.  Where A and B cross between two bars a row
 at the interpolated crossing is inserted, so a two-colour fill switches
 exactly there.  lo is min(a, b)."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type as (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((seg -1) prev rows)
     (cl-loop for x across (vconcat xs) for a across (vconcat as) for b across (vconcat bs)
              do (if (not (and (numberp a) (numberp b)))
@@ -281,11 +352,16 @@ exactly there.  lo is min(a, b)."
                   (setq prev (list x a b))))
     (nreverse rows)))
 
+;; (financial-chart-styles-fill-layers :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-styles-fill-layers (ctx rows fill &optional name)
   "Area layers shading ROWS (from `financial-chart-styles-fill-rows') in CTX.
 FILL has :color (one colour) or :above and :below (A above B, A below
 B; \"none\" leaves that side unshaded), and :opacity (default 0.2).
 NAME prefixes the layer names."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type fill (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
   (let* ((name (or name "fill"))
          (opacity (or (plist-get fill :opacity) 0.2))
          (x (financial-chart-styles-x ctx))

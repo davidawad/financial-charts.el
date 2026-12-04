@@ -39,18 +39,22 @@
 (require 'financial-chart-eas-series)
 (require 'financial-chart-eas-shift)
 
+;; (financial-chart-trading-max-ticks :: mixed)
 (defvar financial-chart-trading-max-ticks 8
   "Most date ticks a trading-time axis draws unless the chart says.")
 
+;; (financial-chart-trading-scales :: mixed)
 (defconst financial-chart-trading-scales '("trading" "calendar")
   "The x scales of a composed chart with bar times.")
 
 ;;; The chart's choice
 
+;; (financial-chart-trading-options :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading-options (chart)
   "CHART's \"x\" as (SCALE . MAX-TICKS); signal at /x when invalid.
 \"x\" is \"trading\", \"calendar\" or {\"scale\", \"ticks\"}; SCALE
 defaults to trading and MAX-TICKS to `financial-chart-trading-max-ticks'."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((x (financial-chart-series-get chart :x))
          (object (and (listp x) (keywordp (car x))))
          (scale (cond ((null x) "trading") ((stringp x) x)
@@ -67,19 +71,26 @@ defaults to trading and MAX-TICKS to `financial-chart-trading-max-ticks'."
 
 ;;; Ticks
 
+;; (financial-chart-trading--decode :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading--decode (ms)
   "Epoch MS decoded in UTC."
+  (cl-check-type ms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (decode-time (floor ms 1000) t))
 
+;; (financial-chart-trading--day :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading--day (ms)
   "Days from the epoch to epoch MS (UTC)."
+  (cl-check-type ms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (floor ms 86400000))
 
+;; (financial-chart-trading--month :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading--month (ms)
   "Months from year 0 to epoch MS (UTC)."
+  (cl-check-type ms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((d (financial-chart-trading--decode ms)))
     (+ (* 12 (decoded-time-year d)) (1- (decoded-time-month d)))))
 
+;; (financial-chart-trading-units :: mixed)
 (defconst financial-chart-trading-units
   ;; (NAME SPAN-MS KEY): KEY maps epoch ms to the unit it falls in.
   `(("5 minutes" 300000 ,(lambda (ms) (floor ms 300000)))
@@ -97,21 +108,30 @@ defaults to trading and MAX-TICKS to `financial-chart-trading-max-ticks'."
               '(1 2 5 10 20 50 100)))
   "Tick units of a trading-time axis, finest first.")
 
+;; (financial-chart-trading--boundaries :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed) (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading--boundaries (times key)
   "Indices of TIMES (a vector) whose KEY differs from the previous one's."
+  (cl-check-type times (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list function))
   (cl-loop for i from 1 below (length times)
            unless (equal (funcall key (aref times i)) (funcall key (aref times (1- i))))
            collect i))
 
+;; (financial-chart-trading--median-gap :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading--median-gap (times)
   "The median gap between consecutive TIMES (a vector), or 0."
+  (cl-check-type times (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((gaps (sort (cl-loop for i from 1 below (length times)
                              collect (- (aref times i) (aref times (1- i))))
                     #'<)))
     (if gaps (nth (/ (length gaps) 2) gaps) 0)))
 
+;; (financial-chart-trading--label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-trading--label (ms prev unit)
   "The tick label of epoch MS on UNIT ticks; PREV is the bar before it, or nil."
+  (cl-check-type ms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type prev (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type unit (or null symbol string))
   (let* ((d (financial-chart-trading--decode ms))
          (new-year (and prev (/= (decoded-time-year d)
                                  (decoded-time-year (financial-chart-trading--decode prev)))))
@@ -127,12 +147,15 @@ defaults to trading and MAX-TICKS to `financial-chart-trading-max-ticks'."
       ((or "month" "quarter") (if new-year year month))
       (_ year))))
 
+;; (financial-chart-trading-ticks :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading-ticks (times &optional max)
   "Date ticks of a trading-time axis over TIMES (epoch ms, a vector).
 Return ((INDEX . LABEL) ...): the bars opening a new unit of the finest
 `financial-chart-trading-units' entry no finer than the bar spacing
 that gives at most MAX (default `financial-chart-trading-max-ticks')
 ticks.  With no unit boundary among TIMES the first bar is the tick."
+  (cl-check-type times (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type max (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((max (or max financial-chart-trading-max-ticks))
          (gap (financial-chart-trading--median-gap times))
          (pick (or (cl-loop for (name span key) in financial-chart-trading-units
@@ -147,8 +170,10 @@ ticks.  With no unit boundary among TIMES the first bar is the tick."
                                    (aref times i) (aref times (1- i)) (car pick))))
               (cdr pick)))))
 
+;; (financial-chart-trading-axis :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading-axis (ticks)
   "Axis properties drawing TICKS ((INDEX . LABEL) ...) on bar ordinals."
+  (cl-check-type ticks (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :values (vconcat (mapcar #'car ticks))
         :labelExpr (concat (mapconcat (lambda (tk) (format "datum.value == %d ? '%s' : "
                                                            (car tk) (cdr tk)))
@@ -157,11 +182,13 @@ ticks.  With no unit boundary among TIMES the first bar is the tick."
 
 ;;; The context
 
+;; (financial-chart-trading-context :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading-context (ctx)
   "CTX with its trading-time axis, when it has bar :times.
 Adds :times-ext (the times of every slot, the forward-shift slots
 continuing the bar spacing), :x-axis (date ticks) and :x-scale (one
 half slot of padding either side).  Without :times, CTX as is."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if-let* ((times (plist-get ctx :times)))
       (let* ((slots (length (financial-chart-shift-xs ctx)))
              (times-ext (vconcat times (financial-chart-shift-future-xs
@@ -175,9 +202,12 @@ half slot of padding either side).  Without :times, CTX as is."
 
 ;;; Dates to bars
 
+;; (financial-chart-trading-index :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-trading-index (times ms)
   "The index of the bar of TIMES (a sorted vector) at or nearest epoch MS.
 A tie goes to the later bar.  Return nil when MS lies outside TIMES."
+  (cl-check-type times (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type ms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length times)))
     (when (and (> n 0) (<= (aref times 0) ms) (<= ms (aref times (1- n))))
       (let ((lo 0) (hi (1- n)))

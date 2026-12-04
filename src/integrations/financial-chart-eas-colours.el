@@ -30,31 +30,42 @@
 (require 'seq)
 (require 'financial-chart-eas-palette)
 
+;; (financial-chart-colours-min-distance :: mixed)
 (defvar financial-chart-colours-min-distance 90
   "Colours closer than this (RGB distance) count as the same on a chart.")
 
+;; (financial-chart-colours--rgb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours--rgb (hex)
   "HEX (#rrggbb) as (R G B), or nil."
+  (cl-check-type hex (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (and (stringp hex) (string-match-p "\\`#[0-9a-fA-F]\\{6\\}\\'" hex))
     (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5))))
 
+;; (financial-chart-colours-near-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours-near-p (a b)
   "Non-nil when colours A and B are equal or close."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((x (financial-chart-colours--rgb a)) (y (financial-chart-colours--rgb b)))
     (if (and x y)
         (< (sqrt (apply #'+ (cl-mapcar (lambda (p q) (expt (- p q) 2)) x y)))
            financial-chart-colours-min-distance)
       (equal a b))))
 
+;; (financial-chart-colours--distance :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours--distance (a b)
   "RGB distance of hex colours A and B, or nil when either is not hex."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((x (financial-chart-colours--rgb a)) (y (financial-chart-colours--rgb b)))
     (and x y (sqrt (apply #'+ (cl-mapcar (lambda (p q) (expt (- p q) 2)) x y))))))
 
+;; (financial-chart-colours-pick :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours-pick (used)
   "The first palette colour not close to any of USED.
 When every palette colour is close to one (a small palette, a busy
 pane), the unused one farthest from its nearest USED colour."
+  (cl-check-type used (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (cl-find-if (lambda (c) (not (cl-some (lambda (u) (financial-chart-colours-near-p c u)) used)))
                   financial-chart-palette)
       (let ((free (cl-remove-if (lambda (c) (member c used)) financial-chart-palette)))
@@ -64,15 +75,19 @@ pane), the unused one farthest from its nearest USED colour."
           (car (sort (copy-sequence free) (lambda (a b) (> (gap a) (gap b)))))))
       (car financial-chart-palette)))
 
+;; (financial-chart-colours--group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours--group (s)
   "Series S's colour group: its study id, or its own id."
+  (cl-check-type s (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((id (or (plist-get s :id) (plist-get s :column) "")))
     (car (split-string id "\\."))))
 
+;; (financial-chart-colours-distinct :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours-distinct (series)
   "SERIES (finished, with :pane and :color) with each pane's groups in
 distinct colours (see the commentary).  Return (SERIES . REMAPS), REMAPS
 an alist ((PANE . GROUP) . ((OLD . NEW) ...))."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((used (make-hash-table :test #'equal))      ; pane -> colours of earlier groups
         (seen (make-hash-table :test #'equal))      ; (pane . group) -> t
         remaps)
@@ -104,9 +119,14 @@ an alist ((PANE . GROUP) . ((OLD . NEW) ...))."
                   series)
           remaps)))
 
+;; (financial-chart-colours-remap-fill :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours-remap-fill (fill pane series remaps)
   "FILL of PANE with the colours of the group it fills between remapped.
 SERIES are the finished series; REMAPS from `financial-chart-colours-distinct'."
+  (cl-check-type fill (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type remaps (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((between (append (plist-get fill :between) nil))
          (group (cl-loop for ref in between
                          for s = (cl-find-if (lambda (s) (and (eql (plist-get s :pane) pane)
@@ -119,12 +139,15 @@ SERIES are the finished series; REMAPS from `financial-chart-colours-distinct'."
       (cl-loop for (k v) on fill by #'cddr
                append (list k (if (memq k '(:color :above :below)) (or (cdr (assoc v map)) v) v))))))
 
+;; (financial-chart-colours-legend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-colours-legend (layers legend)
   "LAYERS (a pane's annotation layers) joined to LEGEND (LABELS . COLOURS).
 Return (LAYERS . LEGEND): a layer with :legend (:label L :auto A) is
 coloured through the legend's scale (an :auto one in the first palette
 colour free in the pane), its :legend-member layers take that colour,
 and the keys are dropped."
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type legend (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((labels (car legend)) (colours (cdr legend)) chosen)
     (dolist (l layers)
       (when-let* ((spec (plist-get l :legend)))

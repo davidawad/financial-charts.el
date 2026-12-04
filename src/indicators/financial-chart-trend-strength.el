@@ -17,16 +17,22 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
+;; (financial-chart--trend-number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--trend-number (bar field)
   "Return BAR's numeric FIELD, or nil when missing or nonnumeric."
+  (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((value (plist-get bar field)))
     (and (numberp value) value)))
 
+;; (financial-chart-dmi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-dmi (bars &optional period)
   "Return +DI, -DI, and ADX outputs for BARS using Wilder PERIOD.
 PERIOD defaults to 14.  Each output is aligned to BARS and uses nil
 for warmup or missing data.  The first DI values appear after PERIOD
 valid changes; ADX appears after PERIOD valid DX values."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (or period 14))
          (n (length bars))
          (plus (make-list n nil))
@@ -86,10 +92,13 @@ valid changes; ADX appears after PERIOD valid DX values."
           (list :name 'minus-di :label "-DI" :values minus)
           (list :name 'adx :label "ADX" :values adx))))
 
+;; (financial-chart-aroon :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-aroon (bars &optional period)
   "Return Aroon Up and Aroon Down for BARS over PERIOD bars.
 PERIOD defaults to 25.  Uses PERIOD+1 bars per standard lookback,
 with the newest tied extreme winning.  Results align with BARS."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type period (or null integer string symbol))
   (let* ((period (or period 25))
          (n (length bars))
          (up-values (make-list n nil))
@@ -120,11 +129,15 @@ with the newest tied extreme winning.  Results align with BARS."
     (list (list :name 'aroon-up :label "Aroon Up" :values up-values)
           (list :name 'aroon-down :label "Aroon Down" :values down-values))))
 
+;; (financial-chart-parabolic-sar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-parabolic-sar (bars &optional acceleration maximum)
   "Return Parabolic SAR values aligned to BARS.
 ACCELERATION defaults to 0.02 and MAXIMUM to 0.2.  The direction is
 seeded from the first two valid bars; missing OHLC data restarts the
 calculation, leaving nil through the next seed bar."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type acceleration (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type maximum (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((acceleration (or acceleration 0.02))
          (maximum (or maximum 0.2))
          (n (length bars))

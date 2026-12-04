@@ -58,13 +58,19 @@
 
 ;;; Rows from chain snapshots
 
+;; (financial-chart-3d--vol-get :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-3d--vol-get (object key)
   "OBJECT's value at KEY, nil for null or missing."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (let ((v (plist-get object key)))
     (unless (memq v '(:null :false)) v)))
 
+;; (financial-chart-3d--vol-days :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-days (time expiry)
   "Calendar days from quote TIME to EXPIRY (ISO 8601 date strings), or nil."
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type expiry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (and (stringp time) (stringp expiry)
              (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}" time)
              (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}" expiry))
@@ -75,31 +81,42 @@
                                                            nil -1 t))))))
       (- (funcall day expiry) (funcall day time)))))
 
+;; (financial-chart-3d--vol-snapshots :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-snapshots (chain)
   "CHAIN's snapshots as a list.
 CHAIN is a plist with :snapshots, or a vector or list of snapshots."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (append (if (keywordp (car-safe chain)) (plist-get chain :snapshots) chain) nil))
 
+;; (financial-chart-3d--vol-iv-surface-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-iv-surface-p (object)
   "Non-nil if OBJECT is one `opt.iv_surface' result: a plist with :iv."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (keywordp (car-safe object)) (plist-member object :iv) (plist-member object :strikes)))
 
+;; (financial-chart-3d--vol-series-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-series-p (chain)
   "Non-nil if CHAIN is a sequence of {time, surface} pairs."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (sequencep chain) (not (stringp chain)) (not (keywordp (car-safe chain)))
        (> (length chain) 0)
        (let ((first (elt chain 0))) (and (keywordp (car-safe first)) (plist-member first :surface)))))
 
+;; (financial-chart-3d--vol-now :: (function () mixed))
 (defun financial-chart-3d--vol-now ()
   "The local time now, ISO 8601 to the second."
   (format-time-string "%Y-%m-%dT%H:%M:%S"))
 
+;; (financial-chart-3d--vol-surface-snapshot :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-3d--vol-surface-snapshot (surface time index)
   "SURFACE, one `opt.iv_surface' result, as a chain snapshot at TIME.
 SURFACE is {underlying_price?, strikes, moneyness?, days_to_expiry,
 iv: [[IV per strike] per expiry]} with null for a missing IV.  The spot
 is `underlying_price', else the mean of strike / moneyness.  INDEX
 names the snapshot in errors."
+  (cl-check-type surface (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type index (or null number))
   (let* ((strikes (append (financial-chart-3d--vol-get surface :strikes) nil))
          (moneyness (append (financial-chart-3d--vol-get surface :moneyness) nil))
          (dtes (append (financial-chart-3d--vol-get surface :days_to_expiry) nil))
@@ -124,11 +141,14 @@ names the snapshot in errors."
                                    nconc (cl-loop for k in strikes for iv across (vconcat row)
                                                   collect (list :strike k :dte dte :iv iv)))))))
 
+;; (financial-chart-3d--vol-normalize :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-normalize (chain time)
   "CHAIN's snapshots as a list, whatever shape CHAIN has.
 CHAIN is chain snapshots (see `financial-chart-3d-vol-surface-rows'),
 one `opt.iv_surface' result (at TIME, or its own `time', or now), or a
 sequence of {time, surface} pairs."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond
    ((financial-chart-3d--vol-iv-surface-p chain)
     (list (financial-chart-3d--vol-surface-snapshot
@@ -144,6 +164,7 @@ sequence of {time, surface} pairs."
              collect (financial-chart-3d--vol-surface-snapshot surface at i)))
    (t (financial-chart-3d--vol-snapshots chain))))
 
+;; (financial-chart-3d-vol-surface-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-3d-vol-surface-rows (chain &key time contracts)
   "Rows {time, spot, strike, dte, expiry, iv} of option CHAIN, a vector.
 CHAIN is any of:
@@ -169,6 +190,9 @@ CONTRACTS, optional, are the option contracts behind the quotes (see
 `financial-chart-3d-vol-surface-contracts'): each row then carries
 `contracts', a line per contract at its strike and expiry (call, then
 put), and its `expiry' date if it had none."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type contracts (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((rows nil))
     (cl-loop
      for snap in (financial-chart-3d--vol-normalize chain time) for i from 0 do
@@ -207,10 +231,12 @@ put), and its `expiry' date if it had none."
 
 ;;; Contracts behind the quotes
 
+;; (financial-chart-3d--vol-pairs :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-pairs (object)
   "OBJECT's entries as (KEY . VALUE), KEY a string.
 OBJECT is a plist with keyword keys (as eas parses JSON), an alist or a
 hash table."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((hash-table-p object)
          (let (pairs)
            (maphash (lambda (k v) (push (cons (format "%s" k) v) pairs)) object)
@@ -220,9 +246,12 @@ hash table."
         ((consp (car-safe object))
          (mapcar (lambda (p) (cons (format "%s" (car p)) (cdr p))) object))))
 
+;; (financial-chart-3d--vol-field :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-field (contract &rest keys)
   "CONTRACT's value at the first of KEYS it has, nil for null or missing.
 CONTRACT is a plist, an alist or a hash table; KEYS are keywords."
+  (cl-check-type contract (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for k in keys
            for v = (cond ((hash-table-p contract)
                           (or (gethash k contract) (gethash (substring (symbol-name k) 1) contract)))
@@ -231,25 +260,31 @@ CONTRACT is a plist, an alist or a hash table; KEYS are keywords."
                                      (assoc (substring (symbol-name k) 1) contract)))))
            unless (or (null v) (memq v '(:null :false))) return v))
 
+;; (financial-chart-3d--vol-number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-number (v)
   "V as a number: a number, or a string that reads as one; else nil."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((numberp v) v)
         ((and (stringp v) (string-match-p "\\`[-+]?[0-9.]+\\(?:[eE][-+]?[0-9]+\\)?\\'" v))
          (string-to-number v))))
 
+;; (financial-chart-3d--vol-map-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-map-p (object)
   "Non-nil if OBJECT is a raw Schwab chain.
 It has callExpDateMap or putExpDateMap."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (or (hash-table-p object) (consp object))
        (not (keywordp (car-safe (car-safe object))))
        (or (financial-chart-3d--vol-field object :callExpDateMap)
            (financial-chart-3d--vol-field object :putExpDateMap))))
 
+;; (financial-chart-3d--vol-map-contracts :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-map-contracts (chain)
   "The contracts of CHAIN's callExpDateMap and putExpDateMap, as a list.
 Each map is {\"EXPIRY:DTE\": {\"STRIKE\": [contract ...]}}; a contract
 missing putCall, strike, expiry or days to expiry takes them from where
 it sits in the map."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop
    for (key . side) in '((:callExpDateMap . "CALL") (:putExpDateMap . "PUT"))
    nconc (cl-loop
@@ -271,6 +306,7 @@ it sits in the map."
                                           (cl-loop for (k . v) in (financial-chart-3d--vol-pairs c)
                                                    nconc (list (intern (concat ":" k)) v)))))))))
 
+;; (financial-chart-3d-vol-surface-contracts :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-vol-surface-contracts (chain)
   "CHAIN's option contracts, a list of plists, each checked.
 CHAIN is a list or vector of contracts, or a raw Schwab chain (its
@@ -285,6 +321,7 @@ present.  Each comes back as (:symbol :side :strike :dte :expiry
 \"CALL\" or \"PUT\", :expiry a YYYY-MM-DD date or nil, :iv a fraction or
 nil.  Signals `financial-chart-invalid-data' (code bad_chain or
 bad_contract, naming the contract and field) for a malformed one."
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((contracts (cond ((financial-chart-3d--vol-map-p chain) (financial-chart-3d--vol-map-contracts chain))
                          ((and (sequencep chain) (not (stringp chain)) (not (keywordp (car-safe chain))))
                           (append chain nil))
@@ -320,13 +357,17 @@ bad_contract, naming the contract and field) for a malformed one."
              :theta (funcall num :theta) :vega (funcall num :vega)
              :oi (funcall num :openInterest) :volume (funcall num :totalVolume))))))
 
+;; (financial-chart-3d--vol-num :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-num (v)
   "Number V as text: an integer without decimals, else as short as reads."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (or (integerp v) (and (= v (ffloor v)) (< (abs v) 1e15))) (format "%d" (truncate v)) (format "%g" v)))
 
+;; (financial-chart-3d--vol-contract-line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-contract-line (contract)
   "One tooltip line for CONTRACT.
 CONTRACT is a plist of `financial-chart-3d-vol-surface-contracts'."
+  (cl-check-type contract (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((g (lambda (k) (plist-get contract k)))
         (price (lambda (v) (if v (format "%.2f" v) "-"))))
     (string-join
@@ -340,9 +381,12 @@ CONTRACT is a plist of `financial-chart-3d-vol-surface-contracts'."
                  (and (funcall g :volume) (format "vol %s" (financial-chart-3d--vol-num (funcall g :volume))))))
      "  ")))
 
+;; (financial-chart-3d--vol-date-plus :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-date-plus (time days)
   "The date DAYS after quote TIME (ISO 8601), as YYYY-MM-DD.
 Nil if TIME is not a date."
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type days (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (and (stringp time) (numberp days)
              (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}" time))
     (format-time-string "%Y-%m-%d"
@@ -352,6 +396,7 @@ Nil if TIME is not a date."
                                            nil -1 t))
                         t)))
 
+;; (financial-chart-3d-vol-surface-attach :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-vol-surface-attach (rows chain)
   "ROWS (a list of vol-surface rows) with the contracts of CHAIN attached.
 CHAIN is what `financial-chart-3d-vol-surface-contracts' takes.  A
@@ -360,6 +405,8 @@ expiry, else by expiry date (the row's, or its quote time plus its
 days to expiry): `contracts' holds a line per contract, call first; a
 row without an `expiry' takes the contracts'.  Rows no contract
 matches are unchanged.  Returns new rows, as a list."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((by-dte (make-hash-table :test #'equal))
         (by-date (make-hash-table :test #'equal)))
     (dolist (c (financial-chart-3d-vol-surface-contracts chain))
@@ -387,23 +434,29 @@ matches are unchanged.  Returns new rows, as a list."
 
 ;;; The mark
 
+;; (financial-chart-3d-vol-surface-low-color :: mixed)
 (defconst financial-chart-3d-vol-surface-low-color "#3b528b"
   "Colour of the surface's lowest IV (viridis' blue).")
 
+;; (financial-chart-3d-vol-surface-mid-color :: mixed)
 (defconst financial-chart-3d-vol-surface-mid-color "#21918c"
   "Colour of the wire mesh's middle IV (viridis' teal).")
 
+;; (financial-chart-3d-vol-surface-high-color :: mixed)
 (defconst financial-chart-3d-vol-surface-high-color "#fde725"
   "Colour of the surface's highest IV (viridis' yellow).")
 
+;; (financial-chart-3d-vol-surface-grid-color :: mixed)
 (defconst financial-chart-3d-vol-surface-grid-color "#c4ccd4"
   "Colour of the smiles and term structures drawn on the solid surface.")
 
+;; (financial-chart-3d--vol-gaps :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d--vol-gaps (values)
   "Where each gap of VALUES (a vector, nil where missing) is filled from.
 A vector: nil at a known value; (BEFORE . AFTER), the known indices on
 either side, at a gap between two; (K . K) at an end, K the nearest
 known index.  All nil when nothing is known."
+  (cl-check-type values (or null list vector hash-table record))
   (let* ((n (length values))
          (before (make-vector n nil)) (after (make-vector n nil)) (out (make-vector n nil)) k)
     (dotimes (i n) (if (aref values i) (setq k i) (aset before i k)))
@@ -415,11 +468,14 @@ known index.  All nil when nothing is known."
           (aset out i (cons (or b a) (or a b))))))
     out))
 
+;; (financial-chart-3d--vol-fill :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-fill (values &optional gaps)
   "VALUES (a vector, nil where missing) with the gaps filled.
 Each gap is linear between its neighbours, or the nearest value at an
 end; all missing stays all nil.  GAPS is `financial-chart-3d--vol-gaps'
 of VALUES, if known."
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type gaps (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((gaps (or gaps (financial-chart-3d--vol-gaps values)))
         (out (copy-sequence values)))
     (dotimes (i (length values))
@@ -430,20 +486,28 @@ of VALUES, if known."
                                               (- (aref values a) (aref values b)))))))))
     out))
 
+;; (financial-chart-3d-vol-surface-max-strikes :: mixed)
 (defconst financial-chart-3d-vol-surface-max-strikes 41
   "Most strikes the wire mesh draws (option `max_strikes').")
 
+;; (financial-chart-3d--vol-columns :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-columns (n most)
   "Indices of N strikes the mesh draws: all, or MOST evenly spread.
 The first and the last are always among them."
+  (cl-check-type n (or null number))
+  (cl-check-type most (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (or (<= n most) (< most 2))
       (number-sequence 0 (1- n))
     (delete-dups (cl-loop for k below most collect (round (* k (1- n)) (1- most))))))
 
+;; (financial-chart-3d--vol-at :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-at (strikes ivs spot)
   "SPOT's place among STRIKES (a list) and its IV from IVS (a vector).
 A cons (POSITION . IV): POSITION is SPOT's fractional index among the
 strikes, clamped to their range."
+  (cl-check-type strikes (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type ivs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type spot (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((v (vconcat strikes)) (n (length v)))
     (cond ((or (< n 2) (<= spot (aref v 0))) (cons 0.0 (aref ivs 0)))
           ((>= spot (aref v (1- n))) (cons (float (1- n)) (aref ivs (1- n))))
@@ -452,6 +516,7 @@ strikes, clamped to their range."
                       return (let ((u (/ (- spot (aref v i)) (float (- (aref v (1+ i)) (aref v i))))))
                                (cons (+ i u) (+ (aref ivs i) (* u (- (aref ivs (1+ i)) (aref ivs i)))))))))))
 
+;; (financial-chart-3d--vol-grid :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-grid (smiles dtes strikes)
   "SMILES (a vector per expiry of IVs per strike, nil where missing) filled.
 DTES and STRIKES (vectors) name the expiries and strikes.  Each smile's
@@ -460,6 +525,9 @@ along each strike's term structure.  A cons (FILLED . SOURCES): FILLED
 the vector of filled smiles; SOURCES, as deep, nil at a quoted IV and
 \"between strikes 95 and 105\" (or \"from strike 95\", the nearest at an
 end; or the same by DTE) where filled."
+  (cl-check-type smiles (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dtes (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type strikes (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((nz (length smiles)) (nx (length strikes))
          (filled (make-vector nz nil)) (sources (make-vector nz nil))
          (say (lambda (gap names unit)
@@ -490,12 +558,20 @@ end; or the same by DTE) where filled."
                               (financial-chart-3d--vol-num (aref dtes (cdr g)))))))))))
     (cons filled sources)))
 
+;; (financial-chart-3d--vol-tooltip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d--vol-tooltip (strike dte expiry iv spot contracts source)
   "The tooltip text of the surface sample at STRIKE and DTE.
 EXPIRY is its date (or nil), IV its IV (a fraction), SPOT the
 underlying's price (or nil), CONTRACTS its quote row's `contracts' (or
 nil) and SOURCE, where the IV was filled in, what from
 (`financial-chart-3d--vol-grid')."
+  (cl-check-type strike (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dte (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type expiry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type iv (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type spot (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type contracts (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type source (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (concat (format (if expiry "K %s  %s (%s DTE)" "K %s  %s%s DTE") (financial-chart-3d--vol-num strike)
                   (or expiry "") (financial-chart-3d--vol-num dte))
           (format "\nIV %.1f%%%s" (* 100 iv) (if source " (interpolated)" ""))
@@ -504,6 +580,7 @@ nil) and SOURCE, where the IV was filled in, what from
                 (contracts (concat "\n" contracts))
                 (t ""))))
 
+;; (financial-chart-3d--vol-surface-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d--vol-surface-mark (graphics rows)
   "Primitives of the fc-vol-surface3d mark: GRAPHICS over chain ROWS.
 Channels x (strike), z (days to expiry) and y (IV).  Columns are the
@@ -522,6 +599,8 @@ The at-the-money IV of each expiry (at the rows' `spot') is traced
 across the surface: the term structure.  Under a time encoding the
 grid and scales span every snapshot (`graphics-eas-domain-rows'), so
 the surface moves in place from one quote time to the next."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((xk (financial-chart-3d--field graphics "x" "strike"))
          (zk (financial-chart-3d--field graphics "z" "dte"))
          (yk (financial-chart-3d--field graphics "y" "iv"))
@@ -676,6 +755,7 @@ the surface moves in place from one quote time to the next."
        (list (list :id "atm" :type "segments" :color (financial-chart-3d--opt graphics "atm_color" "#ffffff")
                    :segments (vconcat (cl-loop for (a b) on atm while b collect (vconcat a b)))))))))
 
+;; (financial-chart-3d-vol-surface-marks :: mixed)
 (defconst financial-chart-3d-vol-surface-marks
   '(("fc-vol-surface3d" . financial-chart-3d--vol-surface-mark))
   "The 3D marks this file adds to graphics.el: (MARK . FUNCTION).")
@@ -690,6 +770,7 @@ the surface moves in place from one quote time to the next."
 (declare-function financial-chart-3d-metric-entries "financial-chart-3d" (output))
 (declare-function financial-chart-3d-metric-stamp "financial-chart-3d" (entry args keys &optional default))
 
+;; (financial-chart-3d-vol-surface--from-iv-surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-vol-surface--from-iv-surface (_template output args)
   "vol-surface bindings from opt.iv_surface OUTPUT, verbatim.
 One output (at ARGS's :time, else its own, else now) or entries {time,
@@ -698,6 +779,8 @@ ARGS's :symbol titles it (\"NVDA implied volatility\"); its :chain, the
 option contracts behind the surface (a list of Schwab contracts or a
 raw Schwab chain, `financial-chart-3d-vol-surface-contracts'), puts
 each sample's contracts in its tooltip."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (let* ((entries (financial-chart-3d-metric-entries output))
          (chain (if (and (= (length entries) 1) (not (financial-chart-3d-metric-stamp (car entries) nil '(:time))))
                     (plist-get (car entries) :output)
@@ -712,6 +795,7 @@ each sample's contracts in its tooltip."
                          :time (plist-get args :time) :contracts (plist-get args :chain)))
             (and symbol (list :title (format "%s implied volatility" symbol))))))
 
+;; (financial-chart-3d-vol-surface-metric-adapters :: mixed)
 (defconst financial-chart-3d-vol-surface-metric-adapters
   '(("opt.iv_surface" "vol-surface" financial-chart-3d-vol-surface--from-iv-surface))
   "The vol-surface template's metric adapter, (METRIC-ID TEMPLATE FUNCTION):
@@ -719,6 +803,7 @@ each sample's contracts in its tooltip."
 
 ;;; Opening
 
+;; (financial-chart-3d-vol-surface-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-3d-vol-surface-open (surface-or-series &key chain symbol title time id show)
   "Open the 3D IV surface of SURFACE-OR-SERIES and return its eas view.
 SURFACE-OR-SERIES is anything `financial-chart-3d-vol-surface-rows'
@@ -734,6 +819,13 @@ title (\"NVDA implied volatility\"); TITLE overrides it.  ID names the
 view (default \"fc3d/vol-surface\"); SHOW draws it in a graphics.el
 buffer, where SPC plays the replay.  Signals
 `financial-chart-3d-unavailable' without graphics.el."
+  (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type symbol (or null string symbol))
+  (cl-check-type title (or null string))
+  (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type show (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((rows (if (and (sequencep surface-or-series) (not (keywordp (car-safe surface-or-series)))
                        (> (length surface-or-series) 0) (plist-get (elt surface-or-series 0) :strike))
                   (vconcat (if chain (financial-chart-3d-vol-surface-attach (append surface-or-series nil) chain)
@@ -746,12 +838,15 @@ buffer, where SPC plays the replay.  Signals
 
 ;;; The example
 
+;; (financial-chart-3d-vol-surface-fixture :: mixed)
 (defconst financial-chart-3d-vol-surface-fixture
   "test/fixtures/3d/vol-surface/spy-chain.json"
   "The SPY chain fixture the example is made from, under `financial-chart-root'.")
 
+;; (financial-chart-3d-vol-surface-write-example :: (function ((or nil string)) mixed))
 (defun financial-chart-3d-vol-surface-write-example (&optional file)
   "Write FILE (examples/vol-surface.data.json): the fixture chain's rows."
+  (cl-check-type file (or null string))
   (let ((chain (eas-json-read-file (expand-file-name financial-chart-3d-vol-surface-fixture
                                                      financial-chart-root))))
     (financial-chart-3d--write-json

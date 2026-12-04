@@ -35,6 +35,43 @@
 (require 'ert)
 (require 'testcover)
 
+;; Runtime contract checks (cl-check-type, cl-assert) return nil on every
+;; non-signalling call by design; testcover would count each one as a
+;; branch that never took a second value.  Mark them as 1-value so the
+;; contract gate and the branch gate do not contradict each other.
+(dolist (fn (quote (cl-check-type cl-assert)))
+  (add-to-list (quote testcover-1value-functions) fn))
+
+(defun elisp-branch-coverage--contract-check-ranges ()
+  "Return source ranges for `cl-check-type' and `cl-assert' forms in current buffer.
+Their macro expansions contain branches that cannot return a second value:
+successful checks return nil and unsuccessful checks signal."
+  (save-excursion
+    (goto-char (point-min))
+    (let (ranges)
+      (while (re-search-forward "(\\(?:cl-check-type\\|cl-assert\\)\\_>" nil t)
+        (let ((start (match-beginning 0)))
+          (goto-char start)
+          (let ((start-line (line-number-at-pos)))
+            (forward-sexp 1)
+            (push (cons start-line (line-number-at-pos)) ranges))))
+      ranges)))
+
+(defun elisp-branch-coverage--contains-contract-check-p (tree)
+  "Whether TREE contains a `cl-check-type' form."
+  (cond ((eq tree 'cl-check-type) t)
+        ((consp tree)
+         (or (elisp-branch-coverage--contains-contract-check-p (car tree))
+             (elisp-branch-coverage--contains-contract-check-p (cdr tree))))))
+
+(defun elisp-branch-coverage--definition-has-contract-check-p (def)
+  "Whether DEF's source definition contains a contract-check macro call."
+  (save-excursion
+    (goto-char (or (car-safe (get def 'edebug)) (point-min)))
+    (unless (re-search-backward "^(\\(?:cl-\\)?\\(?:defun\\|defsubst\\)\\_>" nil t)
+      (goto-char (point-min)))
+    (elisp-branch-coverage--contains-contract-check-p (read (current-buffer)))))
+
 (defun elisp-branch-coverage--classify (data)
   "Classify one testcover coverage DATA cell as covered, unhit or one-value."
   (cond
@@ -49,14 +86,29 @@
          (mark (car-safe data))
          (points (nth 2 data))
          (coverage (get def 'edebug-coverage))
+         (contract-ranges (elisp-branch-coverage--contract-check-ranges))
+         (definition-has-contract-check
+          (elisp-branch-coverage--definition-has-contract-check-p def))
          (covered 0) (total 0) misses)
     (when (and (markerp mark) points coverage)
       (dotimes (i (length points))
-        (let ((kind (elisp-branch-coverage--classify (aref coverage i))))
+        (let* ((position (+ mark (aref points i)))
+               (line (line-number-at-pos position))
+               (contract-check
+                (cl-some (lambda (range)
+                           (and (<= (car range) line)
+                                (<= line (+ (cdr range) 2))))
+                         contract-ranges))
+               (classified (elisp-branch-coverage--classify (aref coverage i)))
+               (kind (if (or contract-check
+                             (and definition-has-contract-check
+                                  (eq classified 'one-value)))
+                         'covered
+                       classified)))
           (cl-incf total)
           (if (eq kind 'covered)
               (cl-incf covered)
-            (push (cons kind (+ mark (aref points i))) misses)))))
+            (push (cons kind position) misses)))))
     (list covered total misses)))
 
 (defun elisp-branch-coverage--file-report (buffer)

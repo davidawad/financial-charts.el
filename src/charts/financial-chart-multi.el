@@ -20,8 +20,11 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-multi--prepare :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-multi--prepare (data normalize)
   "Return DATA as (LABEL . VALUES) entries, rebased to NORMALIZE when set."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type normalize (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (or (null normalize) (numberp normalize))
     (financial-chart--invalid nil "normalize" "invalid_normalize" ":normalize must be nil or a number"))
   (cl-loop for (label . series) in data
@@ -40,8 +43,10 @@
                                values))
                    values))))
 
+;; (financial-chart-multi--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-multi--validate (data)
   "Signal unless DATA is a list of (LABEL . SERIES) entries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (listp data) (integerp (proper-list-p data)))
     (financial-chart--invalid nil nil "not_a_list" "multi-series data must be a proper list"))
   (cl-loop for entry in data
@@ -62,25 +67,35 @@
                     (car entry) (plist-get inner :message))))))
   t)
 
+;; (financial-chart-multi--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-multi--values (data props)
   "Every plotted value in DATA, rebased per PROPS' :normalize."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (apply #'append
          (mapcar #'cdr (financial-chart-multi--prepare data (plist-get props :normalize)))))
 
+;; (financial-chart-multi--check :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-multi--check (data props)
   "Validate PROPS' :normalize against DATA (signals like the validator)."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (financial-chart-multi--prepare data (plist-get props :normalize))
   t)
 
+;; (financial-chart-multi--from-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-multi--from-json (data)
   "JSON-parsed DATA ([LABEL, SERIES] pairs) as (LABEL . SERIES) entries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (listp data)
       (mapcar (lambda (p) (if (and (listp p) (= (length p) 2)) (cons (car p) (cadr p)) p))
               data)
     data))
 
+;; (financial-chart-multi--to-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-multi--to-json (data)
   "(LABEL . SERIES) entries as a JSON array of [LABEL, [[X, Y] ...]]."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (apply #'vector
    (mapcar (lambda (entry)
             (vector (car entry)

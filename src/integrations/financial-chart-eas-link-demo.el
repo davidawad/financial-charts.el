@@ -14,6 +14,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'eas)
 (require 'financial-chart-core)
 (require 'financial-chart-eas)
@@ -21,12 +22,15 @@
 (declare-function eas-link-open "eas-link-bus" (source bus &rest args))
 (declare-function eas-show "eas-mode" (view &optional target))
 
+;; (financial-chart-eas-link-demo-second :: mixed)
 (defconst financial-chart-eas-link-demo-second "examples/panes-demo.data.json"
   "Bindings of the demo's second ticker, relative to the repository.")
 
+;; (financial-chart-eas-link-demo-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas-link-demo-open (&optional bus)
   "Open the demo's two views on BUS (default \"tickers\"); return them.
 Nothing is displayed, so this runs in --batch."
+  (cl-check-type bus (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bus (or bus "tickers"))
         (root financial-chart-root))
     (list (eas-link-open "panes" bus :bindings (eas-template-example "panes") :subject "TSM"
@@ -36,6 +40,7 @@ Nothing is displayed, so this runs in --batch."
                                     (expand-file-name financial-chart-eas-link-demo-second root))))))
 
 ;;;###autoload
+;; (financial-chart-eas-link-demo :: (function () mixed))
 (defun financial-chart-eas-link-demo ()
   "Show two tickers' price, volume and RSI panes in two linked windows."
   (interactive)

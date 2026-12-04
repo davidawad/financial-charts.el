@@ -33,6 +33,7 @@
 ;; by financial-chart-eas, which needs every shape and so loads after
 ;; the kind modules (financial-chart.el loads it).
 
+;; (financial-chart-backend :: mixed)
 (defcustom financial-chart-backend 'auto
   "Rendering backend: `text', `svg', or `auto'.
 `auto' uses SVG images when the selected frame can display them, else
@@ -40,6 +41,7 @@ text -- so the same call looks right in a GUI and a terminal."
   :type '(choice (const auto) (const text) (const svg))
   :group 'financial-chart)
 
+;; (financial-chart-empty-text :: mixed)
 (defcustom financial-chart-empty-text "no data"
   "Text `financial-chart-plot-insert' shows when a chart has no data."
   :type 'string
@@ -51,14 +53,19 @@ text -- so the same call looks right in a GUI and a terminal."
 ;; a kind is `financial-chart-register-kind', no dispatch code changes.
 ;; -----------------------------------------------------------------------
 
+;; (financial-chart--example-price-changes :: mixed)
 (defconst financial-chart--example-price-changes
   [0.36 -0.18 0.12 -0.31 0.48 -0.09 0.22 -0.42 0.29 0.07 -0.16 0.34]
   "Small deterministic daily changes used to build realistic chart examples.")
 
+;; (financial-chart--example-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--example-series (start &optional count changes)
   "Build COUNT deterministic price points beginning near START.
 CHANGES is a vector of repeating daily moves, defaulting to
 `financial-chart--example-price-changes'."
+  (cl-check-type start (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type count (or null integer))
+  (cl-check-type changes (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((price start)
         (count (or count 48))
         (changes (or changes financial-chart--example-price-changes)))
@@ -67,11 +74,13 @@ CHANGES is a vector of repeating daily moves, defaulting to
              collect (list (1+ index)
                            (/ (float (round (* price 100))) 100.0)))))
 
+;; (financial-chart--example-payoff :: (function () mixed))
 (defun financial-chart--example-payoff ()
   "Build a deterministic 21-point long-straddle payoff example."
   (cl-loop for price from 80 to 120 by 2
            collect (list price (- (abs (- price 100)) 8))))
 
+;; (financial-chart--example-ohlc :: (function () mixed))
 (defun financial-chart--example-ohlc ()
   "Build 48 deterministic OHLCV bars with daily timestamps."
   (let ((points (financial-chart--example-series 100.0))
@@ -92,6 +101,7 @@ CHANGES is a vector of repeating daily moves, defaulting to
                   (setq open close)))
     (nreverse bars)))
 
+;; (financial-chart-shapes :: mixed)
 (defvar financial-chart-shapes
   '((series
      :doc "Numbers, (X Y) lists or (X . Y) conses, oldest first.  A nil Y is skipped."
@@ -129,6 +139,7 @@ Both are optional, so a module adding a shape never edits this file.")
       (plist-get (alist-get 'ohlc financial-chart-shapes) :example)
       (financial-chart--example-ohlc))
 
+;; (financial-chart-kinds :: mixed)
 (defvar financial-chart-kinds
   '((area :shape series :template "area" :adapter "series"
           :bindings financial-chart--series-bindings :check financial-chart--check-scale
@@ -153,11 +164,14 @@ each PROP given becomes SLOT.  :bindings (FN DATA PROPS) returns more
 bindings; :check (FN DATA PROPS) validates props that change how DATA
 is read.")
 
+;; (financial-chart-register-kind :: (function ((or nil symbol string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-register-kind (kind &rest spec)
   "Register (or replace) chart KIND with SPEC.
 SPEC is (:shape SHAPE :template NAME :doc DOC [:slot :adapter :props
 :bindings :check]) as in `financial-chart-kinds'.  :shape must name an
 entry of `financial-chart-shapes' and :template an eas template."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (assq (plist-get spec :shape) financial-chart-shapes)
     (signal 'financial-chart-error
             (list (format "unknown shape %S; known: %S" (plist-get spec :shape)
@@ -170,8 +184,10 @@ entry of `financial-chart-shapes' and :template an eas template."
   (setf (alist-get kind financial-chart-kinds) spec)
   kind)
 
+;; (financial-chart--kind :: (function ((or nil symbol string)) mixed))
 (defun financial-chart--kind (kind)
   "KIND's registry plist, or signal `financial-chart-unknown-kind'."
+  (cl-check-type kind (or null symbol string))
   (or (alist-get kind financial-chart-kinds)
       (signal 'financial-chart-unknown-kind
               (list (format "%S is not a chart kind; use one of %s (see `financial-chart-list-kinds')"
@@ -180,11 +196,15 @@ entry of `financial-chart-shapes' and :template an eas template."
 
 ;; -- validation --
 
+;; (financial-chart--check-scale :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart--check-scale (data props)
   "Validate PROPS' :scale against series DATA."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (financial-chart--validate-scale data (plist-get props :scale)))
 
 ;;;###autoload
+;; (financial-chart-validate :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-validate (kind data &rest props)
   "Return t when DATA fits KIND's shape, else signal a typed error.
 `financial-chart-invalid-data' carries :code, the offending element's
@@ -192,6 +212,9 @@ entry of `financial-chart-shapes' and :template an eas template."
 is valid: it renders as \"no data\".  A kind whose registry entry has
 :check (a function of DATA and PROPS) also validates the props that
 change how DATA is read, e.g. `multi''s :normalize."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((entry (financial-chart--kind kind))
          (shape (plist-get entry :shape)))
     (when data
@@ -201,21 +224,30 @@ change how DATA is read, e.g. `multi''s :normalize."
     t))
 
 ;;;###autoload
+;; (financial-chart-check :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-check (kind data &rest props)
   "Like `financial-chart-validate', but answer as data, never signal.
 Returns t, or (:code :index :field :message) for the first problem."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (condition-case err (apply #'financial-chart-validate kind data props)
     (financial-chart-error (financial-chart-error-data err))))
 
 ;; -- backend --
 
+;; (financial-chart-plot--plist-drop :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot--plist-drop (plist &rest keys)
   "PLIST without KEYS."
+  (cl-check-type plist (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for (k v) on plist by #'cddr
            unless (memq k keys) append (list k v)))
 
+;; (financial-chart--backend-decision :: (function ((or nil symbol string)) mixed))
 (defun financial-chart--backend-decision (backend)
   "(CONCRETE-BACKEND . REASON) for BACKEND (nil = `financial-chart-backend')."
+  (cl-check-type backend (or null symbol string))
   (let ((requested (or backend financial-chart-backend)))
     (pcase requested
       ('svg '(svg . "requested svg"))
@@ -224,15 +256,20 @@ Returns t, or (:code :index :field :message) for the first problem."
              '(svg . "auto: this frame displays SVG images")
            '(text . "auto: this frame cannot display SVG images"))))))
 
+;; (financial-chart-plot--resolve-backend :: (function ((or nil symbol string)) mixed))
 (defun financial-chart-plot--resolve-backend (backend)
   "Concrete backend (`text' or `svg') for BACKEND.
 BACKEND nil means `financial-chart-backend'."
+  (cl-check-type backend (or null symbol string))
   (car (financial-chart--backend-decision backend)))
 
+;; (financial-chart--renderer-args :: (function ((or nil symbol string) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart--renderer-args (backend props)
   "The props `financial-chart-eas-render' receives on BACKEND for caller PROPS.
 SVG takes :width and :height in pixels (:pixel-width/:pixel-height,
 default 600x240); text takes :width columns and :height rows."
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (if (eq backend 'svg)
       (append (list :width (or (plist-get props :pixel-width) 600)
                     :height (or (plist-get props :pixel-height) 240))
@@ -242,26 +279,36 @@ default 600x240); text takes :width columns and :height rows."
 
 ;; -- eas bindings --
 
+;; (financial-chart-eas--json-value :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--json-value (value)
   "VALUE as a slot value: symbols become strings."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (and (symbolp value) value (not (keywordp value)) (not (eq value t)))
       (symbol-name value)
     value))
 
+;; (financial-chart--temporal-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--temporal-p (data)
   "Non-nil when every X in series DATA is epoch milliseconds."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((xs (delq nil (mapcar #'financial-chart-series--point-x (append data nil)))))
     (and xs (cl-every (lambda (x) (and (numberp x) (> x 1e11))) xs))))
 
+;; (financial-chart--series-bindings :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart--series-bindings (data props)
   "Series slots for DATA: x_type, y_title from :unit, scale from :scale."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (append (when (financial-chart--temporal-p data) (list :x_type "temporal"))
           (let ((unit (plist-get props :unit)))
             (when (and (stringp unit) (not (string-empty-p unit))) (list :y_title unit)))
           (when (eq (plist-get props :scale) 'log) (list :scale "log"))))
 
+;; (financial-chart--overlay-items :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--overlay-items (bars specs)
   "SPECS (`financial-chart-indicators' entries) as precomputed template items."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type specs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let (seen)
     (cl-loop for series in (financial-chart--compute-series bars specs)
              for i from 1
@@ -273,8 +320,10 @@ default 600x240); text takes :width columns and :height rows."
                            :values (vconcat (plist-get series :series))
                            :as label))))
 
+;; (financial-chart--ohlc-bindings :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--ohlc-bindings (bars _props)
   "ohlc slots: the windowed bars, volume pane, overlays and oscillators."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((bars (financial-chart--window-bars bars)))
     (list :bars bars
           :volume (if (and financial-chart-show-volume (cl-some (lambda (b) (plist-get b :volume)) bars))
@@ -282,8 +331,12 @@ default 600x240); text takes :width columns and :height rows."
           :indicators (vconcat (financial-chart--overlay-items bars financial-chart-indicators))
           :oscillators (vconcat (financial-chart--overlay-items bars financial-chart-oscillators)))))
 
+;; (financial-chart-eas-bindings :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas-bindings (kind data &optional props)
   "Bindings for KIND's eas template that draw DATA with PROPS."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((entry (financial-chart--kind kind))
          (adapter (plist-get entry :adapter))
          (slot (or (plist-get entry :slot) :data))
@@ -300,9 +353,13 @@ default 600x240); text takes :width columns and :height rows."
              do (setq bindings (plist-put bindings key value)))
     bindings))
 
+;; (financial-chart-eas-resolve :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas-resolve (kind data &optional props)
   "The pure Vega-Lite spec KIND's template resolves to for DATA and PROPS.
 PROPS' :font, when a string, becomes the spec's config.font."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let ((spec (eas-resolve (plist-get (financial-chart--kind kind) :template)
                            (financial-chart-eas-bindings kind data props)))
         (font (plist-get props :font)))
@@ -310,10 +367,15 @@ PROPS' :font, when a string, becomes the spec's config.font."
         (plist-put spec :config (plist-put (copy-sequence (plist-get spec :config)) :font font))
       spec)))
 
+;; (financial-chart-eas-scene :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas-scene (kind data backend &optional props)
   "KIND's scene for DATA on BACKEND (`text' or `svg') sized by PROPS.
 Text takes :width columns and :height rows; svg :width and :height
 pixels (what `financial-chart--renderer-args' hands over)."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let ((w (plist-get props :width)) (h (plist-get props :height)))
     (eas-compile (financial-chart-eas-resolve kind data props)
                  :target backend
@@ -321,10 +383,15 @@ pixels (what `financial-chart--renderer-args' hands over)."
                            (list :cols (or w 60) :rows (or h financial-chart-plot-height))
                          (and w h (cons w h))))))
 
+;; (financial-chart-eas-render :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas-render (kind data backend &rest props)
   "KIND drawn from DATA by its eas template on BACKEND, as a string.
 Text keeps eas's text properties (help-echo, datum); svg is a document.
 nil for empty DATA (\"\" for a sparkline)."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (if (or (null data) (and (vectorp data) (zerop (length data))))
       (if (eq kind 'sparkline) "" nil)
     (let ((scene (financial-chart-eas-scene kind data backend props)))
@@ -332,11 +399,15 @@ nil for empty DATA (\"\" for a sparkline)."
 
 ;; -- explain: the pure plan --
 
+;; (financial-chart--data-summary :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart--data-summary (shape data &optional props)
   "Point count and value range of DATA in SHAPE, for explain and provenance.
 A shape whose `financial-chart-shapes' entry has :values (a function of
 DATA and PROPS returning the plotted numbers) is summarized from those;
 the built-in shapes are handled here."
+  (cl-check-type shape (or null symbol string function))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((values-fn (plist-get (alist-get shape financial-chart-shapes) :values))
          (ys (if values-fn
                  (funcall values-fn data props)
@@ -350,6 +421,7 @@ the built-in shapes are handled here."
             (when ys (list :min (apply #'min ys) :max (apply #'max ys))))))
 
 ;;;###autoload
+;; (financial-chart-explain :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-explain (kind data &rest props)
   "Return the plan `financial-chart-plot' would follow, without rendering.
 A plist: :kind :shape :template :valid (t, or the error as
@@ -357,6 +429,9 @@ A plist: :kind :shape :template :valid (t, or the error as
 :args :points :min :max.  (apply RENDERER KIND DATA BACKEND ARGS) draws
 exactly what `financial-chart-plot' returns before its SVG provenance.
 Pure: no I/O, never signals for bad DATA."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((entry (financial-chart--kind kind))
          (shape (plist-get entry :shape))
          (decision (financial-chart--backend-decision (plist-get props :backend)))
@@ -370,9 +445,14 @@ Pure: no I/O, never signals for bad DATA."
 
 ;; -- render --
 
+;; (financial-chart--svg-provenance :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart--svg-provenance (svg kind data props)
   "SVG with a <title> and <desc> naming KIND, the data and PROPS' :title.
 An agent reading the file alone knows what it shows."
+  (cl-check-type svg (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((summary (financial-chart--data-summary
                    (plist-get (financial-chart--kind kind) :shape) data props))
          (title (replace-regexp-in-string
@@ -395,6 +475,7 @@ An agent reading the file alone knows what it shows."
               (substring svg (1+ end))))))
 
 ;;;###autoload
+;; (financial-chart-plot :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot (kind data &rest props)
   "Render DATA as a KIND chart and return it as a string.
 KIND is a key of `financial-chart-kinds' (`financial-chart-list-kinds');
@@ -407,6 +488,9 @@ kind's own props such as `multi''s :normalize.  With `svg' the string
 is an SVG document carrying a <title>/<desc> provenance block; with
 `text' it is propertized text.  Returns nil when DATA is empty
 \(sparkline: \"\").  `financial-chart-explain' shows the plan first."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (financial-chart--kind kind)
   (let ((backend (financial-chart-plot--resolve-backend (plist-get props :backend))))
     (apply #'financial-chart-validate kind data props)
@@ -417,15 +501,18 @@ is an SVG document carrying a <title>/<desc> provenance block; with
         out))))
 
 ;;;###autoload
+;; (financial-chart-plot-spec :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot-spec (spec)
   "Render chart SPEC, a plist (:kind KIND :data DATA . PROPS).
 A chart as plain data, convenient to build from parsed JSON."
+  (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (apply #'financial-chart-plot (plist-get spec :kind) (plist-get spec :data)
          (financial-chart-plot--plist-drop spec :kind :data)))
 
 ;; -- enumerate --
 
 ;;;###autoload
+;; (financial-chart-list-kinds :: (function () mixed))
 (defun financial-chart-list-kinds ()
   "Every chart kind as (KIND :shape SHAPE :template NAME :doc DOC), registry order."
   (mapcar (lambda (e) (list (car e) :shape (plist-get (cdr e) :shape)
@@ -434,9 +521,11 @@ A chart as plain data, convenient to build from parsed JSON."
           financial-chart-kinds))
 
 ;;;###autoload
+;; (financial-chart-describe-kind :: (function ((or nil symbol string)) mixed))
 (defun financial-chart-describe-kind (kind)
   "KIND's full description: shape doc, example data, its eas template,
 and whether that template is registered right now."
+  (cl-check-type kind (or null symbol string))
   (let* ((entry (financial-chart--kind kind))
          (shape (alist-get (plist-get entry :shape) financial-chart-shapes)))
     (list :kind kind :doc (plist-get entry :doc)
@@ -446,20 +535,27 @@ and whether that template is registered right now."
           :template-defined (and (member (plist-get entry :template) (eas-template-names)) t))))
 
 ;;;###autoload
+;; (financial-chart-sparkline :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-sparkline (series &rest props)
   "Compact text sparkline string for SERIES, drawn by eas's sparkline.
 PROPS: :width columns (default 20) and :height rows (default 2)."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (financial-chart-plot 'sparkline series :backend 'text
                         :width (or (plist-get props :width) 20)
                         :height (or (plist-get props :height) 2)))
 
 ;;;###autoload
+;; (financial-chart-plot-insert :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot-insert (kind data &rest props)
   "Insert DATA as a KIND chart at point: an SVG image or text.
 PROPS as in `financial-chart-plot'.
 Inserts `financial-chart-empty-text' for no data.  When SVG is requested
 but this Emacs cannot display SVG images, inserts the text chart with a
 one-line note instead of failing."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let* ((requested (financial-chart-plot--resolve-backend (plist-get props :backend)))
          (backend (if (and (eq requested 'svg) (not (image-type-available-p 'svg)))
                       'text
@@ -475,24 +571,31 @@ one-line note instead of failing."
 
 ;; --- the *financial-chart* buffer ----------------------------------------------------
 
+;; (financial-chart-plot--spec :: mixed)
 (defvar-local financial-chart-plot--spec nil
   "(KIND DATA PROPS) of the chart shown in this `financial-chart-plot-mode' buffer.")
 
+;; (financial-chart-plot--refresh-timer :: mixed)
 (defvar-local financial-chart-plot--refresh-timer nil
   "Buffer-local repeating timer for live plot refresh.")
 
+;; (financial-chart-plot--refresh-enabled :: mixed)
 (defvar-local financial-chart-plot--refresh-enabled nil
   "Non-nil when live refresh is enabled for this plot buffer.")
 
+;; (financial-chart-plot--zoom-window :: mixed)
 (defvar-local financial-chart-plot--zoom-window nil
   "Visible series index range as a cons (START . END), or nil for all data.")
 
+;; (financial-chart-plot--base-index :: mixed)
 (defvar-local financial-chart-plot--base-index 0
   "Source index of the first visible series point.")
 
+;; (financial-chart-plot--last-inspected-point :: mixed)
 (defvar-local financial-chart-plot--last-inspected-point nil
   "Last tooltip shown in the echo area, to avoid redundant messages.")
 
+;; (financial-chart-plot--stop-refresh :: (function () mixed))
 (defun financial-chart-plot--stop-refresh ()
   "Cancel this buffer's live refresh timer."
   (when (timerp financial-chart-plot--refresh-timer)
@@ -500,13 +603,16 @@ one-line note instead of failing."
   (setq financial-chart-plot--refresh-timer nil
         financial-chart-plot--refresh-enabled nil))
 
+;; (financial-chart-plot--timer-refresh :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot--timer-refresh (buffer)
   "Refresh BUFFER if it is live, visible, and still has refresh enabled."
+  (cl-check-type buffer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (and (buffer-live-p buffer) (get-buffer-window buffer t))
     (with-current-buffer buffer
       (when financial-chart-plot--refresh-enabled
         (financial-chart-plot-refresh-data)))))
 
+;; (financial-chart-plot--start-refresh :: (function () mixed))
 (defun financial-chart-plot--start-refresh ()
   "Start this buffer's configured repeating refresh timer."
   (let* ((props (nth 2 financial-chart-plot--spec))
@@ -518,6 +624,7 @@ one-line note instead of failing."
                          (current-buffer))
             financial-chart-plot--refresh-enabled t))))
 
+;; (financial-chart-plot-mode-map :: mixed)
 (defvar financial-chart-plot-mode-map
   (let ((m (make-sparse-keymap)))
     (define-key m (kbd "g") #'financial-chart-plot-refresh)
@@ -539,8 +646,10 @@ one-line note instead of failing."
   (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t)
   (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t))
 
+;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-plot--fit-props (props)
   "PROPS with :width/:height filled in from the selected window if absent."
+  (cl-check-type props (or null list hash-table vector string symbol))
   (setq props (financial-chart-plot--plist-drop props :refresh-fn :refresh-interval))
   (let* ((win (get-buffer-window (current-buffer) t))
          (cols (if win (window-body-width win) 80))
@@ -553,8 +662,10 @@ one-line note instead of failing."
             (unless (plist-member props :pixel-width)
               (list :pixel-width (if win (window-body-width win t) 600))))))
 
+;; (financial-chart-plot--visible-window :: (function ((or nil int)) mixed))
 (defun financial-chart-plot--visible-window (length)
   "Return this buffer's clamped visible series range within LENGTH."
+  (cl-check-type length (or null integer))
   (if (<= length 0)
       (cons 0 0)
     (let* ((window (or financial-chart-plot--zoom-window (cons 0 length)))
@@ -562,8 +673,11 @@ one-line note instead of failing."
            (end (max (1+ start) (min (cdr window) length))))
       (cons start end))))
 
+;; (financial-chart-plot--visible-data :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot--visible-data (kind data)
   "Return KIND's current visible data slice and its starting index."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (if (eq (plist-get (financial-chart--kind kind) :shape) 'series)
       (let* ((items (append data nil))
              (window (financial-chart-plot--visible-window (length items))))
@@ -572,12 +686,14 @@ one-line note instead of failing."
         (cons (cl-subseq items (car window) (cdr window)) (car window)))
     (cons data 0)))
 
+;; (financial-chart-plot--series-view-p :: (function () mixed))
 (defun financial-chart-plot--series-view-p ()
   "Return non-nil when the current plot is a registered series kind."
   (and financial-chart-plot--spec
        (eq (plist-get (financial-chart--kind (car financial-chart-plot--spec)) :shape)
            'series)))
 
+;; (financial-chart-plot--index-at-point :: (function () mixed))
 (defun financial-chart-plot--index-at-point ()
   "Source index of the series point under point, or nil.
 eas marks each text cell with `eas-datum', the index of its row in the
@@ -592,6 +708,7 @@ Ys), so that row is the slice's Nth plotted point."
       (when-let* ((position (nth datum plotted)))
         (+ financial-chart-plot--base-index position)))))
 
+;; (financial-chart-plot--inspect-point :: (function () mixed))
 (defun financial-chart-plot--inspect-point ()
   "Show the tooltip of the datum at point in the echo area."
   (let ((tip (and (< (point) (point-max)) (get-text-property (point) 'help-echo))))
@@ -599,6 +716,7 @@ Ys), so that row is the slice's Nth plotted point."
       (setq financial-chart-plot--last-inspected-point tip)
       (if (stringp tip) (message "%s" tip) (message nil)))))
 
+;; (financial-chart-plot--render :: (function () mixed))
 (defun financial-chart-plot--render ()
   "Render this plot buffer's current data and visible series slice."
   (pcase-let* ((`(,kind ,data ,props) financial-chart-plot--spec)
@@ -627,11 +745,13 @@ Ys), so that row is the slice's Nth plotted point."
        (t (insert out)))
       (goto-char (point-min)))))
 
+;; (financial-chart-plot-refresh :: (function () mixed))
 (defun financial-chart-plot-refresh ()
   "Re-render this buffer's chart to fit its window."
   (interactive)
   (financial-chart-plot--render))
 
+;; (financial-chart-plot-refresh-data :: (function () mixed))
 (defun financial-chart-plot-refresh-data ()
   "Call this plot's `:refresh-fn' once, store its DATA, and redraw.
 Returns the fresh data.  Call this directly in tests instead of waiting
@@ -647,6 +767,7 @@ for a real timer."
         (financial-chart-plot--render)
         data))))
 
+;; (financial-chart-plot-toggle-refresh :: (function () mixed))
 (defun financial-chart-plot-toggle-refresh ()
   "Toggle this plot buffer's configured live refresh timer."
   (interactive)
@@ -662,8 +783,10 @@ for a real timer."
           (message "Live refresh started"))
       (message "No live refresh function and positive interval configured"))))
 
+;; (financial-chart-plot--zoom :: (function ((or nil number symbol string)) mixed))
 (defun financial-chart-plot--zoom (direction)
   "Change the visible series range in DIRECTION (-1 zoom in, 1 zoom out)."
+  (cl-check-type direction (or null number symbol string))
   (if (not (financial-chart-plot--series-view-p))
       (message "Zoom is available for series charts")
     (let* ((data (append (nth 1 financial-chart-plot--spec) nil))
@@ -684,16 +807,19 @@ for a real timer."
       (setq financial-chart-plot--zoom-window (cons start end))
       (financial-chart-plot--render))))
 
+;; (financial-chart-plot-zoom-in :: (function () mixed))
 (defun financial-chart-plot-zoom-in ()
   "Narrow the visible series range around point or the latest data."
   (interactive)
   (financial-chart-plot--zoom -1))
 
+;; (financial-chart-plot-zoom-out :: (function () mixed))
 (defun financial-chart-plot-zoom-out ()
   "Widen the visible series range around point or the latest data."
   (interactive)
   (financial-chart-plot--zoom 1))
 
+;; (financial-chart-plot-zoom-reset :: (function () mixed))
 (defun financial-chart-plot-zoom-reset ()
   "Show the full series in this plot buffer."
   (interactive)
@@ -703,6 +829,7 @@ for a real timer."
         (financial-chart-plot--render))
     (message "Zoom is available for series charts")))
 
+;; (financial-chart-plot-toggle-backend :: (function () mixed))
 (defun financial-chart-plot-toggle-backend ()
   "Flip this buffer's chart between text and SVG."
   (interactive)
@@ -713,12 +840,16 @@ for a real timer."
     (financial-chart-plot-refresh)))
 
 ;;;###autoload
+;; (financial-chart-plot-view :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-plot-view (kind data &rest props)
   "Show DATA as a KIND chart in a `financial-chart-plot-mode' buffer.
 Return the buffer.  PROPS as in `financial-chart-plot', plus :buffer
 \(name, default \"*financial-chart*\"), :refresh-fn (function returning
 fresh DATA), and :refresh-interval (positive timer interval in seconds).
 A configured timer starts automatically and refreshes while visible."
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type props (or null list hash-table vector string symbol))
   (let ((refresh-fn (plist-get props :refresh-fn))
         (refresh-interval (plist-get props :refresh-interval)))
     (when (or refresh-fn refresh-interval)
@@ -742,12 +873,16 @@ A configured timer starts automatically and refreshes while visible."
 
 ;; --- candlesticks -----------------------------------------------------------------
 
+;; (financial-chart--require-bars :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--require-bars (bars caller)
   "Signal unless BARS is non-empty; CALLER names the entry point."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type caller (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless bars
     (financial-chart--invalid nil nil "no_data" "%s: no bars to render; pass bar/v1 plists" caller)))
 
 ;;;###autoload
+;; (financial-chart-render :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil number string)) mixed))
 (defun financial-chart-render (bars &optional height width)
   "Render BARS as a text candlestick chart string, oldest bar first.
 BARS is a list of bar/v1 plists (:open :high :low :close [:volume]
@@ -756,30 +891,42 @@ BARS is a list of bar/v1 plists (:open :high :low :close [:volume]
 bar window, volume pane, overlays and oscillators follow
 `financial-chart-max-bars', `financial-chart-show-volume',
 `financial-chart-indicators' and `financial-chart-oscillators'."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type height (or null number string))
+  (cl-check-type width (or null number string))
   (financial-chart--require-bars bars "financial-chart-render")
   (financial-chart-plot 'ohlc bars :backend 'text
                         :height (or height financial-chart-height)
                         :width (or width financial-chart-plot-width 80)))
 
 ;;;###autoload
+;; (financial-chart-render-svg :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-render-svg (bars &optional title font-family)
   "Render BARS as an SVG candlestick chart, returned as an XML string.
 TITLE heads the chart; FONT-FAMILY sets the SVG font for this call.
 Configured like `financial-chart-render'."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type title (or null string))
+  (cl-check-type font-family (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart--require-bars bars "financial-chart-render-svg")
   (apply #'financial-chart-plot 'ohlc bars :backend 'svg
          (append (when title (list :title title))
                  (when font-family (list :font font-family)))))
 
 ;;;###autoload
+;; (financial-chart-view :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number string)) mixed))
 (defun financial-chart-view (bars &optional title height)
   "Show BARS as candlesticks in a `financial-chart-plot-mode' buffer.
 TITLE, if given, heads the chart; HEIGHT overrides `financial-chart-height'."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type title (or null string))
+  (cl-check-type height (or null number string))
   (financial-chart--require-bars bars "financial-chart-view")
   (apply #'financial-chart-plot-view 'ohlc bars
          :height (or height financial-chart-height)
          (when title (list :title title))))
 
+;; (financial-chart-png-converter :: mixed)
 (defcustom financial-chart-png-converter nil
   "How `financial-chart-export-png' rasterizes SVG to PNG: nil
 auto-detects the first available of `rsvg-convert'/`convert'/`magick'
@@ -792,13 +939,19 @@ itself (e.g. to shell out to some other tool, or convert in-process)."
   :group 'financial-chart)
 
 ;;;###autoload
+;; (financial-chart-export-svg :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-export-svg (bars file &optional title font-family)
   "Write BARS as an SVG candlestick chart to FILE.  Returns FILE.
 TITLE and FONT-FAMILY are as in `financial-chart-render-svg'."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type file (or null string))
+  (cl-check-type title (or null string))
+  (cl-check-type font-family (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((svg (financial-chart-render-svg bars title font-family)))
     (with-temp-file file (insert svg)))
   file)
 
+;; (financial-chart--resolve-png-converter :: (function () mixed))
 (defun financial-chart--resolve-png-converter ()
   "Return the converter `financial-chart-export-png' should use."
   (or financial-chart-png-converter
@@ -808,9 +961,15 @@ TITLE and FONT-FAMILY are as in `financial-chart-render-svg'."
               (list "No SVG->PNG converter found (looked for rsvg-convert/convert/magick); install one (e.g. librsvg) or set financial-chart-png-converter"
                     :code "no_png_converter"))))
 
+;; (financial-chart--run-png-converter :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil number string)) mixed))
 (defun financial-chart--run-png-converter (converter svg-file png-file width height)
   "Invoke external CONVERTER to rasterize SVG-FILE to PNG-FILE.
 WIDTH and HEIGHT (pixels) reach rsvg-convert only."
+  (cl-check-type converter (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type svg-file (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type png-file (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
   (let* ((args
           (pcase converter
             ('rsvg-convert
@@ -827,12 +986,19 @@ WIDTH and HEIGHT (pixels) reach rsvg-convert only."
                     :code "png_converter_failed")))))
 
 ;;;###autoload
+;; (financial-chart-export-png :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil string) (or nil number string) (or nil number string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-export-png (bars file &optional title width height font-family)
   "Write BARS as a PNG candlestick chart to FILE.  Returns FILE.
 Renders to SVG (`financial-chart-export-svg') then rasterizes via
 `financial-chart-png-converter', the one external process this package
 runs.  WIDTH/HEIGHT (pixels) reach converters that take them
 \(rsvg-convert); TITLE and FONT-FAMILY are as in `-render-svg'."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type file (or null string))
+  (cl-check-type title (or null string))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
+  (cl-check-type font-family (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((svg-file (make-temp-file "financial-chart" nil ".svg"))
         (converter (financial-chart--resolve-png-converter)))
     (unwind-protect
@@ -845,6 +1011,7 @@ runs.  WIDTH/HEIGHT (pixels) reach converters that take them
     file))
 
 ;;;###autoload
+;; (financial-chart-demo :: (function () mixed))
 (defun financial-chart-demo ()
   "Show every financial-chart kind over built-in sample data."
   (interactive)
@@ -871,11 +1038,17 @@ runs.  WIDTH/HEIGHT (pixels) reach converters that take them
 
 ;; --- health ---------------------------------------------------------------------
 
+;; (financial-chart--check :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--check (name ok detail &optional remediation)
   "One eager doctor row: (:name NAME :status pass|fail :detail :remediation)."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type ok (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type detail (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type remediation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :name name :status (if ok 'pass 'fail) :detail detail
         :remediation (unless ok remediation)))
 
+;; (financial-chart-plot-doctor-checks :: (function () mixed))
 (defun financial-chart-plot-doctor-checks ()
   "Eager doctor rows: every registered kind renders its example in both
 backends, and whether this frame can show SVG inline.  No I/O."

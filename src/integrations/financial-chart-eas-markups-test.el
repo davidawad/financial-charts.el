@@ -39,6 +39,25 @@ CHART adds top-level keys."
   `(let ((err (should-error (progn ,@body) :type 'financial-chart-invalid-chart)))
      (should (equal (list (plist-get (cddr err) :code) (plist-get (cddr err) :path)) (list ,code ,path)))))
 
+(ert-deftest financial-chart-markup-scalar-options-validate-and-default ()
+  (should (= (financial-chart-markup--int '(:width 5) :width "/price/annotations/0" 2) 5))
+  (should (= (financial-chart-markup--int nil :width "/price/annotations/0" 2) 2))
+  (should (= (financial-chart-markup--int '(:width 2) :width "/price/annotations/0" 4 2) 2))
+  (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/width"
+    (financial-chart-markup--int '(:width 1.5) :width "/price/annotations/0" 2))
+  (should (= (financial-chart-markup--positive '(:stroke 1.5) :stroke "/price/annotations/0" 2) 1.5))
+  (should (= (financial-chart-markup--positive nil :stroke "/price/annotations/0" 2) 2))
+  (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/stroke"
+    (financial-chart-markup--positive '(:stroke 0) :stroke "/price/annotations/0" 2))
+  (should (equal (financial-chart-markup--choice nil :style "/price/annotations/0" '("solid" "dash")) "solid"))
+  (should (equal (financial-chart-markup--choice '(:style "dash") :style "/price/annotations/0" '("solid" "dash")) "dash"))
+  (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/style"
+    (financial-chart-markup--choice '(:style "dots") :style "/price/annotations/0" '("solid" "dash")))
+  (should (equal (financial-chart-markup--ratios nil "/price/annotations/0" [1.0 1.618]) '(1.0 1.618)))
+  (should (equal (financial-chart-markup--ratios '(:levels (1.0 2.0)) "/price/annotations/0" nil) '(1.0 2.0)))
+  (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/levels"
+    (financial-chart-markup--ratios '(:levels [1.0 "bad"]) "/price/annotations/0" nil)))
+
 (ert-deftest financial-chart-markups-every-type-is-registered-and-described ()
   (dolist (type (mapcar #'car financial-chart-markup-types))
     (should (member type financial-chart-annotation-types))

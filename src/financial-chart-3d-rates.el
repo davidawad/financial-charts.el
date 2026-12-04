@@ -58,36 +58,53 @@
 
 ;;; Small helpers
 
+;; (financial-chart-3d-rates--invalid :: (function ((or nil string) (or nil string) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--invalid (message code index field)
   "Signal `financial-chart-invalid-data': MESSAGE, CODE at INDEX's FIELD."
+  (cl-check-type message (or null string))
+  (cl-check-type code (or null string))
+  (cl-check-type index (or null number))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (signal 'financial-chart-invalid-data
           (list (concat "financial-chart-3d-rates: " message) :code code :index index :field field)))
 
+;; (financial-chart-3d-rates--get :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--get (object &rest keys)
   "OBJECT's value at the path KEYS (keywords), nil for null or missing."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v object))
     (dolist (k keys)
       (setq v (and (keywordp (car-safe v)) (financial-chart-3d--value v k))))
     v))
 
+;; (financial-chart-3d-rates--list :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--list (v)
   "V (a vector or list) as a list; nil otherwise."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((vectorp v) (append v nil))
         ((and (listp v) (not (keywordp (car-safe v)))) v)))
 
+;; (financial-chart-3d-rates--round :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--round (v digits)
   "V rounded to DIGITS decimals, a float."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type digits (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((m (expt 10.0 digits))) (/ (fround (* v m)) m)))
 
+;; (financial-chart-3d-rates-tenor-label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-tenor-label (years)
   "A tenor of YEARS as traders write it: 3M, 6M, 1Y, 2.5Y, 30Y."
+  (cl-check-type years (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((years (float years)))
     (if (< years 1)
         (format "%dM" (round (* years 12)))
       (if (= years (fround years)) (format "%dY" (round years)) (format "%gY" years)))))
 
+;; (financial-chart-3d-rates--days :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--days (date)
   "Days since 1970-01-01 of ISO DATE (\"YYYY-MM-DD\"), or nil."
+  (cl-check-type date (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when (and (stringp date) (string-match "\\`\\([0-9]\\{4\\}\\)-\\([0-9]\\{2\\}\\)-\\([0-9]\\{2\\}\\)" date))
     ;; Days from civil (Howard Hinnant's algorithm).
     (let* ((y (string-to-number (match-string 1 date)))
@@ -100,10 +117,13 @@
            (doe (+ (* yoe 365) (/ yoe 4) (- (/ yoe 100)) doy)))
       (+ (* era 146097) doe -719468))))
 
+;; (financial-chart-3d-rates--flat-p :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--flat-p (rows keys)
   "Non-nil when every row of ROWS already carries every one of KEYS, as atoms.
 An entry stamped with some of KEYS but holding a metric output (a
 plist) under another is not flat (fc-jyr: {holding, tenor, krd: output})."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and rows (seq-every-p (lambda (r) (seq-every-p (lambda (k) (and (plist-member r k)
                                                                    (atom (plist-get r k))
                                                                    (not (vectorp (plist-get r k)))))
@@ -112,28 +132,34 @@ plist) under another is not flat (fc-jyr: {holding, tenor, krd: output})."
 
 ;;; Yield curves: fi.nss_fit per date
 
+;; (financial-chart-3d-rates-regimes :: mixed)
 (defconst financial-chart-3d-rates-regimes
   '((-1 . "inverted") (0 . "flat") (1 . "normal"))
   "fi.curve_regime values and their names.")
 
+;; (financial-chart-3d-rates-regime :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-regime (rates)
   "The regime name of curve RATES (short tenor first), as fi.curve_regime decides.
 \"normal\" when the last rate is above the first, \"inverted\" below it,
 else \"flat\" (1e-8 apart or fewer than two)."
+  (cl-check-type rates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((first (car rates)) (last (car (last rates))))
     (cond ((< (length rates) 2) "flat")
           ((> last (+ first 1e-8)) "normal")
           ((< last (- first 1e-8)) "inverted")
           (t "flat"))))
 
+;; (financial-chart-3d-rates--curve :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--curve (entry)
   "The (YEARS . RATES) of history ENTRY: its nss_fit's inputs, else its own."
+  (cl-check-type entry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((source (if (financial-chart-3d-rates--get entry :nss_fit :inputs :curve_rates)
                     (financial-chart-3d-rates--get entry :nss_fit :inputs)
                   entry)))
     (cons (financial-chart-3d-rates--list (financial-chart-3d--value source :curve_years))
           (financial-chart-3d-rates--list (financial-chart-3d--value source :curve_rates)))))
 
+;; (financial-chart-3d-rates-curve-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-curve-rows (history)
   "Flat yield-curve rows of HISTORY, the fi.nss_fit outputs by date.
 HISTORY is a sequence of entries {as_of, nss_fit, curve_regime?,
@@ -148,6 +174,7 @@ curve_rates itself instead of nss_fit, and `date' for as_of.
 Rows {date, tenor, tenor_label, yield (percent), regime, kind
 \(\"spot\" or \"forward\"), carry_bps}; rows already flat (with date,
 tenor and yield) pass through."
+  (cl-check-type history (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((entries (financial-chart-3d--rows history)))
     (if (financial-chart-3d-rates--flat-p entries '(:date :tenor :yield)) entries
       (cl-loop
@@ -190,17 +217,21 @@ tenor and yield) pass through."
 
 ;;; Credit spreads: fi.spread_suite / fi.spread_pctile by rating and tenor
 
+;; (financial-chart-3d-rates-ratings :: mixed)
 (defconst financial-chart-3d-rates-ratings
   ["D" "C" "CC" "CCC-" "CCC" "CCC+" "B-" "B" "B+" "BB-" "BB" "BB+" "BBB-" "BBB"
    "BBB+" "A-" "A" "A+" "AA-" "AA" "AA+" "AAA"]
   "Ratings by notch, D (0) to AAA (21), as fi.rating_notch ranks them.")
 
+;; (financial-chart-3d-rates-notch :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-notch (rating)
   "The notch of RATING (0 for D or an unknown rating), as fi.rating_notch."
+  (cl-check-type rating (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (and (stringp rating)
            (seq-position financial-chart-3d-rates-ratings (upcase (string-trim rating))))
       0))
 
+;; (financial-chart-3d-rates-spread-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-spread-rows (metrics)
   "Flat credit-spread rows of METRICS: fi.spread_suite, fi.spread_pctile outputs.
 Each output's inputs carry rating and years (the tenor); spread_suite's
@@ -210,6 +241,7 @@ rating and tenor make one row {rating, notch, tenor, tenor_label,
 spread_bps, pctile}, best rating first, then by tenor; a spread from
 spread_suite wins over spread_pctile's input.  Rows already flat (with
 rating, tenor and spread_bps) pass through."
+  (cl-check-type metrics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((outputs (financial-chart-3d--rows metrics)))
     (if (financial-chart-3d-rates--flat-p outputs '(:rating :tenor :spread_bps)) outputs
       (let ((cells (make-hash-table :test #'equal)) order)
@@ -251,6 +283,7 @@ rating, tenor and spread_bps) pass through."
 
 ;;; CDS term structure: credit.cds_isda_implied_hazard_pd by date
 
+;; (financial-chart-3d-rates-cds-measures :: mixed)
 (defconst financial-chart-3d-rates-cds-measures
   '("value" "spread_bp" "hazard_bps" "pd_pct" "hazard_rate" "survival"
     "cumulative_pd" "forward_hazard")
@@ -258,6 +291,7 @@ rating, tenor and spread_bps) pass through."
 The names are shared by the adapter and 2D/3D templates; \"auto\"
 resolves to a concrete field present on all applicable rows.")
 
+;; (financial-chart-3d-rates-cds-measure :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-cds-measure (rows measure)
   "The field of `financial-chart-3d-rates-cds-measures' MEASURE draws in ROWS.
 MEASURE nil or \"auto\" is the par spread (spread_bp) when every row has
@@ -265,6 +299,8 @@ one, else the hazard rate (hazard_bps), or value for rows already flat
 without either; any other measure is itself.
 Signals `financial-chart-invalid-data' (bad_measure) for one not in
 the set."
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type measure (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((member measure '(nil "auto"))
          (cond ((and rows (seq-every-p (lambda (r) (numberp (plist-get r :spread_bp))) rows)) "spread_bp")
                ((seq-every-p (lambda (r) (numberp (plist-get r :hazard_bps))) rows) "hazard_bps")
@@ -276,6 +312,7 @@ the set."
                     (string-join financial-chart-3d-rates-cds-measures ", "))
             "bad_measure" nil "measure"))))
 
+;; (financial-chart-3d-rates-cds-rows :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-cds-rows (entries &optional measure)
   "Flat CDS term-structure rows of ENTRIES, ISDA hazard and PD outputs.
 Each entry is the metric's output {reference_entity, as_of, curve:
@@ -287,6 +324,8 @@ then tenor.  MEASURE (`financial-chart-3d-rates-cds-measure') picks
 value; nil, \"auto\" or \"value\" (the default) is the par spread when
 every row has one, else the hazard rate.  Rows already flat (with
 as_of, tenor and value) pass through."
+  (cl-check-type entries (or null list vector hash-table record))
+  (cl-check-type measure (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((entries (financial-chart-3d--rows entries)))
     (financial-chart-3d-rates-cds-measure nil measure)
     (if (financial-chart-3d-rates--flat-p entries '(:as_of :tenor :value)) entries
@@ -336,9 +375,12 @@ as_of, tenor and value) pass through."
                                   :value (let ((v (plist-get r field))) (if (numberp v) v :null)))))
                 rows)))))
 
+;; (financial-chart-3d-rates-cds-term-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-cds-term-rows (output &optional measure)
   "Adapt credit.cds_term_structure OUTPUT to rows for the existing template.
 Top-level metadata is copied onto each row for complete element tooltips."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type measure (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((tenors (financial-chart-3d-rates--list (financial-chart-3d--value output :tenors)))
          (buckets (financial-chart-3d-rates--list (financial-chart-3d--value output :buckets)))
          (context (cl-loop for (k v) on output by #'cddr
@@ -390,11 +432,15 @@ Top-level metadata is copied onto each row for complete element tooltips."
                 (let ((v (plist-get row field)))
                   (plist-put row :value (if (numberp v) v :null)))) rows))))
 
+;; (financial-chart-3d-rates-cds-ladder-measures :: mixed)
 (defconst financial-chart-3d-rates-cds-ladder-measures
   '("model_yield" "model_price" "cds_spread_bp" "expected_loss_per_100" "dv01_usd"))
 
+;; (financial-chart-3d-rates-cds-bond-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-cds-bond-rows (output &optional measure)
   "Rows from credit.cds_implied_ladder OUTPUT, retaining its full bond detail."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type measure (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((source (if (and (not (keywordp (car-safe output))) (= (length output) 1)
                           (keywordp (car-safe (aref (vconcat output) 0)))
                           (plist-member (aref (vconcat output) 0) :rows))
@@ -424,9 +470,11 @@ Top-level metadata is copied onto each row for complete element tooltips."
 
 ;;; Key-rate durations: fi.krd (+ fi.dv01) by holding
 
+;; (financial-chart-3d-rates-key-rates :: mixed)
 (defconst financial-chart-3d-rates-key-rates '(0.5 2 5 10 20 30)
   "Key-rate tenors (years) assumed when a fi.krd output does not name them.")
 
+;; (financial-chart-3d-rates-krd-rows :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates-krd-rows (entries &optional tenors)
   "Flat key-rate duration rows of ENTRIES, one per holding and key rate.
 Each entry is {holding, krd, dv01?}: krd the fi.krd output (its value
@@ -436,6 +484,8 @@ krd's inputs.curve_years when as many, else TENORS (default
 `financial-chart-3d-rates-key-rates').  Rows {holding, tenor,
 tenor_label, krd, duration, dv01}, in ENTRIES' order.  Rows already
 flat (with holding, tenor and krd) pass through."
+  (cl-check-type entries (or null list vector hash-table record))
+  (cl-check-type tenors (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((entries (financial-chart-3d--rows entries)))
     (if (financial-chart-3d-rates--flat-p entries '(:holding :tenor :krd)) entries
       (cl-loop
@@ -468,10 +518,15 @@ flat (with holding, tenor and krd) pass through."
 
 ;;; eas data shapes: metric JSON -> rows, for 2D and 3D alike
 
+;; (financial-chart-3d-rates--shape :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--shape (shape doc adapter example)
   "Register eas data SHAPE (DOC) whose rows are ADAPTER's of the caller's value.
 EXAMPLE is a value it accepts.  A `financial-chart-invalid-data' from
 ADAPTER becomes eas's SHAPE_INVALID, naming the entry and field."
+  (cl-check-type shape (or null symbol string function))
+  (cl-check-type doc (or null string))
+  (cl-check-type adapter (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type example (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (eas-register-adapter
    shape :doc doc :example example
    :convert (lambda (value)
@@ -522,21 +577,29 @@ ADAPTER becomes eas's SHAPE_INVALID, naming the entry and field."
 
 ;;; 3D: geometry
 
+;; (financial-chart-3d-rates-regime-colors :: mixed)
 (defconst financial-chart-3d-rates-regime-colors
   '(("normal" . "#26a69a") ("flat" . "#eeca3b") ("inverted" . "#ef5350"))
   "Regime colours: upward sloping teal, flat amber, inverted red.")
 
+;; (financial-chart-3d-rates--hex :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--hex (rgb)
   "RGB, three numbers 0-255, as \"#rrggbb\"."
+  (cl-check-type rgb (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (apply #'format "#%02x%02x%02x" (mapcar (lambda (c) (max 0 (min 255 (round c)))) rgb)))
 
+;; (financial-chart-3d-rates--rgb :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--rgb (hex)
   "HEX \"#rrggbb\" as a list of three numbers."
+  (cl-check-type hex (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list (string-to-number (substring hex 1 3) 16) (string-to-number (substring hex 3 5) 16)
         (string-to-number (substring hex 5 7) 16)))
 
+;; (financial-chart-3d-rates--ramp :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--ramp (colors u)
   "The colour at U (0 to 1) along the hex COLORS, evenly spaced."
+  (cl-check-type colors (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type u (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (1- (length colors)))
          (u (max 0.0 (min 1.0 (float u))))
          (i (min (1- n) (floor (* u n))))
@@ -545,20 +608,30 @@ ADAPTER becomes eas's SHAPE_INVALID, naming the entry and field."
          (b (financial-chart-3d-rates--rgb (nth (1+ i) colors))))
     (financial-chart-3d-rates--hex (cl-mapcar (lambda (x y) (+ x (* f (- y x)))) a b))))
 
+;; (financial-chart-3d-rates-level-colors :: mixed)
 (defconst financial-chart-3d-rates-level-colors '("#2c7bb6" "#abd9e9" "#fdae61" "#d7191c")
   "Low to high: blue, pale blue, orange, red.")
 
+;; (financial-chart-3d-rates--spread :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--spread (n half)
   "N positions evenly from -HALF to HALF (one at 0)."
+  (cl-check-type n (or null number))
+  (cl-check-type half (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (> n 1)
       (cl-loop for i from 0 below n collect (financial-chart-3d--r3 (- (* 2 half (/ i (float (1- n)))) half)))
     (list 0.0)))
 
+;; (financial-chart-3d-rates--mesh :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--mesh (id xs zs heights colors)
   "A mesh ID over world XS by ZS, HEIGHTS a list of rows (one per z) of y.
 COLORS is a function of (I J), the cell from column I and row J, to
 its colour; both triangles of a cell take it.  A cell with a nil
 corner is left out."
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type zs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type heights (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type colors (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((nx (length xs)) vertices triangles tcolors (index 0) (ids (make-hash-table :test #'equal)))
     (cl-loop for z in zs for row in heights for j from 0
              do (cl-loop for x in xs for y in row for i from 0
@@ -577,14 +650,22 @@ corner is left out."
     (list :id id :type "mesh" :vertices (vconcat (nreverse vertices))
           :triangles (vconcat (nreverse triangles)) :colors (vconcat (nreverse tcolors)))))
 
+;; (financial-chart-3d-rates--polyline :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--polyline (xs ys z)
   "Segments joining XS at heights YS (nil breaks the line), at depth Z."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type ys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type z (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for (x0 x1) on xs for (y0 y1) on ys while x1
            when (and (numberp y0) (numberp y1))
            collect (vector x0 (financial-chart-3d--r3 y0) z x1 (financial-chart-3d--r3 y1) z)))
 
+;; (financial-chart-3d-rates--floor-grid :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--floor-grid (xs zs color)
   "The floor's outline under XS by ZS, in COLOR."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type zs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type color (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((x0 (car xs)) (x1 (car (last xs))) (z0 (car zs)) (z1 (car (last zs))))
     (list :id "floor" :type "segments" :color color
           :segments (vector (vector x0 0 z0 x1 0 z0) (vector x1 0 z0 x1 0 z1)
@@ -592,8 +673,13 @@ corner is left out."
 
 ;;; 3D: curves over date (yield curves, CDS term structures)
 
+;; (financial-chart-3d-rates--curve-tip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--curve-tip (z a b yk)
   "Tooltip of the curve of date Z from row A to row B, YK the level drawn."
+  (cl-check-type z (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type yk (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-3d-tip
    (format "%s  %s to %s" z
            (or (financial-chart-3d--value a :tenor_label) (financial-chart-3d-num (financial-chart-3d--value a :tenor)))
@@ -604,6 +690,7 @@ corner is left out."
    (let ((regime (financial-chart-3d--value b :regime)))
      (and regime (format "regime %s" regime)))))
 
+;; (financial-chart-3d-rates--term-surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--term-surface (graphics rows &optional tip)
   "Primitives of a surface of curves: GRAPHICS over flat ROWS.
 Channels x (tenor, evenly spaced by rank), z (the curve's date, oldest
@@ -615,6 +702,9 @@ stays as a trail.  Rows whose `kind' is \"forward\" are drawn as a
 line just in front of their date's curve, not in the surface.
 Each segment of a curve has a tooltip: TIP of its date and the rows it
 joins, and of the level field (default `financial-chart-3d-rates--curve-tip')."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type tip (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((tip (or tip #'financial-chart-3d-rates--curve-tip))
          (xk (financial-chart-3d--field graphics "x" "tenor"))
          (zk (financial-chart-3d--field graphics "z" "date"))
@@ -736,8 +826,12 @@ joins, and of the level field (default `financial-chart-3d-rates--curve-tip')."
                                                                     (/ d (max 1 (length zs))))))))
                            [])))))))
 
+;; (financial-chart-3d-rates--interp :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--interp (xs ws x)
   "World position of X along sorted numbers XS placed at WS, linear between them."
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type ws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((<= x (car xs)) (car ws))
         ((>= x (car (last xs))) (car (last ws)))
         (t (cl-loop for (a b) on xs for (wa wb) on ws while b
@@ -746,6 +840,7 @@ joins, and of the level field (default `financial-chart-3d-rates--curve-tip')."
 
 ;;; 3D: credit spread surface
 
+;; (financial-chart-3d-rates--credit-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--credit-mark (graphics rows)
   "Primitives of the fc-credit3d mark: GRAPHICS over credit-spread ROWS.
 A surface over tenor (x, evenly by rank) and rating (z, best in front),
@@ -753,6 +848,8 @@ height the spread (`scale' \"log\", the default, or \"linear\"), each
 rating's curve traced; cells are coloured by their spread's
 percentile in its history (green tight to red wide) when the rows
 carry pctile, else by spread."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((rows (financial-chart-3d-rates-spread-rows rows))
          (xk (financial-chart-3d--field graphics "x" "tenor"))
          (zk (financial-chart-3d--field graphics "z" "rating"))
@@ -841,12 +938,15 @@ carry pctile, else by spread."
 
 ;;; 3D: key-rate duration bars
 
+;; (financial-chart-3d-rates--krd-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--krd-mark (graphics rows)
   "Primitives of the fc-krd3d mark: GRAPHICS over key-rate duration ROWS.
 A box per holding (z, in order, first at the back) and key rate (x,
 by tenor) as tall as its duration, up for long and down for short
 exposure, each holding its own colour; with `total' (default true) a
 last column, set apart, is each holding's whole duration."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((rows (financial-chart-3d-rates-krd-rows rows))
          (xk (financial-chart-3d--field graphics "x" "tenor"))
          (zk (financial-chart-3d--field graphics "z" "holding"))
@@ -911,12 +1011,17 @@ last column, set apart, is each holding's whole duration."
        (list :id "bars" :type "boxes" :boxes (vconcat (nreverse boxes)) :colors (vconcat (nreverse colors))
              :tooltips (vconcat (nreverse tips)))))))
 
+;; (financial-chart-3d-rates--pct :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--pct (v &optional digits)
   "Decimal V as a percent, to DIGITS decimals (default 2); \"-\" for none."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type digits (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (numberp v) (format (format "%%.%df%%%%" (or digits 2)) (* 100 v)) "-"))
 
+;; (financial-chart-3d-rates--bond-tip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--bond-tip (row)
   "Tooltip of a CDS implied ladder bond ROW: never its run's summary."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((flags (delq nil (mapcar (lambda (k)
                                    (let ((v (financial-chart-3d--value row k)))
                                      (and v (format "%s %s" (if (eq k :spread_extrapolated) "spread" "treasury") v))))
@@ -935,8 +1040,10 @@ last column, set apart, is each holding's whole duration."
              (financial-chart-3d-num (financial-chart-3d--value row :expected_loss_usd) 0))
      (if flags (concat "extrapolated: " (string-join flags ", ")) "extrapolated: none"))))
 
+;; (financial-chart-3d-rates--cds-source :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--cds-source (row)
   "The source line of CDS ROW: where its numbers come from and its last print."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((source (or (financial-chart-3d--value row :source) (financial-chart-3d--value row :basis)))
         (date (financial-chart-3d--value row :last_trade_date))
         (trades (financial-chart-3d--value row :trades_30d)))
@@ -946,8 +1053,10 @@ last column, set apart, is each holding's whole duration."
                                  (and (eq (financial-chart-3d--value row :thin) t) "thin")))
                  ", ")))
 
+;; (financial-chart-3d-rates--cds-node-tip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--cds-node-tip (row)
   "Tooltip of a CDS tenor or forward bucket ROW."
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (equal (financial-chart-3d--value row :row_kind) "bucket")
       (financial-chart-3d-tip
        (format "%s  forward %s" (financial-chart-3d-num (financial-chart-3d--value row :as_of))
@@ -970,8 +1079,12 @@ last column, set apart, is each holding's whole duration."
      (format "PD %s%%" (financial-chart-3d-num (financial-chart-3d--value row :pd_pct)))
      (financial-chart-3d-rates--cds-source row))))
 
+;; (financial-chart-3d-rates--cds-curve-tip :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--cds-curve-tip (z a b _yk)
   "Tooltip of the CDS curve of date Z from tenor row A to tenor row B."
+  (cl-check-type z (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (financial-chart-3d-tip
    (string-join (delq nil (list (financial-chart-3d--value b :reference_entity)
                                 (format "%s  %s to %s" z (financial-chart-3d--value a :tenor_label)
@@ -983,8 +1096,11 @@ last column, set apart, is each holding's whole duration."
            (financial-chart-3d-num (financial-chart-3d--value b :pd_pct)))
    (financial-chart-3d-rates--cds-source b)))
 
+;; (financial-chart-3d-rates--cds-bond-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--cds-bond-mark (graphics rows)
   "CDS implied bond ladder bars, treasury ribbon and per-bond tooltips."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((rows (financial-chart-3d-rates-cds-bond-rows rows))
          (xfield (financial-chart-3d--field graphics "x" "years"))
          (yfield (financial-chart-3d--field graphics "y" "model_yield"))
@@ -1028,16 +1144,22 @@ last column, set apart, is each holding's whole duration."
 
 ;;; Registration
 
+;; (financial-chart-3d-rates--term-replay :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--term-replay (graphics rows)
   "The term surface replayed date by date (`financial-chart-3d--replay')."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-3d--replay graphics rows nil #'financial-chart-3d-rates--term-surface))
 
+;; (financial-chart-3d-rates--cds-term-geometry :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--cds-term-geometry (graphics rows)
   "Existing term surface plus bucket slabs and dimmed, tooltipped tenor nodes.
 Every segment of the curves has a tooltip too
 \(`financial-chart-3d-rates--cds-curve-tip'), so a history of ISDA
 outputs, which has no tenor nodes, hovers as well.  The nodes and slabs
 sit on the surface's dates and tenors."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((base (append (financial-chart-3d-rates--term-surface graphics rows
                                                                #'financial-chart-3d-rates--cds-curve-tip)
                        nil))
@@ -1092,10 +1214,14 @@ sit on the surface's dates and tenors."
                    (list :id "tenor-nodes" :type "boxes" :boxes (vconcat (nreverse nodes))
                          :colors (vconcat (nreverse node-colors)) :tooltips (vconcat (nreverse node-tips)))))))
 
+;; (financial-chart-3d-rates--cds-term-replay :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-rates--cds-term-replay (graphics rows)
   "CDS term replay including per-node tooltips and forward hazard buckets."
+  (cl-check-type graphics (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (financial-chart-3d--replay graphics rows nil #'financial-chart-3d-rates--cds-term-geometry))
 
+;; (financial-chart-3d-rates-marks :: mixed)
 (defconst financial-chart-3d-rates-marks
   '(("fc-yield-curve3d" . financial-chart-3d-rates--term-replay)
     ("fc-cds-term3d" . financial-chart-3d-rates--cds-term-replay)
@@ -1104,6 +1230,7 @@ sit on the surface's dates and tenors."
     ("fc-cds-bond-ladder3d" . financial-chart-3d-rates--cds-bond-mark))
   "The rates and credit 3D marks: (MARK . FUNCTION).")
 
+;; (financial-chart-3d-rates--register-marks :: (function () mixed))
 (defun financial-chart-3d-rates--register-marks ()
   "Register `financial-chart-3d-rates-marks' with graphics.el."
   (dolist (m financial-chart-3d-rates-marks)
@@ -1118,29 +1245,42 @@ sit on the surface's dates and tenors."
 (declare-function financial-chart-3d-metric-entries "financial-chart-3d" (output))
 (declare-function financial-chart-3d-metric-stamp "financial-chart-3d" (entry args keys &optional default))
 
+;; (financial-chart-3d-rates--entry :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-3d-rates--entry (e key)
   "Entry E as a history entry: its fields but :output, the output at KEY."
+  (cl-check-type e (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
   (append (cl-loop for (k v) on e by #'cddr unless (eq k :output) append (list k v))
           (list key (plist-get e :output))))
 
+;; (financial-chart-3d-rates--dated :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil symbol string (list mixed))) mixed))
 (defun financial-chart-3d-rates--dated (output args key)
   "OUTPUT's entries as history entries {as_of, KEY: output, ...}.
 A single output is dated by ARGS's :as-of; other fields of an entry
 \(curve_regime, forward_path, rolldown_carry beside an nss_fit) stay."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
+  (cl-check-type key (or null symbol string list))
   (cl-loop for e in (financial-chart-3d-metric-entries output) for i from 0
            for date = (or (financial-chart-3d-metric-stamp e args '(:as_of :date :time))
                           (financial-chart--invalid i "as_of" "missing_date" "each curve needs its date (as_of)"))
            collect (append (list :as_of date) (financial-chart-3d-rates--entry e key))))
 
+;; (financial-chart-3d-rates--from-nss-fit :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-nss-fit (_template output args)
   "yield-curve bindings from fi.nss_fit OUTPUT by date (entries {as_of, output})."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (financial-chart-3d-rates-curve-rows
                         (financial-chart-3d-rates--dated output args :nss_fit)))))
 
+;; (financial-chart-3d-rates--from-curve-regime :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-curve-regime (_template output args)
   "yield-curve bindings from fi.curve_regime OUTPUT by date.
 The output echoes the curve it classified (inputs.curve_years and
 curve_rates); its value names the regime."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (financial-chart-3d-rates-curve-rows
                         (mapcar (lambda (e)
                                   (let ((inputs (financial-chart-3d-rates--get e :curve_regime :inputs)))
@@ -1148,10 +1288,12 @@ curve_rates); its value names the regime."
                                                     :curve_rates (financial-chart-3d--value inputs :curve_rates)))))
                                 (financial-chart-3d-rates--dated output args :curve_regime))))))
 
+;; (financial-chart-3d-rates--from-spreads :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-rates--from-spreads (_template output _args)
   "credit-spreads bindings from fi.spread_suite / fi.spread_pctile OUTPUT.
 OUTPUT is one output, a list of them (both metrics may mix), or entries
 {output}; each output's inputs name its rating and tenor."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :data (vconcat (financial-chart-3d-rates-spread-rows
                         (let ((entries (financial-chart-3d-metric-entries output)))
                           (if (and (= (length entries) 1)
@@ -1159,15 +1301,19 @@ OUTPUT is one output, a list of them (both metrics may mix), or entries
                               (plist-get (car entries) :output)
                             (mapcar (lambda (e) (plist-get e :output)) entries)))))))
 
+;; (financial-chart-3d-rates--from-krd :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-krd (_template output args)
   "key-rate-durations bindings from fi.krd OUTPUT, one entry per holding.
 Each entry {holding, output, dv01?, tenors?}; a single output takes
 ARGS's :holding."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (list :data (vconcat (financial-chart-3d-rates-krd-rows
                         (cl-loop for e in (financial-chart-3d-metric-entries output)
                                  collect (append (list :holding (financial-chart-3d-metric-stamp e args '(:holding)))
                                                  (financial-chart-3d-rates--entry e :krd)))))))
 
+;; (financial-chart-3d-rates--from-cds :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-cds (_template output args)
   "cds-term-structure bindings from credit.cds_isda_implied_hazard_pd OUTPUT.
 OUTPUT is one output, entries {input?, output} by date (the input
@@ -1176,6 +1322,8 @@ the field drawn: one of `financial-chart-3d-rates-cds-measures', or
 \"auto\" (the default), which binds the concrete field it resolves to
 \(`financial-chart-3d-rates-cds-measure'), so the template's measure
 slot, in 2D and 3D, always names a field of the rows."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   (let* ((entries (if (and (sequencep output) (not (keywordp (car-safe output))))
                       (append output nil)
                     (list output)))
@@ -1185,8 +1333,11 @@ slot, in 2D and 3D, always names a field of the rows."
           :measure (if (equal measure "value") measure
                      (financial-chart-3d-rates-cds-measure rows measure)))))
 
+;; (financial-chart-3d-rates--from-cds-term :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-cds-term (_template output args)
   "cds-term-structure bindings from credit.cds_term_structure OUTPUT."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   ;; The metrics test lane represents every metric as a series of stamped
   ;; entries.  This metric returns a whole term structure in one output, so
   ;; unwrap its one-entry series before adapting it.
@@ -1214,8 +1365,11 @@ slot, in 2D and 3D, always names a field of the rows."
                        (financial-chart-3d-rates-cds-measure rows measure) measure)))
     (list :data (vconcat rows) :measure resolved :description subtitle)))
 
+;; (financial-chart-3d-rates--from-cds-ladder :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-3d-rates--from-cds-ladder (_template output args)
   "cds-bond-ladder bindings from credit.cds_implied_ladder OUTPUT."
+  (cl-check-type output (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type args (or null list vector hash-table record))
   ;; The metrics test lane represents every metric as a series of stamped
   ;; entries.  This metric returns a whole ladder in one output, so unwrap
   ;; its one-entry series before adapting it.
@@ -1237,6 +1391,7 @@ slot, in 2D and 3D, always names a field of the rows."
           :title "CDS implied bond ladder — model, not traded"
           :description summary)))
 
+;; (financial-chart-3d-rates-metric-adapters :: mixed)
 (defconst financial-chart-3d-rates-metric-adapters
   '(("fi.nss_fit" "yield-curve" financial-chart-3d-rates--from-nss-fit)
     ("fi.curve_regime" "yield-curve" financial-chart-3d-rates--from-curve-regime)
@@ -1251,17 +1406,23 @@ slot, in 2D and 3D, always names a field of the rows."
 
 ;;; Showing one, in 3D or 2D
 
+;; (financial-chart-3d-rates-templates :: mixed)
 (defconst financial-chart-3d-rates-templates
   '("yield-curve" "credit-spreads" "cds-term-structure" "cds-bond-ladder" "key-rate-durations")
   "The rates and credit templates: 2D in templates/financial/, 3D in templates3d/.")
 
 ;;;###autoload
+;; (financial-chart-3d-rates-show :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-3d-rates-show (name data &key title id)
   "Show rates template NAME over DATA, the invest-metrics JSON it takes.
 NAME is one of `financial-chart-3d-rates-templates'; DATA is parsed
 JSON (eas's plists and vectors) as docs/3d-rates.md describes.  In 3D
 when graphics.el is available, else the 2D template in an eas buffer.
 TITLE titles it; ID names the view.  Returns the view."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type title (or null string))
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless (member name financial-chart-3d-rates-templates)
     (signal 'financial-chart-invalid-data
             (list (format "No rates template %S; templates: %s" name

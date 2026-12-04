@@ -45,34 +45,63 @@
 
 ;;; Bar arithmetic
 
-(defsubst financial-chart-candle--o (v i) (plist-get (aref v i) :open))
-(defsubst financial-chart-candle--h (v i) (plist-get (aref v i) :high))
-(defsubst financial-chart-candle--l (v i) (plist-get (aref v i) :low))
-(defsubst financial-chart-candle--c (v i) (plist-get (aref v i) :close))
+;; (financial-chart-candle--o :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-candle--o (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :open))
+;; (financial-chart-candle--h :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-candle--h (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :high))
+;; (financial-chart-candle--l :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-candle--l (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :low))
+;; (financial-chart-candle--c :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+(defsubst financial-chart-candle--c (v i) (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (plist-get (aref v i) :close))
 
+;; (financial-chart-candle--body :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--body (v i)
   "Bar I's real body."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (abs (- (financial-chart-candle--c v i) (financial-chart-candle--o v i))))
 
+;; (financial-chart-candle--upper :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--upper (v i)
   "Bar I's upper shadow."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (- (financial-chart-candle--h v i) (max (financial-chart-candle--o v i) (financial-chart-candle--c v i))))
 
+;; (financial-chart-candle--lower :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--lower (v i)
   "Bar I's lower shadow."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (- (min (financial-chart-candle--o v i) (financial-chart-candle--c v i)) (financial-chart-candle--l v i)))
 
+;; (financial-chart-candle--white :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--white (v i)
   "Non-nil when bar I closes at or above its open (TA-Lib's colour)."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (>= (financial-chart-candle--c v i) (financial-chart-candle--o v i)))
 
+;; (financial-chart-candle--range-of :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil symbol string)) mixed))
 (defun financial-chart-candle--range-of (v i kind)
   "Bar I's range of KIND: body, hl or shadows."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type kind (or null symbol string))
   (pcase kind
     ('body (financial-chart-candle--body v i))
     ('hl (- (financial-chart-candle--h v i) (financial-chart-candle--l v i)))
     ('shadows (+ (financial-chart-candle--upper v i) (financial-chart-candle--lower v i)))))
 
+;; (financial-chart-candle-settings :: mixed)
 (defconst financial-chart-candle-settings
   '((body-long body 10 1.0) (body-short body 10 1.0) (body-doji hl 10 0.1)
     (shadow-long body 0 1.0) (shadow-very-short hl 10 0.1)
@@ -81,8 +110,12 @@
 A setting compares with FACTOR times the mean KIND range of the PERIOD
 bars before the bar (PERIOD 0: the bar's own range).")
 
+;; (financial-chart-candle--avg :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--avg (v setting i)
   "SETTING's threshold for bar I (see `financial-chart-candle-settings')."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type setting (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (pcase-let ((`(,_ ,kind ,period ,factor) (assq setting financial-chart-candle-settings)))
     (/ (* factor (if (zerop period) (financial-chart-candle--range-of v i kind)
                    (/ (cl-loop for j from (- i period) below i
@@ -90,8 +123,11 @@ bars before the bar (PERIOD 0: the bar's own range).")
                       (float period))))
        (if (eq kind 'shadows) 2.0 1.0))))
 
+;; (financial-chart-candle--scale :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--scale (v i)
   "The unit of evidence at bar I: the mean high-low range of the 10 bars before it."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (let ((r (/ (cl-loop for j from (max 0 (- i 10)) below (max 1 i)
                        sum (financial-chart-candle--range-of v j 'hl))
               (float (min 10 (max 1 i))))))
@@ -99,23 +135,34 @@ bars before the bar (PERIOD 0: the bar's own range).")
 
 ;;; Predicates with evidence
 
+;; (financial-chart-candle--evidence :: mixed)
 (defvar financial-chart-candle--evidence nil
   "Evidence collected by `financial-chart-candle--test' for the current bar.")
 
+;; (financial-chart-candle--unit :: mixed)
 (defvar financial-chart-candle--unit 1.0
   "The unit of the current bar's evidence (`financial-chart-candle--scale').")
 
+;; (financial-chart-candle--test :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--test (name lhs op rhs)
   "Record whether LHS OP RHS holds as evidence NAME; return that.
 OP is one of < <= > >=.  The evidence is the margin (passing positive)
 in units of `financial-chart-candle--unit'."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type lhs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type op (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type rhs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((margin (/ (if (memq op '(> >=)) (- lhs rhs) (- rhs lhs)) financial-chart-candle--unit)))
     (push (cons name margin) financial-chart-candle--evidence)
     (funcall op lhs rhs)))
 
+;; (financial-chart-candle--prior-slope :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--prior-slope (v first k)
   "The slope into bar FIRST over K bars in average ranges per bar, or nil.
 The close before FIRST against the close K bars before that."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type first (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((a (- first 1 k)) (b (1- first)))
     (when (>= a 0)
       (/ (- (financial-chart-candle--c v b) (financial-chart-candle--c v a))
@@ -125,6 +172,7 @@ The close before FIRST against the close K bars before that."
 
 ;;; Definition
 
+;; (financial-chart-candle--detect :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--detect (v params bars-back lookback trend shape)
   "Raw events of SHAPE over V.
 SHAPE is called with V and I after `financial-chart-candle--test'
@@ -132,6 +180,12 @@ state is reset and returns nil, or (DIRECTION STRICT) when it fires.
 BARS-BACK is the pattern's bars before I; LOOKBACK the first index it
 may fire at (TA-Lib's lookback); TREND `down' or `up' when the pattern
 needs that trend before it (window PARAMS :trend, 0 for none)."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
+  (cl-check-type bars-back (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type lookback (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type trend (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type shape (or null symbol string function))
   (let ((k (or (plist-get params :trend) 0)) events)
     (cl-loop
      for i from lookback below (length v)
@@ -157,17 +211,21 @@ needs that trend before it (window PARAMS :trend, 0 for none)."
                     events)))))
     (nreverse events)))
 
+;; (financial-chart-candle--trend-param :: mixed)
 (defconst financial-chart-candle--trend-param
   '(:name trend :type integer :default 10 :min 0
           :doc "bars of prior trend the reversal needs (Nison); 0 tests none (TA-Lib)")
   "The trend parameter of reversal patterns.")
 
+;; (financial-chart-define-candle :: (function ((or nil string symbol) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defmacro financial-chart-define-candle (name &rest spec)
   "Register candlestick detector pattern.NAME from SPEC.
 SPEC keys: :label, :direction, :bars-back, :lookback, :trend (down, up
 or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
 :shape, a lambda of V and I (see `financial-chart-candle--detect')."
   (declare (indent 1))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((trend (plist-get spec :trend))
          (id (intern (format "pattern.%s" name))))
     `(financial-chart-register-detector
@@ -192,6 +250,7 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
 
 ;;; One bar
 
+;; (financial-chart-candle--trend-deviation :: mixed)
 (defconst financial-chart-candle--trend-deviation
   "Nison's prior trend (\"trend\" bars) is required; TA-Lib has no trend test, so with the default this fires on the subset of TA-Lib's bars that follow the trend."
   "The deviation every trend-filtered pattern lists.")
@@ -222,8 +281,12 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                                               (- (financial-chart-candle--h v (1- i)) (financial-chart-candle--avg v 'near (1- i))))
                 '(bearish))))
 
+;; (financial-chart-candle--body-gap :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--body-gap (v i up)
   "Non-nil when bar I's body gaps UP (or down) from bar I-1's body."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type up (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((o (financial-chart-candle--o v i)) (c (financial-chart-candle--c v i))
         (po (financial-chart-candle--o v (1- i))) (pc (financial-chart-candle--c v (1- i))))
     (if up (and (> o po) (> o pc) (> c po) (> c pc))
@@ -253,8 +316,11 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                 (financial-chart-candle--test 'lower_shadow_very_short (financial-chart-candle--lower v i) '< (financial-chart-candle--avg v 'shadow-very-short i))
                 '(bearish))))
 
+;; (financial-chart-candle--doji-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-candle--doji-p (v i)
   "TA-Lib's doji test on bar I, recorded as evidence."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
   (financial-chart-candle--test 'body_doji (financial-chart-candle--body v i) '<= (financial-chart-candle--avg v 'body-doji i)))
 
 (financial-chart-define-candle doji
@@ -283,8 +349,12 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                 (financial-chart-candle--test 'upper_shadow (financial-chart-candle--upper v i) '> (financial-chart-candle--avg v 'shadow-very-short i))
                 '(bearish))))
 
+;; (financial-chart-candle--marubozu :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--marubozu (v i white)
   "TA-Lib's marubozu test on bar I of colour WHITE."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type white (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (eq (and (financial-chart-candle--white v i) t) white)
        (financial-chart-candle--test 'body_long (financial-chart-candle--body v i) '> (financial-chart-candle--avg v 'body-long i))
        (financial-chart-candle--test 'upper_shadow_very_short (financial-chart-candle--upper v i) '< (financial-chart-candle--avg v 'shadow-very-short i))
@@ -332,8 +402,12 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                   (financial-chart-candle--test 'engulf_bottom c '<= po)
                   (list 'bearish (if (and (/= o pc) (/= c po)) 'strict 'loose))))))
 
+;; (financial-chart-candle--harami :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--harami (v i white-first)
   "TA-Lib's harami on bar I whose first bar's colour is WHITE-FIRST."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type white-first (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((top (max (financial-chart-candle--o v i) (financial-chart-candle--c v i)))
          (bot (min (financial-chart-candle--o v i) (financial-chart-candle--c v i)))
          (ptop (max (financial-chart-candle--o v (1- i)) (financial-chart-candle--c v (1- i))))
@@ -431,8 +505,12 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
 
 ;;; Three and five bars
 
+;; (financial-chart-candle--star :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--star (v i morning)
   "TA-Lib's morning (MORNING non-nil) or evening star ending at bar I."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type morning (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((a (- i 2)) (b (1- i)))
     (and (if morning (and (not (financial-chart-candle--white v a)) (financial-chart-candle--white v i))
            (and (financial-chart-candle--white v a) (not (financial-chart-candle--white v i))))
@@ -508,8 +586,12 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                   (> (financial-chart-candle--c v a) (financial-chart-candle--c v b)) (> (financial-chart-candle--c v b) (financial-chart-candle--c v i))
                   '(bearish)))))
 
+;; (financial-chart-candle--three-methods :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-candle--three-methods (v i rising)
   "TA-Lib's rising (RISING non-nil) or falling three methods ending at bar I."
+  (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type i (or null number))
+  (cl-check-type rising (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((a (- i 4)) (mid (list (- i 3) (- i 2) (1- i)))
          (w (lambda (k) (and (financial-chart-candle--white v k) t)))
          (s (if rising 1 -1)))

@@ -38,15 +38,21 @@
 (require 'financial-chart-eas-studies)
 (require 'eas)
 
+;; (financial-chart-catalog-zone-color :: mixed)
 (defvar financial-chart-catalog-zone-color "#90a4ae"
   "Default colour of a zone.")
 
+;; (financial-chart-catalog--names :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-catalog--names (place)
   "Names of the studies that go in PLACE, comma separated."
+  (cl-check-type place (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (mapconcat #'car (seq-filter (lambda (s) (eq (nth 1 s) place)) financial-chart-studies) ", "))
 
+;; (financial-chart-catalog--entry :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--entry (item path)
   "Study ITEM (a name or object) at PATH as (ENTRY . OBJECT)."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (let* ((object (cond ((stringp item) (list :study item))
                        ((and (listp item) (keywordp (car item))) item)
                        (t (financial-chart-series-fail path "INVALID_STUDY"
@@ -60,8 +66,13 @@
                                    (financial-chart-catalog--names 'price) (financial-chart-catalog--names 'pane)))
     (cons entry object)))
 
+;; (financial-chart-catalog--check-params :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--check-params (entry params bars path)
   "Signal at PATH unless study ENTRY computes with PARAMS over BARS."
+  (cl-check-type entry (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type params (or null list hash-table vector string symbol))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let ((indicator (nth 2 entry)))
     (if (equal (car entry) "ma-ribbon")
         (let ((kind (if (stringp (car params)) (car params) "ema")))
@@ -84,9 +95,15 @@
 ;; given "values": {PART: [one value or null per bar], ...}; PART is what
 ;; follows the study id in a series id ("upper" of bollinger.upper), or
 ;; "value" for a one-line study such as rsi.
+;; (financial-chart-catalog--supplied :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--supplied (fragment values id bars path)
   "FRAGMENT with its series replaced by VALUES, the study's \"values\".
 ID is the study id; BARS the chart's bars; PATH locates the study."
+  (cl-check-type fragment (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type values (or null list vector hash-table record))
+  (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (let* ((part (lambda (s) (let ((sid (plist-get s :id)))
                              (if (equal sid id) "value" (string-remove-prefix (concat id ".") sid)))))
          (parts (mapcar part (plist-get fragment :series))))
@@ -109,17 +126,27 @@ ID is the study id; BARS the chart's bars; PATH locates the study."
                                               unless (memq k '(:indicator :params :output)) append (list k v))))))
                        (plist-get fragment :series)))))
 
+;; (financial-chart-catalog--array :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--array (object key path)
   "OBJECT's KEY as a list; signal INVALID_STUDY at PATH unless an array."
+  (cl-check-type object (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type path (or null string))
   (let ((value (financial-chart-series-get object key)))
     (unless (or (vectorp value) (and (listp value) (not (keywordp (car value)))))
       (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name key) 1)) "INVALID_STUDY"
                                    "%s is an array, got %S" (substring (symbol-name key) 1) value))
     (append value nil)))
 
+;; (financial-chart-catalog--study :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--study (item place bars colours path)
   "The pane fragment of study ITEM in PLACE over BARS; PATH locates ITEM.
 COLOURS is (UP . DOWN)."
+  (cl-check-type item (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type place (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type colours (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (pcase-let* ((`(,entry . ,object) (financial-chart-catalog--entry item path))
                (`(,name ,where ,indicator ,fn . ,_) entry)
                (params (financial-chart-catalog--array object :params path))
@@ -158,8 +185,11 @@ COLOURS is (UP . DOWN)."
                                  (if params (concat " " (mapconcat (lambda (p) (format "%s" p)) params ","))
                                    ""))))))
 
+;; (financial-chart-catalog--zones :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--zones (pane path)
   "Fills for PANE's \"zones\"; PATH locates PANE."
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (cl-loop for zone in (append (financial-chart-series-get pane :zones) nil) for i from 0
            for at = (format "%s/zones/%d" path i)
            collect (let ((from (financial-chart-series-get zone :from))
@@ -172,8 +202,14 @@ COLOURS is (UP . DOWN)."
                            :color (or (financial-chart-series-get zone :color) financial-chart-catalog-zone-color)
                            :opacity (or (financial-chart-series-get zone :opacity) 0.1)))))
 
+;; (financial-chart-catalog--pane :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--pane (pane place bars colours path)
   "PANE (at PATH, in PLACE) with its studies and zones expanded over BARS."
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type place (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type colours (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type path (or null string))
   (let* ((single (and (eq place 'pane) (financial-chart-series-get pane :study)))
          (items (if single (list pane)
                   (let ((studies (financial-chart-series-get pane :studies)))
@@ -208,9 +244,12 @@ COLOURS is (UP . DOWN)."
                   (list :volume t))
                 out)))))
 
+;; (financial-chart-catalog-expand :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-catalog-expand (chart bars)
   "CHART with every study and zone written out in the composition DSL.
 BARS are its validated bars (some studies compute from them)."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((colors (financial-chart-series-get chart :colors))
          (colours (cons (or (financial-chart-series-get colors :up) financial-chart-palette-up)
                         (or (financial-chart-series-get colors :down) financial-chart-palette-down)))
@@ -230,23 +269,28 @@ BARS are its validated bars (some studies compute from them)."
                                        panes)))))
     chart))
 
+;; (financial-chart-catalog-examples-directory :: mixed)
 (defconst financial-chart-catalog-examples-directory
   (expand-file-name "examples/indicators" financial-chart-root)
   "Example charts, one per study and kind of annotation (NAME.json).")
 
+;; (financial-chart-catalog-examples :: (function () mixed))
 (defun financial-chart-catalog-examples ()
   "Names of the catalog's example charts."
   (mapcar #'file-name-sans-extension
           (directory-files financial-chart-catalog-examples-directory nil "\\.json\\'")))
 
+;; (financial-chart-catalog-example :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-catalog-example (name)
   "The example chart NAME (a study, markers, annotations or fibonacci), parsed."
+  (cl-check-type name (or null string symbol))
   (let ((file (expand-file-name (format "%s.json" name) financial-chart-catalog-examples-directory)))
     (unless (file-readable-p file)
       (financial-chart-series-fail "" "NOT_FOUND" "No indicator example %s; examples: %s" name
                                    (string-join (financial-chart-catalog-examples) ", ")))
     (eas-json-read-file file)))
 
+;; (financial-chart-catalog-describe :: (function () mixed))
 (defun financial-chart-catalog-describe ()
   "The study catalog as JSON-ready data."
   (vconcat (mapcar (pcase-lambda (`(,name ,place ,indicator ,_ ,doc))

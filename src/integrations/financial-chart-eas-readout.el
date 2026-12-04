@@ -48,53 +48,76 @@
 (require 'eas)
 (require 'financial-chart-eas-palette)
 
+;; (financial-chart-readout-line-styles :: mixed)
 (defconst financial-chart-readout-line-styles '("line" "step" "area" "baseline" "mountain")
   "Price styles that draw only the close: open, high and low do not apply.")
 
+;; (financial-chart-readout-ohlc-fields :: mixed)
 (defconst financial-chart-readout-ohlc-fields
   ["date" "open" "high" "low" "close" "change" "change_pct" "volume"]
   "Fields `ohlc-readout' shows by default, in order.")
 
 ;;; Helpers
 
+;; (financial-chart-readout--fixed :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--fixed (n decimals)
   "Number N with DECIMALS places."
+  (cl-check-type n (or null number))
+  (cl-check-type decimals (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (format (format "%%.%df" decimals) n))
 
+;; (financial-chart-readout--whole-p :: (function ((or nil number)) mixed))
 (defun financial-chart-readout--whole-p (n)
   "Non-nil when number N is a whole number (of usual size)."
+  (cl-check-type n (or null number))
   (or (integerp n) (and (< (abs n) 1e15) (= n (truncate n)))))
 
+;; (financial-chart-readout--spaced :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--spaced (atoms &optional sep)
   "ATOMS, each after the first separated from the one before by SEP.
 SEP defaults to two spaces."
+  (cl-check-type atoms (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type sep (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((sep (list (eas-component-span (or sep "  ")))))
     (cl-loop for a in atoms for i from 0
              collect (if (> i 0) (plist-put (copy-sequence a) :sep sep) a))))
 
+;; (financial-chart-readout--get :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--get (datum field)
   "DATUM's FIELD (a string), nil when absent or null."
+  (cl-check-type datum (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (and datum field (plist-get datum (eas-key field)))))
     (unless (memq v '(nil :null)) v)))
 
+;; (financial-chart-readout--number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--number (datum field)
   "DATUM's FIELD as a number, or nil."
+  (cl-check-type datum (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((v (financial-chart-readout--get datum field)))
     (cond ((numberp v) v)
           ((and (stringp v) (string-match-p "\\`-?[0-9.]+\\'" v)) (string-to-number v)))))
 
+;; (financial-chart-readout-color :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string (list mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout-color (ctx key prop)
   "PROP, else CTX's theme colour KEY (:up :down :bid :ask), else the palette's.
 A bid without a theme colour of its own is up, an ask down."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type key (or null symbol string list))
+  (cl-check-type prop (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((theme (plist-get ctx :theme)) (up (memq key '(:up :bid))))
     (or prop
         (eas-theme-get theme :financial key)
         (eas-theme-get theme :financial (if up :up :down))
         (if up financial-chart-palette-up financial-chart-palette-down))))
 
+;; (financial-chart-readout-abbreviate :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout-abbreviate (n &optional decimals)
   "Number N abbreviated with K, M, B or T: 1234567 is \"1.2M\".
 DECIMALS (default 1) below 100 of the unit, none above it."
+  (cl-check-type n (or null number))
+  (cl-check-type decimals (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((a (abs n))
          (unit (cl-find-if (lambda (u) (>= a (car u)))
                            '((1e12 . "T") (1e9 . "B") (1e6 . "M") (1e3 . "K")))))
@@ -104,8 +127,12 @@ DECIMALS (default 1) below 100 of the unit, none above it."
         (concat (if (>= (abs x) 100) (format "%d" (round x)) (financial-chart-readout--fixed x (or decimals 1)))
                 (cdr unit))))))
 
+;; (financial-chart-readout--fmt :: (function ((or nil number) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--fmt (n kind decimals)
   "Number N as text per KIND (abbrev, plain, number, percent), DECIMALS places."
+  (cl-check-type n (or null number))
+  (cl-check-type kind (or null symbol string))
+  (cl-check-type decimals (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase kind
     ("abbrev" (financial-chart-readout-abbreviate n))
     ("plain" (if (financial-chart-readout--whole-p n) (format "%d" (truncate n)) (format "%s" n)))
@@ -113,11 +140,16 @@ DECIMALS (default 1) below 100 of the unit, none above it."
     ;; d3's minus sign is U+2212; the readout keeps one minus, ASCII.
     (_ (string-replace "\u2212" "-" (eas-format-number (format ",.%df" decimals) n)))))
 
+;; (financial-chart-readout--atom :: (function ((or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--atom (label value style &rest keys)
   "An atom of LABEL then VALUE (strings), VALUE in STYLE.
 KEYS are :priority, :keep and :number (VALUE as a number).  The
 short form cuts the label to its first letter; the shorter one also
 abbreviates the :number."
+  (cl-check-type label (or null string))
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type style (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((n (plist-get keys :number))
          (dim '(:dim t))
          (mk (lambda (l v) (append (and l (not (string-empty-p l)) (list (eas-component-span (concat l " ") dim)))
@@ -130,14 +162,18 @@ abbreviates the :number."
                         :priority (or (plist-get keys :priority) 50)
                         :keep (plist-get keys :keep))))
 
+;; (financial-chart-readout--fallback :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--fallback (ctx)
   "The view's values strip: what a component shows without a datum."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (plist-get ctx :strip-fields)
       (eas-component-render '(:component "fields" :props (:source "strip")) ctx)
     nil))
 
+;; (financial-chart-readout-pane :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout-pane (ctx)
   "Id of the pane (scene view) under the pointer in CTX's view, or nil."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when-let* ((view (plist-get ctx :view)) (state (eas-view-state view)))
     (or (plist-get (plist-get state :hover) :view)
         (when-let* ((p (plist-get state :pointer)) (scene (eas-view-scene view)))
@@ -148,16 +184,21 @@ abbreviates the :number."
                                 (<= (aref b 1) (aref p 1) (+ (aref b 1) (aref b 3)))
                                 (plist-get v :id)))))))
 
+;; (financial-chart-readout--bold :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--bold (style on)
   "STYLE, bold when ON."
+  (cl-check-type style (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type on (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if on (append '(:bold t) style) style))
 
 ;;; ohlc-readout
 
+;; (financial-chart-readout--bar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--bar (ctx)
   "CTX's datum when it is a bar (it has a close), else the chart's last bar.
 Nothing hovered, the strip's row may come from a layer that is not the
 bars (a fill, a rule): the latest bar is what the readout means."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((d (plist-get ctx :datum)))
     (if (financial-chart-readout--number d "close") d
       (when-let* ((view (plist-get ctx :view))
@@ -167,8 +208,13 @@ bars (a fill, a rule): the latest bar is what the readout means."
                   ((financial-chart-readout--number last "close")))
         last))))
 
+;; (financial-chart-readout--previous-close :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--previous-close (ctx bar date-field close-field)
   "The close of the bar before BAR in CTX's view, matched on DATE-FIELD, or nil."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type date-field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type close-field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (when-let* ((view (plist-get ctx :view))
               (key (financial-chart-readout--get bar date-field))
               (rows (ignore-errors (eas-data-rows (eas-view-data view)))))
@@ -177,8 +223,11 @@ bars (a fill, a rule): the latest bar is what the readout means."
              when (equal (financial-chart-readout--get row date-field) key)
              return (and prev (financial-chart-readout--number prev close-field)))))
 
+;; (financial-chart-readout--ohlc-atoms :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--ohlc-atoms (props ctx)
   "The atoms of an `ohlc-readout' with PROPS in CTX."
+  (cl-check-type props (or null list hash-table vector string symbol))
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((d (financial-chart-readout--bar ctx))
          (fields (append (plist-get props :fields) nil))
          (line-style (member (plist-get props :style) financial-chart-readout-line-styles))
@@ -269,8 +318,10 @@ styles; volume is abbreviated (1.2M)."
 
 ;;; indicator-values
 
+;; (financial-chart-readout--scene-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--scene-series (view)
   "Folded indicator series VIEW's scene draws: ((NAME PANE COLOR) ...)."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let (out)
     (when-let* ((scene (and view (eas-view-scene view))))
       (seq-doseq (v (plist-get scene :views))
@@ -289,8 +340,11 @@ styles; volume is abbreviated (1.2M)."
                   (setf (nth 2 entry) (plist-get item :stroke)))))))))
     (nreverse out)))
 
+;; (financial-chart-readout--indicator-atoms :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--indicator-atoms (props ctx)
   "The atoms of an `indicator-values' with PROPS in CTX."
+  (cl-check-type props (or null list hash-table vector string symbol))
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((d (financial-chart-readout--bar ctx))
          (pane (financial-chart-readout-pane ctx))
          (dec (plist-get props :decimals))
@@ -323,8 +377,11 @@ found in its scene, with their pane and colour."
 
 ;;; order-book-level
 
+;; (financial-chart-readout--book-atoms :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-readout--book-atoms (props ctx)
   "The atoms of an `order-book-level' with PROPS in CTX."
+  (cl-check-type props (or null list hash-table vector string symbol))
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((d (plist-get ctx :datum))
          (side (financial-chart-readout--get d "side"))
          (color (pcase side
@@ -429,6 +486,7 @@ FORMAT abbrev writes 1234567 as 1.2M; time formats a date."
                                                                (plist-get props :style)
                                                                :priority (plist-get props :priority))))))))))
 
+;; (financial-chart-readout-components :: mixed)
 (defconst financial-chart-readout-components
   '("ohlc-readout" "indicator-values" "order-book-level" "signed-value" "quantity")
   "The readout components this package registers with eas.")

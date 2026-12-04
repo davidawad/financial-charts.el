@@ -18,19 +18,30 @@
 (require 'financial-chart-plot)
 (require 'financial-chart-validate)
 
+;; (financial-chart-payoff-curves--invalid :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--invalid (index field code fmt &rest args)
   "Signal invalid curve INDEX: FIELD, CODE and message FMT/ARGS."
+  (cl-check-type index (or null number))
+  (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type code (or null string))
+  (cl-check-type fmt (or null string))
+  (cl-check-type args (or null list vector hash-table record))
   (signal 'financial-chart-invalid-data
           (list (format "curve %d: %s" index (apply #'format fmt args))
                 :code code :index index :field field)))
 
+;; (financial-chart-payoff-curves--same-grid-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--same-grid-p (a b)
   "Return non-nil when price grids A and B are numerically equal."
+  (cl-check-type a (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type b (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (= (length a) (length b))
        (cl-every #'identity (cl-mapcar #'= a b))))
 
+;; (financial-chart-payoff-curves--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--validate (data)
   "Signal unless DATA is labeled payoffs on the same ascending price grid."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (listp data)
     (financial-chart--invalid nil nil "not_a_list" "payoff-curves must be a list, got %S" data))
   (let (grid have-grid)
@@ -53,15 +64,20 @@
                  (setq grid xs
                        have-grid t))))))
 
+;; (financial-chart-payoff-curves--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--values (data _props)
   "Every P/L value across the curves in DATA, for summaries."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (apply #'append
          (mapcar (lambda (curve) (financial-chart-series-values (cdr curve))) data)))
 
+;; (financial-chart-payoff-curves--from-json :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--from-json (data)
   "JSON-parsed DATA ([LABEL, PAYOFF] pairs) as (LABEL . PAYOFF) curves."
+  (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (curve) (cons (car curve) (cdr curve))) data))
 
+;; (financial-chart-payoff-curves--example :: (function () mixed))
 (defun financial-chart-payoff-curves--example ()
   "Build three deterministic option payoff curves on 21 prices."
   (let ((prices (number-sequence 80 120 2))

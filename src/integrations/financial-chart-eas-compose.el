@@ -58,18 +58,22 @@
 (require 'financial-chart-eas-colours)
 (require 'financial-chart-eas-themes)
 
+;; (financial-chart-compose-pane-height :: mixed)
 (defvar financial-chart-compose-pane-height 70
   "Default height of a pane under the price pane.")
 
+;; (financial-chart-compose-price-height :: mixed)
 (defvar financial-chart-compose-price-height 200
   "Default height of the price pane.")
 
 ;;; Bars
 
+;; (financial-chart-compose--bars :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--bars (chart)
   "CHART's bars as a validated list of plists, and their x positions.
 Return (BARS XS X-TYPE): XS are epoch ms when every bar has a time,
 else bar indices."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bars (append (financial-chart-series-get chart :bars) nil)))
     (unless bars
       (financial-chart-series-fail "/bars" "NO_BARS"
@@ -101,9 +105,14 @@ else bar indices."
             (list (cl-mapcar (lambda (b x) (plist-put (copy-sequence b) :time x)) bars xs)
                   xs "temporal")))))))
 
+;; (financial-chart-compose--rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--rows (bars xs columns &optional dates)
   "One row per bar of BARS at XS with every (FIELD . VECTOR) of COLUMNS.
 DATES, the bars' epoch ms on a trading-time axis, add a date field."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type columns (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type dates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (vconcat
    (cl-loop for bar in bars for x in xs for i from 0
             collect (append (list :time x)
@@ -116,8 +125,11 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
 
 ;;; Layers
 
+;; (financial-chart-compose--y-domain :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--y-domain (layers domain)
   "LAYERS with DOMAIN (a [LO HI] vector) on every quantitative y scale."
+  (cl-check-type layers (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type domain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if (not domain) layers
     (mapcar (lambda (layer)
               (let* ((enc (plist-get layer :encoding)) (y (plist-get enc :y)))
@@ -128,8 +140,12 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
                                                    (list :domain (vconcat domain))))))))
             layers)))
 
+;; (financial-chart-compose--series-layer :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--series-layer (ctx s legend)
   "A layer drawing series S of CTX; LEGEND is the pane's (LABELS . COLOURS)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type s (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type legend (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((field (plist-get s :column))
          (style (plist-get s :style))
          (two-tone (and (equal style "histogram") (or (plist-get s :above) (plist-get s :below))))
@@ -158,8 +174,10 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
                            :y (financial-chart-styles-y field)
                            :color colour)))))
 
+;; (financial-chart-compose--rule :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--rule (rule)
   "A reference rule layer of RULE: a number, or {y, color, dash, width}."
+  (cl-check-type rule (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((rule (if (numberp rule) (list :y rule) rule)))
     (financial-chart-styles-rule-layer
      (financial-chart-series-get rule :y)
@@ -167,8 +185,12 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
      (or (financial-chart-series-get rule :dash) [2 2])
      (financial-chart-series-get rule :width))))
 
+;; (financial-chart-compose--hit :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--hit (ctx name series)
   "The invisible layer NAME the crosshair snaps to, with the readout of SERIES."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type name (or null string symbol))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (list :name name
         :mark (list :type "rule" :opacity 0)
         :encoding
@@ -184,18 +206,24 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
                                          :format ".2f" :title (plist-get s :label)))
                        series)))))
 
+;; (financial-chart-compose--crosshair-rule :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--crosshair-rule (ctx)
   "The rule drawn at the crosshair's bar in CTX."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :transform (vector (list :filter (list :param "crosshair" :empty :false)))
         :mark (list :type "rule" :color "gray" :strokeDash [2 2])
         :encoding (list :x (financial-chart-styles-x ctx))))
 
 ;;; Panes
 
+;; (financial-chart-compose--pane :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--pane (ctx pane spec)
   "PANE's vconcat entry in CTX.
 SPEC is (:name :height :base BASE-LAYERS :series SERIES :fills FILLS
 :title TITLE :domain DOMAIN :path PATH)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((series (plist-get spec :series))
          (legend-series (cl-remove-if (lambda (s) (and (equal (plist-get s :style) "histogram")
                                                        (or (plist-get s :above) (plist-get s :below))))
@@ -256,16 +284,21 @@ SPEC is (:name :height :base BASE-LAYERS :series SERIES :fills FILLS
                           (list (financial-chart-compose--hit ctx hit series)
                                 (financial-chart-compose--crosshair-rule ctx))))))
 
+;; (financial-chart-compose--volume-layer :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--volume-layer (ctx)
   "The volume bars of CTX, coloured like their candle (aggregated with them)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (car (financial-chart-styles--aggregated
         ctx (list (list :name "volume" :mark (list :type "bar" :opacity 0.6)
                         :encoding (list :x (financial-chart-styles-x ctx)
                                         :y (list :field "volume" :type "quantitative" :axis '(:tickCount 2))
                                         :color (financial-chart-styles-up-down ctx "open" "close")))))))
 
+;; (financial-chart-compose--pane-domain :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--pane-domain (pane series)
   "PANE's y domain: its \"domain\", else the bounds all its SERIES share."
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (or (financial-chart-series-get pane :domain)
       (let ((bounds (delete-dups (mapcar (lambda (s) (plist-get s :bounds)) series))))
         (when (and series (= (length bounds) 1) (car bounds))
@@ -273,13 +306,16 @@ SPEC is (:name :height :base BASE-LAYERS :series SERIES :fills FILLS
 
 ;;; The chart
 
+;; (financial-chart-compose-examples-directory :: mixed)
 (defconst financial-chart-compose-examples-directory
   (expand-file-name "examples/compose" financial-chart-root)
   "Example chart descriptions, one per price style (STYLE.json).
 calendar.json is the candles example on calendar time.")
 
+;; (financial-chart-compose-read :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose-read (chart)
   "CHART as a parsed description: a plist, a JSON string or a JSON file."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cond ((and (stringp chart) (string-match-p "\\`[[:space:]]*{" chart)) (eas-json-parse chart))
         ((stringp chart)
          (unless (file-readable-p chart)
@@ -290,15 +326,24 @@ calendar.json is the candles example on calendar time.")
                                         "A chart is an object (plist), JSON text or a JSON file, got %S"
                                         chart))))
 
+;; (financial-chart-compose--pane-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-compose--pane-series (pane bars path)
   "The resolved series of PANE (at PATH) over BARS."
+  (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type path (or null string))
   (cl-loop for item in (append (financial-chart-series-get pane :series) nil) for i from 0
            append (financial-chart-series-resolve item bars (format "%s/series/%d" path i))))
 
+;; (financial-chart-compose--context :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--context (chart bars xs x-type)
   "The layer-building context of CHART over BARS at XS on an X-TYPE axis.
 On a trading-time axis (temporal XS, CHART's \"x\" not calendar) the
 x positions become bar ordinals and :times keeps XS."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x-type (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((colors (financial-chart-series-get chart :colors))
          (options (financial-chart-trading-options chart))
          (trading (and (equal x-type "temporal") (equal (car options) "trading"))))
@@ -314,13 +359,19 @@ x positions become bar ordinals and :times keeps XS."
           :volume (cl-some (lambda (b) (numberp (plist-get b :volume))) bars)
           :width (or (financial-chart-series-get chart :width) "container")))))
 
+;; (financial-chart-compose--pane-context :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-compose--pane-context (ctx p n)
   "CTX for pane P (-1 for price) of N panes under the price pane.
 Only the bottom pane labels and titles the shared x axis."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type p (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type n (or null number))
   (append (if (= p (1- n)) (list :x-title "date") (list :x-hidden t)) ctx))
 
+;; (financial-chart-compose--check-panes :: (function ((or nil (list mixed) (vector mixed) hash-table record)) mixed))
 (defun financial-chart-compose--check-panes (panes)
   "Signal unless PANES, the \"panes\" value, is an array of objects."
+  (cl-check-type panes (or null list vector hash-table record))
   (seq-do-indexed
    (lambda (pane i)
      (unless (and (listp pane) (or (null pane) (keywordp (car pane))))
@@ -334,25 +385,31 @@ Only the bottom pane labels and titles the shared x axis."
                                     i)))
    panes))
 
+;; (financial-chart-compose-tag-margin :: mixed)
 (defvar financial-chart-compose-tag-margin 0.12
   "The margin made for price tags, as a share of the bars.")
 
+;; (financial-chart-compose--tags-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--tags-p (spec)
   "Non-nil when compiled SPEC draws price tags (a \"-tags\" layer)."
+  (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-loop for pane across (plist-get spec :vconcat)
            thereis (cl-loop for l across (plist-get pane :layer)
                             thereis (string-suffix-p "-tags" (or (plist-get l :name) "")))))
 
 (defvar eas-text-ink-terminal)
 
+;; (financial-chart-compose--theme :: mixed)
 (defvar financial-chart-compose--theme nil
   "The resolved theme of the chart being composed (fc-gty.34).")
 
+;; (financial-chart-compose :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose (chart)
   "Compile CHART, a financial chart description, to a plain eas spec.
 When a label has to become a price tag (fc-gty.30) the chart is
 compiled once more with a margin of empty slots after the last bar
 \(`financial-chart-compose-tag-margin'), where the tags sit."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((chart (financial-chart-presets-apply (financial-chart-compose-read chart)))
          (theme (financial-chart-theme-resolve (financial-chart-series-get chart :theme)
                                                financial-chart-theme-backend)))
@@ -368,6 +425,7 @@ compiled once more with a margin of empty slots after the last bar
                (financial-chart-compose--once chart))
            spec))))))
 
+;; (financial-chart-compose--once :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--once (chart)
   "Compile CHART, a financial chart description, to a plain eas spec.
 CHART is a plist or JSON (see `financial-chart-compose-read'); the
@@ -375,6 +433,7 @@ commentary of this file and README.md describe its keys.  The spec
 carries the bars and every derived series inline, so it renders with
 eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
 `financial-chart-invalid-chart' with :code and :path on a bad CHART."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let* ((chart (financial-chart-presets-apply (financial-chart-compose-read chart)))
                (`(,bars ,xs ,x-type) (financial-chart-compose--bars chart))
                (chart (financial-chart-catalog-expand chart bars))
@@ -463,11 +522,18 @@ eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
                             (list :chart (cl-loop for (k v) on chart by #'cddr
                                                   unless (eq k :bars) append (list k v)))))))))
 
+;; (financial-chart-compose--readout :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--readout (ctx price panes entries series &optional markups)
   "The hover readout of a composed chart: its x-eas.readout (fc-gy6).
 The bar's prices (`ohlc-readout', the fields PRICE's style draws, in
 CTX's up and down colours), then every SERIES in its colour, bold in
 the pane under the cursor (ENTRIES, one per pane of PRICE and PANES)."
+  (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type price (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type panes (or null list vector hash-table record))
+  (cl-check-type entries (or null list vector hash-table record))
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type markups (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((pane-name (lambda (p) (plist-get (nth (1+ p) entries) :name))))
     (list :max_lines 1 :component "row"
           :children
@@ -493,8 +559,10 @@ the pane under the cursor (ENTRIES, one per pane of PRICE and PANES)."
                     (list :component "markup-events"
                           :props (list :events markups :up (plist-get ctx :up) :down (plist-get ctx :down))))))))))
 
+;; (financial-chart-compose--params :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--params (hits)
   "The shared crosshair and zoom params over the HITS layers."
+  (cl-check-type hits (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (vector (list :name "crosshair"
                 :select '(:type "point" :on "pointermove" :nearest t :encodings ["x"]
                                 :clear "pointerleave")
@@ -502,11 +570,16 @@ the pane under the cursor (ENTRIES, one per pane of PRICE and PANES)."
           (list :name "zoom" :select '(:type "interval" :encodings ["x"]) :bind "scales"
                 :views (vconcat hits))))
 
+;; (financial-chart-compose-render :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-compose-render (chart &key (backend 'text) width height)
   "CHART (see `financial-chart-compose') drawn by eas on BACKEND.
 BACKEND is `text' (WIDTH columns, HEIGHT rows; default 80x24) or `svg'
 \(WIDTH by HEIGHT pixels, else eas's size).  Return a string; text keeps
 eas's help-echo and datum properties."
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type backend (or null symbol string))
+  (cl-check-type width (or null number string))
+  (cl-check-type height (or null number string))
   (let* ((size (if (eq backend 'text) (list :cols (or width 80) :rows (or height 24))
                  (and width height (cons width height))))
          (financial-chart-theme-backend backend)
@@ -523,11 +596,14 @@ eas's help-echo and datum properties."
         (setq scene (eas-compile (financial-chart-compose chart) :target backend :size size))))
     (if (eq backend 'text) (eas-text-render scene) (eas-svg-render scene))))
 
+;; (financial-chart-compose--text-group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--text-group (scene chart)
   "Bars per candle (a ratio) so CHART's bars fill the columns of SCENE
 they span.  The span is the price pane's crosshair targets, one per
 bar, from the first bar's column to the last's: a price-tag margin
 after the last bar is not theirs."
+  (cl-check-type scene (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((cw (aref (plist-get (plist-get scene :size) :cell) 0))
          (n (length (financial-chart-series-get chart :bars)))
          (hit (cl-loop for view across (vconcat (plist-get scene :views))
@@ -540,9 +616,11 @@ after the last bar is not theirs."
          (cols (and xs (1+ (- (floor (apply #'max xs) cw) (floor (apply #'min xs) cw))))))
     (if (and cols (> cols 0) (> n cols)) (/ n (float cols)) 1)))
 
+;; (financial-chart-compose-example :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose-example (&optional style)
   "The example description for price STYLE (default candles), parsed.
 STYLE may also be \"calendar\": the candles example on calendar time."
+  (cl-check-type style (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((file (expand-file-name (format "%s.json" (or style "candles"))
                                 financial-chart-compose-examples-directory)))
     (unless (file-readable-p file)
@@ -550,6 +628,7 @@ STYLE may also be \"calendar\": the candles example on calendar time."
                                    style (mapconcat #'car financial-chart-styles ", ")))
     (eas-json-read-file file)))
 
+;; (financial-chart-compose-describe :: (function () mixed))
 (defun financial-chart-compose-describe ()
   "The composition DSL as JSON-ready data: styles, series, fills, panes."
   (list :contract "financial-chart/compose/v1"
@@ -591,8 +670,10 @@ STYLE may also be \"calendar\": the candles example on calendar time."
         :indicators (vconcat (mapcar (lambda (e) (symbol-name (car e)))
                                      (reverse financial-chart-indicator-registry)))))
 
+;; (financial-chart-compose-failure :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose-failure (err)
   "ERR (a condition) as {ok: false, reason, message, path?, index?}."
+  (cl-check-type err (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((props (and (stringp (cadr err)) (cddr err))))
     (append (list :ok :false
                   :reason (or (plist-get props :code) (symbol-name (car err)))
@@ -600,6 +681,7 @@ STYLE may also be \"calendar\": the candles example on calendar time."
             (when-let* ((path (plist-get props :path))) (list :path path))
             (when-let* ((index (plist-get props :index))) (list :index index)))))
 
+;; (financial-chart-compose-main :: (function () mixed))
 (defun financial-chart-compose-main ()
   "Batch entry: compile the chart file in `command-line-args-left'.
 Prints the eas spec as JSON, or with --backend text|svg the drawing

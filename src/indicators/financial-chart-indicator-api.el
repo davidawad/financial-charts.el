@@ -20,15 +20,20 @@
 (define-error 'financial-chart-invalid-indicator
   "financial-chart: invalid indicator series" 'financial-chart-error)
 
+;; (financial-chart-indicator-registry :: mixed)
 (defvar financial-chart-indicator-registry nil
   "Registered indicators as (NAME :fn FN :label LABEL ...).
 Functions receive normalized bars followed by caller parameters.")
 
+;; (financial-chart-register-indicator :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-register-indicator (name function &rest metadata)
   "Register indicator NAME implemented by FUNCTION with METADATA.
 Metadata is a plist and may include :label, :unit, :panel, :scale,
 :bounds, and :description.  FUNCTION receives BARS and user parameters.
 Re-registering NAME replaces its earlier entry.  Return the entry."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type function (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type metadata (or null list hash-table vector string symbol))
   (unless (and (symbolp name) (functionp function) (zerop (% (length metadata) 2)))
     (signal 'financial-chart-invalid-indicator
             (list "register needs a symbol, function, and keyword plist" :name name)))
@@ -37,6 +42,7 @@ Re-registering NAME replaces its earlier entry.  Return the entry."
           (cons entry (assq-delete-all name financial-chart-indicator-registry)))
     entry))
 
+;; (financial-chart-list-indicators :: (function () mixed))
 (defun financial-chart-list-indicators ()
   "Return registered indicator metadata without implementation functions."
   (mapcar (lambda (entry)
@@ -45,6 +51,7 @@ Re-registering NAME replaces its earlier entry.  Return the entry."
                              unless (eq key :fn) append (list key value))))
           (reverse financial-chart-indicator-registry)))
 
+;; (financial-chart-normalize-indicator-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-normalize-indicator-series (series)
   "Validate and return an indicator-series/v1 SERIES plist.
 
@@ -54,6 +61,7 @@ or vector of numbers and nil warm-up/missing values.  Optional
 or nils.  :unit, :panel, :scale, :bounds, :params and :source are
 provider-neutral display/provenance metadata; unknown fields are kept.
 This function performs shape validation only, not financial semantics."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((name (plist-get series :name))
          (values (plist-get series :values))
          (timestamps (plist-get series :timestamps)))
@@ -90,8 +98,10 @@ This function performs shape validation only, not financial semantics."
                                     (append timestamps nil))))
       normalized)))
 
+;; (financial-chart-indicator-series-data :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-indicator-series-data (series)
   "Convert normalized SERIES to generic chart data, preserving timestamps."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((series (financial-chart-normalize-indicator-series series))
          (values (plist-get series :values))
          (timestamps (plist-get series :timestamps)))
@@ -100,11 +110,14 @@ This function performs shape validation only, not financial semantics."
       (cl-loop for value in values for index from 0
                collect (cons index value)))))
 
+;; (financial-chart-indicator-chart-spec :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-indicator-chart-spec (series &optional title)
   "Return a renderable chart spec for normalized SERIES and TITLE.
 SERIES may be one normalized result or a list of results from a
 multi-output indicator.  Semantic :unit values remain metadata; only a
 string unit is passed to the renderer as a literal display prefix."
+  (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type title (or null string))
   (let* ((series-list (if (and (listp series) (keywordp (car series)))
                           (list (financial-chart-normalize-indicator-series series))
                         (mapcar #'financial-chart-normalize-indicator-series
@@ -136,15 +149,20 @@ string unit is passed to the renderer as a literal display prefix."
                         (list :face (car faces)))))
             (when (stringp unit) (list :unit unit)))))
 
+;; (financial-chart--indicator-output-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--indicator-output-p (value)
   "Non-nil when VALUE is a named output descriptor from an indicator."
+  (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (listp value) (keywordp (car value)) (plist-member value :values)))
 
+;; (financial-chart--indicator-times :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--indicator-times (bars)
   "Return timestamps from BARS when every bar has a usable :time."
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let ((times (mapcar (lambda (bar) (plist-get bar :time)) bars)))
     (and (cl-every #'numberp times) times)))
 
+;; (financial-chart-indicator-evaluate :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-indicator-evaluate (name bars &rest parameters)
   "Evaluate registered indicator NAME on normalized BARS.
 
@@ -152,6 +170,9 @@ PARAMETERS are passed unchanged to the registered implementation.
 Return one normalized series plist, or a list of them for a multi-output
 indicator.  Each result stays aligned with BARS; nil denotes warm-up or
 missing data.  Computation is local and synchronous."
+  (cl-check-type name (or null string symbol))
+  (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type parameters (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((entry (assq name financial-chart-indicator-registry))
          (function (plist-get (cdr entry) :fn)))
     (unless entry

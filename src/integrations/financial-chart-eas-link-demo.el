@@ -33,11 +33,14 @@ Nothing is displayed, so this runs in --batch."
   (cl-check-type bus (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((bus (or bus "tickers"))
         (root financial-chart-root))
-    (list (eas-link-open "panes" bus :bindings (eas-template-example "panes") :subject "TSM"
-                         :params '("crosshair" "zoom"))
-          (eas-link-open "panes" bus :subject "DEMO"
-                         :bindings (eas-json-read-file
-                                    (expand-file-name financial-chart-eas-link-demo-second root))))))
+    (list (eas-link-open (1value "panes") bus
+                         :bindings (1value (eas-template-example (1value "panes")))
+                         :subject (1value "TSM")
+                         :params (1value '("crosshair" "zoom")))
+          (eas-link-open (1value "panes") bus :subject (1value "DEMO")
+                         :bindings (1value
+                                    (eas-json-read-file
+                                     (expand-file-name financial-chart-eas-link-demo-second root)))))))
 
 ;;;###autoload
 ;; (financial-chart-eas-link-demo :: (function () mixed))

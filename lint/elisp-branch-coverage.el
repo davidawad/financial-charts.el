@@ -39,22 +39,21 @@
 ;; non-signalling call by design; testcover would count each one as a
 ;; branch that never took a second value.  Mark them as 1-value so the
 ;; contract gate and the branch gate do not contradict each other.
-(dolist (fn (quote (cl-check-type cl-assert)))
+(dolist (fn (quote (cl-check-type cl-assert 1value)))
   (add-to-list (quote testcover-1value-functions) fn))
 
-(defun elisp-branch-coverage--contract-check-ranges ()
-  "Return source ranges for `cl-check-type' and `cl-assert' forms in current buffer.
-Their macro expansions contain branches that cannot return a second value:
-successful checks return nil and unsuccessful checks signal."
+(defun elisp-branch-coverage--single-value-ranges ()
+  "Return source ranges for forms whose value is intentionally single-valued.
+Contract checks return nil on success and `1value' asserts its form always
+returns the same result, so their subforms cannot have two meaningful values."
   (save-excursion
     (goto-char (point-min))
     (let (ranges)
-      (while (re-search-forward "(\\(?:cl-check-type\\|cl-assert\\)\\_>" nil t)
+      (while (re-search-forward "(\\(?:cl-check-type\\|cl-assert\\|1value\\)\\_>" nil t)
         (let ((start (match-beginning 0)))
           (goto-char start)
-          (let ((start-line (line-number-at-pos)))
-            (forward-sexp 1)
-            (push (cons start-line (line-number-at-pos)) ranges))))
+          (forward-sexp 1)
+          (push (cons start (point)) ranges)))
       ranges)))
 
 (defun elisp-branch-coverage--contains-contract-check-p (tree)
@@ -86,7 +85,7 @@ successful checks return nil and unsuccessful checks signal."
          (mark (car-safe data))
          (points (nth 2 data))
          (coverage (get def 'edebug-coverage))
-         (contract-ranges (elisp-branch-coverage--contract-check-ranges))
+         (single-value-ranges (elisp-branch-coverage--single-value-ranges))
          (definition-has-contract-check
           (elisp-branch-coverage--definition-has-contract-check-p def))
          (covered 0) (total 0) misses)
@@ -94,13 +93,13 @@ successful checks return nil and unsuccessful checks signal."
       (dotimes (i (length points))
         (let* ((position (+ mark (aref points i)))
                (line (line-number-at-pos position))
-               (contract-check
+               (single-value-form
                 (cl-some (lambda (range)
-                           (and (<= (car range) line)
-                                (<= line (+ (cdr range) 2))))
-                         contract-ranges))
+                           (and (<= (car range) position)
+                                (<= position (cdr range))))
+                         single-value-ranges))
                (classified (elisp-branch-coverage--classify (aref coverage i)))
-               (kind (if (or contract-check
+          (kind (if (or single-value-form
                              (and definition-has-contract-check
                                   (eq classified 'one-value)))
                          'covered

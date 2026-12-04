@@ -10,6 +10,7 @@
 ;;; Code:
 
 (require 'ert)
+(require 'cl-lib)
 (require 'financial-chart-test-support)
 (require 'financial-chart)
 (require 'financial-chart-eas-link-demo)
@@ -78,6 +79,31 @@
       (eas-dispatch demo '(:type "key" :key "+"))
       (should (equal (financial-chart-eas-link-test--domain tsm "rsi")
                      (financial-chart-eas-link-test--domain demo "price"))))))
+
+(ert-deftest financial-chart-eas-link-demo-accepts-a-bus-name ()
+  "An explicitly named bus owns both demo views."
+  (financial-chart-eas-link-test--fresh
+    (let ((views (financial-chart-eas-link-demo-open "portfolio")))
+      (should (equal (mapcar #'eas-view-id views) '("panes:TSM" "panes:DEMO")))
+      (should (equal (eas-link-buses-of (car views)) '("portfolio")))
+      (should (equal (eas-link-buses-of (cadr views)) '("portfolio"))))))
+
+(ert-deftest financial-chart-eas-link-demo-shows-both-views-side-by-side ()
+  "The interactive command creates a right-hand window and shows both tickers."
+  (let (calls)
+    (cl-letf (((symbol-function 'financial-chart-eas-link-demo-open)
+               (lambda () '(tsm demo)))
+              ((symbol-function 'delete-other-windows)
+               (lambda () (push :delete calls)))
+              ((symbol-function 'eas-show)
+               (lambda (view) (push (list :show view) calls)))
+              ((symbol-function 'split-window-right)
+               (lambda (&optional _size) (push :split calls) 'right-window))
+              ((symbol-function 'select-window)
+               (lambda (window) (push (list :select window) calls))))
+      (financial-chart-eas-link-demo)
+      (should (equal (nreverse calls)
+                     '(:delete (:show tsm) :split (:select right-window) (:show demo)))))))
 
 (provide 'financial-chart-eas-link-test)
 ;;; financial-chart-eas-link-test.el ends here

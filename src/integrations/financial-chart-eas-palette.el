@@ -89,16 +89,15 @@ colour.  Return an alist (KEY . COLOUR) in first-seen order."
              unless (or (member (cdr entry) seen) (cl-find home index))
              do (aset index i home)
              do (push (cdr entry) seen))
-    ;; Repeats: the next free colour, preferring no one's home.
+    ;; Repeats: the next free colour, preferring no one's home.  Every
+    ;; home is already held after the first pass, so a free colour that
+    ;; is someone's home cannot occur here.
     (cl-loop for home in homes for i from 0
              unless (aref index i)
              do (aset index i
                       (or (cl-loop for step from 1 to n
                                    for j = (mod (+ home step) n)
                                    unless (or (cl-find j index) (memq j homes)) return j)
-                          (cl-loop for step from 1 to n
-                                   for j = (mod (+ home step) n)
-                                   unless (cl-find j index) return j)
                           home)))
     (cl-loop for entry in keys for i across index
              collect (cons (car entry) (nth i financial-chart-palette)))))

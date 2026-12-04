@@ -322,7 +322,9 @@
         (financial-chart-palette-homes '(("sma" . 0) ("ema" . 1))))
     (should (equal (financial-chart-palette-assign
                     '((first-sma . "sma") (ema . "ema") (second-sma . "sma")))
-                   '((first-sma . "c0") (ema . "c1") (second-sma . "c0"))))))
+                   '((first-sma . "c0") (ema . "c1") (second-sma . "c0"))))
+    (should-not (= (financial-chart-palette-home "unlisted")
+                   (financial-chart-palette-home "unknown")))))
 
 ;;; Doors and failures
 

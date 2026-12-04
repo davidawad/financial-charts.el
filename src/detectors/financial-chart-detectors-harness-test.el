@@ -29,6 +29,7 @@
 ;;; Code:
 
 (require 'ert)
+(require 'cl-lib)
 (require 'financial-chart-test-support)
 (require 'financial-chart)
 
@@ -218,6 +219,67 @@ PARAMS-OF gives a detector's parameters."
       (should (= (length (plist-get (plist-get answer :data) :events)) 1))
       (should (stringp (eas-json-encode answer))))
     (should (equal (plist-get (financial-chart-detect-verb "nope" bars) :reason) "UNKNOWN_DETECTOR"))))
+
+(ert-deftest financial-chart-harness-parameter-types-are-checked ()
+  "Every declared detector parameter type accepts and rejects its values."
+  (let ((path "/params/test"))
+    (dolist (case '((:type integer :min 1 :max 3 :valid 2 :invalid "2")
+                    (:type number :min 0 :valid 1.5 :invalid "1.5")
+                    (:type boolean :valid :false :invalid yes)
+                    (:type string :valid "daily" :invalid 2)
+                    (:type choice :choices ("close" "open") :valid "open" :invalid "high")
+                    (:type numbers :valid [1 2.5] :invalid [1 no])))
+      (let* ((spec (append (list :name 'value) (copy-sequence case)))
+             (valid (plist-get case :valid))
+             (invalid (plist-get case :invalid)))
+        (should (equal (financial-chart-detector--check-param spec valid path)
+                       (if (eq valid :false) nil valid)))
+        (should-error (financial-chart-detector--check-param spec invalid path)
+                      :type 'financial-chart-invalid-detection)))
+    (should-error
+     (financial-chart-detector--check-param '(:name count :type integer :min 2) 1 path)
+     :type 'financial-chart-invalid-detection)
+    (should-error
+     (financial-chart-detector--check-param '(:name count :type integer :max 4) 5 path)
+     :type 'financial-chart-invalid-detection)))
+
+(ert-deftest financial-chart-harness-check-bars-reports-each-invalid-shape ()
+  "Bar validation distinguishes malformed prices, bounds and times."
+  (let* ((bars [(:time 3 :open "bad" :high 2 :low 1 :close 4 :volume -1)
+                (:time 3 :open 5 :high 2 :low 3 :close "bad" :volume 0)
+                (:time 2 :open 1 :high 3 :low 0 :close 1 :volume 1)])
+         (problems (financial-chart-check-bars bars)))
+    (dolist (expected '((0 "open" "not a number")
+                        (0 "close" "outside high..low")
+                        (0 "volume" "negative")
+                        (1 "high" "below the low")
+                        (1 "open" "outside high..low")
+                        (1 "close" "not a number")
+                        (1 "time" "repeats the bar before")
+                        (2 "time" "earlier than the bar before")))
+      (should (member (list :index (nth 0 expected)
+                            :field (nth 1 expected) :problem (nth 2 expected))
+                      problems)))))
+
+(ert-deftest financial-chart-harness-detector-lint-locates-invalid-metadata ()
+  "The detector linter reports each missing or malformed metadata field."
+  (let* ((financial-chart-detector-registry
+          '((broken . (:kind nil :definition "uncited" :lag wrong
+                       :params ((:name count :type unknown :default 1))
+                       :invariance (price)
+                       :variants (((:missing 1) . (price)))
+                       :example "missing.json"))))
+         (problems (financial-chart-detector-lint "/tmp"))
+         (messages (mapcar #'cdr problems)))
+    (should (equal (car (car problems)) 'broken))
+    (dolist (message '("no :kind"
+                       ":definition does not cite a source (a year or TradingView)"
+                       ":lag is not an integer, a parameter or variable"
+                       "parameter count has no valid :type"
+                       ":invariance is not a subset of (scale shift)"
+                       ":variants (:missing 1): broken takes no parameter \"missing\"; parameters: count"
+                       ":example \"missing.json\" is not a readable file"))
+      (should (member message messages)))))
 
 (provide 'financial-chart-detectors-harness-test)
 ;;; financial-chart-detectors-harness-test.el ends here

@@ -10,14 +10,6 @@
 # runaway, not a big repo.
 set -euo pipefail
 image=${ELSA30_IMAGE:-elsa-emacs30:local}
-# Native-arch image (Debian trixie ships Emacs 30.1 for amd64 and arm64).
-# Public Emacs 30 images (silex/emacs) are amd64-only and run under qemu on
-# arm64 hosts: many times slower and several GB larger per Elsa worker.
-dk() { if docker info >/dev/null 2>&1; then docker "$@"; else sg docker -c "$(printf '%q ' docker "$@")"; fi; }
-if [ "$image" = elsa-emacs30:local ] && ! dk image inspect "$image" >/dev/null 2>&1; then
-  printf 'FROM debian:trixie-slim\nRUN apt-get update && apt-get install -y --no-install-recommends emacs-nox ca-certificates git && rm -rf /var/lib/apt/lists/*\n' \
-    | dk build -q -t "$image" - >/dev/null
-fi
 root=$PWD
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ncpu=$(nproc --all)
@@ -35,6 +27,14 @@ version=$(emacs --version | sed -n '1s/^GNU Emacs \([0-9][0-9]*\)\.\([0-9][0-9]*
 if [[ $version == 30.* ]]; then
   exec env ELSA_WORKERS=1 emacs -Q --batch --eval "$setup" -L . "${loadpath[@]}" \
     -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}"
+fi
+# Native-arch image (Debian trixie ships Emacs 30.1 for amd64 and arm64).
+# Public Emacs 30 images (silex/emacs) are amd64-only and run under qemu on
+# arm64 hosts: many times slower and several GB larger per Elsa worker.
+dk() { if docker info >/dev/null 2>&1; then docker "$@"; else sg docker -c "$(printf '%q ' docker "$@")"; fi; }
+if [ "$image" = elsa-emacs30:local ] && ! dk image inspect "$image" >/dev/null 2>&1; then
+  printf 'FROM debian:trixie-slim\nRUN apt-get update && apt-get install -y --no-install-recommends emacs-nox ca-certificates git && rm -rf /var/lib/apt/lists/*\n' \
+    | dk build -q -t "$image" - >/dev/null
 fi
 docker_cmd=(docker run --rm -i --cpuset-cpus "$a,$b" --memory 4g
   -u "$(id -u):$(id -g)" -e HOME=/tmp -e ELSA_WORKERS="${ELSA_WORKERS:-2}" -v "$root:$root" -v "$here:$here:ro" -w "$root"

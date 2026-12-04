@@ -25,6 +25,7 @@ while [ $# -gt 0 ]; do
 done
 version=$(emacs --version | sed -n '1s/^GNU Emacs \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1.\2/p')
 if [[ $version == 30.* ]]; then
+  ulimit -v 4194304
   exec env ELSA_WORKERS=1 emacs -Q --batch --eval "$setup" -L . "${loadpath[@]}" \
     -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}"
 fi

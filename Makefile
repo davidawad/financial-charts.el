@@ -32,7 +32,7 @@ clean:
 # package sources and ERT suite above.
 coverage: deps-3d
 	mkdir -p coverage
-	UNDERCOVER_FORCE=1 $(EMACS) -Q --batch $(PACKAGE_LOAD_PATHS) -L test $(LOAD_PATHS) \
+	UNDERCOVER_FORCE=1 $(EMACS) -Q --batch $(PACKAGE_LOAD_PATHS) -L test $(LOAD_PATHS) -L $(GRAPHICS_DIR)/lisp \
 	  --eval '(require (quote undercover))' \
 	  --eval '(undercover "src/*.el" "src/**/*.el" (:exclude "src/*-test.el" "src/**/*-test.el" "../eas-el/src/*.el" "../eas-el/src/**/*.el") (:report-format (quote text)) (:report-file "coverage/undercover.txt") (:send-report nil))' \
 	  $(foreach t,$(COVERAGE_TESTS),-l $(t)) --eval '(ert-run-tests-batch-and-exit (quote $(COVERAGE_ERT_SELECTOR)))'

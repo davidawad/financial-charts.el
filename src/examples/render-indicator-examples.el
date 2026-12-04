@@ -9,7 +9,8 @@
 (require 'cl-lib)
 (require 'subr-x)
 
-(let* ((here (file-name-directory (or load-file-name buffer-file-name)))
+(unless (getenv "FINANCIAL_CHART_BRANCH_COVERAGE")
+  (let* ((here (file-name-directory (or load-file-name buffer-file-name)))
        (root (expand-file-name "../.." here))
        (csv-file (expand-file-name "examples/tsmc-daily.csv" root))
        (output-dir (expand-file-name "docs/images/indicators" root)))
@@ -138,5 +139,5 @@
                       (series 'obv "OBV"
                               (financial-chart-indicator-evaluate 'obv bars)))))
         (princ (format "Wrote 8 indicator charts from %d TSMC daily bars to %s\n"
-                       (length bars) output-dir))))))
+                       (length bars) output-dir)))))))
 ;;; render-indicator-examples.el ends here

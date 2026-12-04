@@ -39,7 +39,7 @@ coverage: deps-3d
 	awk 'NF && $$1 != "==" { n++; if ($$4 != "100%") { print; bad=1 } } END { if (n == 0 || bad) exit 1 }' coverage/undercover.txt
 
 branch-coverage: deps-3d
-	$(EMACS) -Q --batch $(LOAD_PATHS) -L test -L $(GRAPHICS_DIR)/lisp \
+	FINANCIAL_CHART_BRANCH_COVERAGE=1 $(EMACS) -Q --batch $(LOAD_PATHS) -L test -L $(GRAPHICS_DIR)/lisp \
 	  --eval '(require (quote testcover))' \
 	  -l lint/elisp-branch-coverage.el \
 	  -f elisp-branch-coverage-batch --min 100 --missing \

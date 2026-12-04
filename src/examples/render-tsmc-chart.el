@@ -6,7 +6,8 @@
   (user-error "%s regenerates README images; run it with emacs --batch -l"
               (file-name-nondirectory (or load-file-name buffer-file-name ""))))
 
-(let* ((here (file-name-directory (or load-file-name buffer-file-name)))
+(unless (getenv "FINANCIAL_CHART_BRANCH_COVERAGE")
+  (let* ((here (file-name-directory (or load-file-name buffer-file-name)))
        (root (expand-file-name "../.." here)))
   (add-to-list 'load-path (expand-file-name "src" root))
   (require 'financial-chart)
@@ -36,6 +37,6 @@
     (let ((financial-chart-show-volume t))
       (financial-chart-export-png
        bars output-file "TSMC (NYSE: TSM) — Daily candles" 1280 760))
-    (princ (format "Wrote %s from %d daily bars\n" output-file (length bars)))))
+    (princ (format "Wrote %s from %d daily bars\n" output-file (length bars))))))
 
 ;;; render-tsmc-chart.el ends here

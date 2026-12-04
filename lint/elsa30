@@ -31,6 +31,11 @@ while [ $# -gt 0 ]; do
     *) files+=("$1"); shift ;;
   esac
 done
+version=$(emacs --version | sed -n '1s/^GNU Emacs \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1.\2/p')
+if [[ $version == 30.* ]]; then
+  exec env ELSA_WORKERS=1 emacs -Q --batch --eval "$setup" -L . "${loadpath[@]}" \
+    -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}"
+fi
 docker_cmd=(docker run --rm -i --cpuset-cpus "$a,$b" --memory 4g
   -u "$(id -u):$(id -g)" -e HOME=/tmp -e ELSA_WORKERS="${ELSA_WORKERS:-2}" -v "$root:$root" -v "$here:$here:ro" -w "$root"
   "$image" emacs -Q --batch --eval "$setup" "${loadpath[@]}" -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}")

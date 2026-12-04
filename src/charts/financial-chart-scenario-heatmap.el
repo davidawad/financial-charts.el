@@ -24,28 +24,28 @@
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (proper-list-p data) data)
     (financial-chart--invalid nil "data" "not_a_list"
-                              "scenario heatmap data must be a non-empty list of cell plists"))
-  (let ((seen (make-hash-table :test #'equal)))
+                              (1value "scenario heatmap data must be a non-empty list of cell plists")))
+  (1value (let ((seen (make-hash-table :test #'equal)))
     (cl-loop for cell in data for index from 0
              do (unless (and (proper-list-p cell) (cl-evenp (length cell))
                              (keywordp (car cell)))
                   (financial-chart--invalid index "cell" "not_a_plist"
-                                            "cell must be a plist with spot shock, IV shock, P/L and Greeks"))
+                                            (1value "cell must be a plist with spot shock, IV shock, P/L and Greeks")))
              do (dolist (field financial-chart-scenario-heatmap--fields)
                   (let* ((key (intern (concat ":" (symbol-name field))))
                          (value (plist-get cell key)))
                     (unless (plist-member cell key)
                       (financial-chart--invalid index (symbol-name field) "missing_field"
-                                                "required scenario field %s is missing" key))
+                                                (1value "required scenario field %s is missing") key))
                     (unless (financial-chart--finite-p value)
                       (financial-chart--invalid index (symbol-name field) "not_a_number"
-                                                "%s must be a finite number, got %S" key value))))
+                                                (1value "%s must be a finite number, got %S") key value))))
              do (let ((coordinate (list (plist-get cell :spot-shock)
                                         (plist-get cell :iv-shock))))
                   (when (gethash coordinate seen)
                     (financial-chart--invalid index "spot-shock/iv-shock" "duplicate_cell"
-                                              "each spot/IV shock coordinate must occur once"))
-                  (puthash coordinate t seen)))))
+                                              (1value "each spot/IV shock coordinate must occur once")))
+                  (1value (puthash coordinate t seen)))))))
 
 ;; (financial-chart-scenario-heatmap--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-scenario-heatmap--values (data _props)

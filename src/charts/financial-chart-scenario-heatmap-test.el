@@ -39,5 +39,24 @@
                                 :gamma 3 :vega 4 :theta 1.0e+INF)))
    :type 'financial-chart-invalid-data))
 
+(ert-deftest financial-chart-scenario-heatmap-checks-data-and-cell-shapes ()
+  "Malformed lists, cells and nonfinite numbers report their first bad field."
+  (should-error (financial-chart-scenario-heatmap--validate nil)
+                :type 'financial-chart-invalid-data)
+  (let ((not-a-plist (financial-chart-check 'scenario-heatmap '(())))
+        (odd-plist (financial-chart-check 'scenario-heatmap
+                                          '((:spot-shock 0 :iv-shock))))
+        (non-keyword (financial-chart-check 'scenario-heatmap
+                                             '((spot-shock 0 :iv-shock 0))))
+        (nonfinite (financial-chart-check
+                    'scenario-heatmap
+                    '((:spot-shock 0 :iv-shock 0 :pnl nil :delta 1
+                       :gamma 1 :vega 1 :theta 1)))))
+    (should (equal (plist-get not-a-plist :code) "not_a_plist"))
+    (should (equal (plist-get odd-plist :field) "cell"))
+    (should (equal (plist-get non-keyword :field) "cell"))
+    (should (equal (plist-get nonfinite :code) "not_a_number"))
+    (should (equal (plist-get nonfinite :field) "pnl"))))
+
 (provide 'financial-chart-scenario-heatmap-test)
 ;;; financial-chart-scenario-heatmap-test.el ends here

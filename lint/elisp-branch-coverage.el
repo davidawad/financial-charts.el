@@ -42,6 +42,10 @@
 (dolist (fn (quote (cl-check-type cl-assert 1value)))
   (add-to-list (quote testcover-1value-functions) fn))
 
+;; This helper always signals `financial-chart-invalid-data'; callers
+;; cannot exercise a successful return branch from its invocation.
+(add-to-list (quote testcover-noreturn-functions) 'financial-chart--invalid)
+
 (defun elisp-branch-coverage--single-value-ranges ()
   "Return source ranges for forms whose value is intentionally single-valued.
 Contract checks return nil on success and `1value' asserts its form always

@@ -223,12 +223,12 @@ See `financial-chart-3d-futures-rows'."
   (cl-check-type height (or null number string))
   (* (float height) (/ (- y low) (float (- high low)))))
 
-;; (financial-chart-3d-futures--z :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int)) mixed))
+;; (financial-chart-3d-futures--z :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) number) number))
 (defun financial-chart-3d-futures--z (date dates depth)
   "Map DATE in DATES to chart depth DEPTH."
   (cl-check-type date (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type dates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type depth (or null integer))
+  (cl-check-type depth number)
   (let ((i (or (cl-position date dates :test #'equal) 0)))
     (- depth (* (/ i (float (max 1 (1- (length dates))))) (* 2 depth)))))
 

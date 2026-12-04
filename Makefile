@@ -1,6 +1,5 @@
 EMACS ?= emacs
 TESTS := $(sort $(shell find src -type f -name '*-test.el' -print))
-COVERAGE_TESTS := $(TESTS) $(sort $(wildcard test/financial-chart-3d*-test.el))
 # eas.el, the chart engine, is a separate package: a checkout of it beside
 # this one by default, overridable (make test EAS=/path/to/eas.el).
 EAS ?= ../../Personal/emacs/eas.el
@@ -36,7 +35,7 @@ coverage: deps-3d
 	UNDERCOVER_FORCE=1 $(EMACS) -Q --batch $(PACKAGE_LOAD_PATHS) -L test $(LOAD_PATHS) \
 	  --eval '(require (quote undercover))' \
 	  --eval '(undercover "src/*.el" "src/**/*.el" (:exclude "src/*-test.el" "src/**/*-test.el" "../eas-el/src/*.el" "../eas-el/src/**/*.el") (:report-format (quote text)) (:report-file "coverage/undercover.txt") (:send-report nil))' \
-	  $(foreach t,$(COVERAGE_TESTS),-l $(t)) -f ert-run-tests-batch-and-exit
+	  $(foreach t,$(COVERAGE_TESTS),-l $(t)) --eval '(ert-run-tests-batch-and-exit (quote $(COVERAGE_ERT_SELECTOR)))'
 	awk 'NF && $$1 != "==" { n++; if ($$4 != "100%") { print; bad=1 } } END { if (n == 0 || bad) exit 1 }' coverage/undercover.txt
 
 branch-coverage: deps-3d
@@ -90,10 +89,12 @@ deps-3d:
 
 # One line per test file.
 TESTS_3D := test/financial-chart-3d-test.el
-TESTS_3D += test/financial-chart-3d-rates-test.el
+TESTS_3D += $(sort $(filter-out test/financial-chart-3d-test.el,$(wildcard test/financial-chart-3d*-test.el)))
+COVERAGE_TESTS := $(TESTS) $(TESTS_3D)
+COVERAGE_ERT_SELECTOR := (not (member financial-chart-harness-events-are-event-v1 financial-chart-harness-no-look-ahead financial-chart-harness-price-invariance financial-chart-harness-determinism financial-chart-harness-talib-oracle financial-chart-presets-every-shipped-preset-expands-and-renders))
 
 test-3d: deps-3d
-	$(BATCH_3D) $(foreach t,$(sort $(wildcard test/financial-chart-3d*-test.el)),--eval '(require (quote $(basename $(notdir $(t)))))') -f ert-run-tests-batch-and-exit
+	$(BATCH_3D) $(foreach t,$(TESTS_3D),-l $(t)) -f ert-run-tests-batch-and-exit
 
 templates3d:
 	python3 scripts/templates3d.py

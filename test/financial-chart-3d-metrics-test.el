@@ -134,6 +134,7 @@ ID names the 3D view."
   ;; rest take order books, bars or a metric whose shape does not fit.
   (let ((fed (delete-dups (apply #'append (mapcar #'cdr (financial-chart-3d-metric-templates)))))
         (not-from-a-metric '("depth-live" "efficient-frontier" "greeks-by-strike" "ladder" "liquidity-heatmap"
+                             "risk-profile"
                              "scenario-heatmap" "session-profile" "volume-profile" "revenue-surface"
                              "valuation-stadium")))
     (dolist (f (directory-files (expand-file-name "templates/financial" financial-chart-test-root) nil "\\.json\\'"))

@@ -317,6 +317,13 @@
                                          (eas-plist-keys (aref (plist-get (plist-get spec :data) :values) 0))))
                2))))
 
+(ert-deftest financial-chart-compose-palette-repeats-when-every-colour-is-held ()
+  (let ((financial-chart-palette '("c0" "c1"))
+        (financial-chart-palette-homes '(("sma" . 0) ("ema" . 1))))
+    (should (equal (financial-chart-palette-assign
+                    '((first-sma . "sma") (ema . "ema") (second-sma . "sma")))
+                   '((first-sma . "c0") (ema . "c1") (second-sma . "c0"))))))
+
 ;;; Doors and failures
 
 (ert-deftest financial-chart-compose-reads-json-text-and-files ()

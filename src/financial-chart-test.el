@@ -468,5 +468,12 @@ while reporting the bad data instead of reporting it."
                    '(:code "missing_contracts" :index 3 :field "contracts"
                      :message "element 3 (contracts): needs x")))))
 
+(ert-deftest financial-chart-invalid-without-index-keeps-its-message-and-code ()
+  (let ((err (should-error (financial-chart--invalid nil nil "bad_value" "wanted %d" 2)
+                           :type 'financial-chart-invalid-data)))
+    (should (equal (financial-chart-error-data err)
+                   '(:code "bad_value" :index nil :field nil
+                     :message "wanted 2")))))
+
 (provide 'financial-chart-test)
 ;;; financial-chart-test.el ends here

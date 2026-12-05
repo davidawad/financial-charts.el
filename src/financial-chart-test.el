@@ -475,5 +475,13 @@ while reporting the bad data instead of reporting it."
                    '(:code "bad_value" :index nil :field nil
                      :message "wanted 2")))))
 
+(ert-deftest financial-chart-invalid-formats-distinct-messages-with-and-without-index ()
+  (let ((indexed (should-error (financial-chart--invalid 8 "price" "bad_price" "expected %s" "finite")
+                               :type 'financial-chart-invalid-data))
+        (unindexed (should-error (financial-chart--invalid nil nil "bad_price" "expected %d" 42)
+                                 :type 'financial-chart-invalid-data)))
+    (should (equal (cadr indexed) "element 8 (price): expected finite"))
+    (should (equal (cadr unindexed) "expected 42"))))
+
 (provide 'financial-chart-test)
 ;;; financial-chart-test.el ends here

@@ -194,6 +194,25 @@
                                  (buffer-string))
                                page))))))
 
+(ert-deftest financial-chart-3d-write-goldens-emits-frame-and-text-files ()
+  (let ((directory (make-temp-file "fc3d-goldens" t))
+        (financial-chart-3d-golden-phases '((1.0 . ""))))
+    (unwind-protect
+        (progn
+          (financial-chart-3d-write-goldens directory '("ohlc"))
+          (let ((frame (expand-file-name "ohlc.frame" directory))
+                (text (expand-file-name "ohlc.txt" directory)))
+            (should (file-readable-p frame))
+            (should (file-readable-p text))
+            (should (> (file-attribute-size (file-attributes frame)) 0))
+            (should (= (length (split-string
+                                (with-temp-buffer
+                                  (insert-file-contents text)
+                                  (buffer-string))
+                                "\n" t))
+                       24))))
+      (delete-directory directory t))))
+
 (ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
   (let ((directory (make-temp-file "fc3d-examples" t)))
     (unwind-protect

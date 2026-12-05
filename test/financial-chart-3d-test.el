@@ -194,6 +194,31 @@
                                  (buffer-string))
                                page))))))
 
+(ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
+  (let ((directory (make-temp-file "fc3d-examples" t)))
+    (unwind-protect
+        (progn
+          (financial-chart-3d-write-examples directory)
+          (should (equal (sort (directory-files directory nil "\\.data\\.json\\'")
+                               #'string<)
+                         '("depth-live.data.json" "payoff-curves.data.json"
+                           "payoff.data.json")))
+          (let* ((depth (json-parse-string
+                         (with-temp-buffer
+                           (insert-file-contents (expand-file-name "depth-live.data.json" directory))
+                           (buffer-string))
+                         :object-type 'plist :array-type 'array))
+                 (payoff (json-parse-string
+                          (with-temp-buffer
+                            (insert-file-contents (expand-file-name "payoff-curves.data.json" directory))
+                            (buffer-string))
+                          :object-type 'plist :array-type 'array)))
+            (should (equal (plist-get depth :title) "Order book, 40 steps"))
+            (should (= (length (plist-get depth :data)) 680))
+            (should (equal (plist-get payoff :title) "Short iron condor by days to expiry"))
+            (should (> (length (plist-get payoff :data)) 0))))
+      (delete-directory directory t))))
+
 ;;; Framing and the gallery
 
 (ert-deftest financial-chart-3d-camera-fits-the-data ()

@@ -73,5 +73,35 @@
   (should-error (financial-chart-validate 'depth '(:bids ((100 2))))
                 :type 'financial-chart-invalid-data))
 
+(ert-deftest financial-chart-depth-test-level-adapters-preserve-order-and-values ()
+  (let* ((book (financial-chart-depth--from-json
+                '((bids . ((100 2) (99 4))) (asks . ((101 1))))))
+         (bid-levels (financial-chart-depth--sorted-levels book :bids))
+         (limited (financial-chart-depth--sorted-levels book :bids 1))
+         (asks (financial-chart-depth--sorted-levels book :asks 0))
+         (all-asks (financial-chart-depth--sorted-levels book :asks)))
+    (should (equal book '(:bids ((100 2) (99 4)) :asks ((101 1)))))
+    (should (equal bid-levels '((100 2) (99 4))))
+    (should (equal limited '((100 2))))
+    (should-not asks)
+    (should (equal all-asks '((101 1))))
+    (should-not (financial-chart-depth--cumulative-levels nil))
+    (should (equal (financial-chart-depth--cumulative-levels bid-levels)
+                   '((100 2 2) (99 4 6))))
+    (should (equal (financial-chart-depth--values book nil) '(100 99 101)))
+    (should (equal (financial-chart-depth--to-json book)
+                   '((bids . [[100 2] [99 4]]) (asks . [[101 1]]))))
+    (should (equal (financial-chart-depth--from-json '((bids . ((98 3)))))
+                   '(:bids ((98 3)))))
+    (should (equal (financial-chart-depth--to-json '(:bids nil :asks nil))
+                   '((bids . []) (asks . []))))
+    (should-error (financial-chart-validate
+                   'depth '(:bids "not-levels" :asks nil))
+                  :type 'financial-chart-invalid-data)
+    (let ((err (should-error (financial-chart-validate
+                              'depth '(:bids ((0 1)) :asks nil))
+                             :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :field) "bids.price")))))
+
 (provide 'financial-chart-depth-test)
 ;;; financial-chart-depth-test.el ends here

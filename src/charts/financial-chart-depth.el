@@ -27,8 +27,9 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (financial-chart--invalid index (if field (format "%s.%s" side field) side) code
-                            "%s level: %s" side (apply #'format fmt args)))
+  (1value
+   (financial-chart--invalid index (if field (format "%s.%s" side field) side) code
+                             "%s level: %s" side (apply #'format fmt args))))
 
 ;; (financial-chart-depth--has-sides-p :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-depth--has-sides-p (book)
@@ -124,9 +125,12 @@ and FMT/ARGS the message.  The error's :field is SIDE.FIELD."
 (defun financial-chart-depth--to-json (data)
   "Order-book DATA as a JSON object {\"bids\": [[P, S] ...], \"asks\": [...]}."
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
-  (cl-flet ((levels (key) (apply #'vector (mapcar (lambda (l) (apply #'vector l))
-                                                  (plist-get data key)))))
-    (list (cons 'bids (levels :bids)) (cons 'asks (levels :asks)))))
+  (let ((levels (lambda (key)
+                  (apply #'vector
+                         (mapcar (lambda (level) (apply #'vector level))
+                                 (plist-get data key))))))
+    (list (cons 'bids (funcall levels :bids))
+          (cons 'asks (funcall levels :asks)))))
 
 (add-to-list 'financial-chart-shapes
              '(order-book

@@ -56,18 +56,17 @@
          (rows (eas-data-rows (eas-data-from "bar/v1" bars)))
          (missing-output
           (should-error
-           (eas-transform-run
-            [(:x-eas:transform "indicator" :name "macd" :single t :output "unknown")]
-            rows)
+           (financial-chart-eas--pick-output
+            (financial-chart-indicator-evaluate 'macd bars)
+            "unknown" 'macd)
            :type 'eas-error))
          (wrong-values
           (should-error
-           (eas-transform-run [(:x-eas:transform "values" :values [1] :as "overlay")]
-                              rows)
+           (financial-chart-eas--values rows '(:values [1] :as "overlay"))
            :type 'eas-error))
          (bad-profile
           (should-error
-           (eas-transform-run [(:x-eas:transform "volume-profile" :bins 0)] rows)
+           (financial-chart-eas--volume-profile rows '(:bins 0))
            :type 'eas-error)))
     (should (equal (plist-get (eas-error-plist missing-output) :code) "INVALID_INPUT"))
     (should (equal (plist-get (eas-error-plist wrong-values) :code) "INVALID_INPUT"))

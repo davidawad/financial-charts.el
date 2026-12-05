@@ -107,6 +107,8 @@
          (multiple (financial-chart-indicator-chart-spec
                     '((:name a :label "A" :values (1) :color "blue" :face bold)
                       (:name b :values (2) :color 12 :face nil))))
+         (unnamed (financial-chart-indicator-chart-spec
+                   '(:name unnamed :values (4))))
          (mixed-times '(:name mixed :values (4 5) :timestamps (10 nil))))
     (should (eq (plist-get single :kind) 'line))
     (should (equal (plist-get single :title) "Prices"))
@@ -114,6 +116,7 @@
     (should (equal (plist-get single :color) "red"))
     (should (eq (plist-get single :face) 'warning))
     (should (equal (plist-get single :unit) "USD"))
+    (should (equal (plist-get unnamed :title) "unnamed"))
     (should (eq (plist-get multiple :kind) 'multi))
     (should (equal (plist-get multiple :series-colors) '("blue" 12)))
     (should (equal (plist-get multiple :series-faces) '(bold nil)))

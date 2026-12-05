@@ -51,6 +51,28 @@
                            :type 'eas-error)))
     (should (equal (plist-get (eas-error-plist err) :code) "INVALID_INPUT"))))
 
+(ert-deftest financial-chart-eas-transforms-report-invalid-selections-and-values ()
+  (let* ((bars (plist-get (alist-get 'ohlc financial-chart-shapes) :example))
+         (rows (eas-data-rows (eas-data-from "bar/v1" bars)))
+         (missing-output
+          (should-error
+           (eas-transform-run
+            [(:x-eas:transform "indicator" :name "macd" :single t :output "unknown")]
+            rows)
+           :type 'eas-error))
+         (wrong-values
+          (should-error
+           (eas-transform-run [(:x-eas:transform "values" :values [1] :as "overlay")]
+                              rows)
+           :type 'eas-error))
+         (bad-profile
+          (should-error
+           (eas-transform-run [(:x-eas:transform "volume-profile" :bins 0)] rows)
+           :type 'eas-error)))
+    (should (equal (plist-get (eas-error-plist missing-output) :code) "INVALID_INPUT"))
+    (should (equal (plist-get (eas-error-plist wrong-values) :code) "INVALID_INPUT"))
+    (should (equal (plist-get (eas-error-plist bad-profile) :code) "INVALID_INPUT"))))
+
 (ert-deftest financial-chart-eas-describe-lists-the-indicator-schema ()
   (let ((transforms (plist-get (eas-describe 'transforms) :transforms)))
     (should (cl-find "indicator" transforms :key (lambda (x) (plist-get x :name)) :test #'equal))

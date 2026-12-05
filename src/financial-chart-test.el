@@ -483,5 +483,19 @@ while reporting the bad data instead of reporting it."
     (should (equal (cadr indexed) "element 8 (price): expected finite"))
     (should (equal (cadr unindexed) "expected 42"))))
 
+(ert-deftest financial-chart-window-bars-trims-only-when-a-positive-limit-is-exceeded ()
+  (let ((bars '(1 2 3 4 5)))
+    (let ((financial-chart-max-bars nil))
+      (should (eq (financial-chart--window-bars bars) bars)))
+    (let ((financial-chart-max-bars 0))
+      (should (eq (financial-chart--window-bars bars) bars)))
+    (let ((financial-chart-max-bars -1))
+      (should (eq (financial-chart--window-bars bars) bars)))
+    (let ((financial-chart-max-bars 5))
+      (should (eq (financial-chart--window-bars bars) bars)))
+    (let ((financial-chart-max-bars 2))
+      (should (eq (financial-chart--window-bars bars) (cdddr bars)))
+      (should (equal (financial-chart--window-bars bars) '(4 5))))))
+
 (provide 'financial-chart-test)
 ;;; financial-chart-test.el ends here

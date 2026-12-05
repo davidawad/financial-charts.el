@@ -60,5 +60,93 @@
     (should (= (length (plist-get spec :data)) 3))
     (should (stringp (financial-chart-plot-spec spec)))))
 
+(ert-deftest financial-chart-indicator-api-registration-validates-and-lists-metadata ()
+  (let ((financial-chart-indicator-registry nil))
+    (dolist (arguments '((bad 3) ("bad" identity)))
+      (let ((caught
+             (condition-case err
+                 (apply #'financial-chart-register-indicator arguments)
+               (financial-chart-invalid-indicator err))))
+        (should (eq (car-safe caught) 'financial-chart-invalid-indicator))))
+    (let ((entry (financial-chart-register-indicator
+                  'sample #'identity :label "Sample" :unit "USD")))
+      (should (eq (car entry) 'sample))
+      (should (eq (plist-get (cdr (car financial-chart-indicator-registry)) :fn)
+                  #'identity))
+      (should (equal (financial-chart-list-indicators)
+                     '((:name sample :label "Sample" :unit "USD"))))
+      (financial-chart-register-indicator 'sample #'number-to-string :panel 'lower)
+      (should (= (length financial-chart-indicator-registry) 1))
+      (should (equal (financial-chart-list-indicators)
+                     '((:name sample :panel lower)))))))
+
+(ert-deftest financial-chart-indicator-api-validates-shapes-and-timestamps ()
+  (dolist (series '(nil (:name 12 :values (1))
+                    (:name ok :values "12")
+                    (:name ok :values (1 "bad"))))
+    (should-error (financial-chart-normalize-indicator-series series)
+                  :type 'financial-chart-invalid-indicator))
+  (should-error
+   (financial-chart-normalize-indicator-series
+    '(:name ok :values [1 2] :timestamps "12"))
+   :type 'financial-chart-invalid-indicator)
+  (should-error
+   (financial-chart-normalize-indicator-series
+    '(:name ok :values [1 2] :timestamps [1000 "bad"]))
+   :type 'financial-chart-invalid-indicator)
+  (should (equal (financial-chart-normalize-indicator-series
+                  '(:name ok :values [1 2] :timestamps [1000 nil]))
+                 '(:name ok :values (1 2) :timestamps (1000 nil)
+                   :schema indicator-series/v1))))
+
+(ert-deftest financial-chart-indicator-api-chart-spec-keeps-valid-presentation-metadata ()
+  (let* ((single (financial-chart-indicator-chart-spec
+                  '(:name price :label "Close" :values [1 2]
+                    :timestamps [10 20] :color "red" :face warning
+                    :unit "USD") "Prices"))
+         (multiple (financial-chart-indicator-chart-spec
+                    '((:name a :label "A" :values (1) :color "blue" :face bold)
+                      (:name b :values (2) :color 12 :face nil))))
+         (mixed-times '(:name mixed :values (4 5) :timestamps (10 nil))))
+    (should (eq (plist-get single :kind) 'line))
+    (should (equal (plist-get single :title) "Prices"))
+    (should (equal (plist-get single :data) '((10 1) (20 2))))
+    (should (equal (plist-get single :color) "red"))
+    (should (eq (plist-get single :face) 'warning))
+    (should (equal (plist-get single :unit) "USD"))
+    (should (eq (plist-get multiple :kind) 'multi))
+    (should (equal (plist-get multiple :series-colors) '("blue" 12)))
+    (should (equal (plist-get multiple :series-faces) '(bold nil)))
+    (should (equal (financial-chart-indicator-series-data mixed-times)
+                   '((0 . 4) (1 . 5))))))
+
+(ert-deftest financial-chart-indicator-api-evaluation-rejects-unknown-and-misaligned-output ()
+  (let ((financial-chart-indicator-registry nil))
+    (let ((unknown
+           (condition-case err
+               (financial-chart-indicator-evaluate 'missing nil)
+             (financial-chart-invalid-indicator err))))
+      (should (eq (car-safe unknown) 'financial-chart-invalid-indicator)))
+    (financial-chart-register-indicator
+     'short (lambda (_bars) '(1 2)))
+    (let ((misaligned
+           (condition-case err
+               (financial-chart-indicator-evaluate 'short '((:time 1)))
+             (financial-chart-invalid-indicator err))))
+      (should (eq (car-safe misaligned) 'financial-chart-invalid-indicator)))
+    (financial-chart-register-indicator
+     'multi (lambda (bars)
+              (list '(:name first :label "First" :values (1))
+                    (list :values (list (length bars)) :color "green")))
+     :label "Shared" :unit "count")
+    (let ((result (financial-chart-indicator-evaluate 'multi '((:time 5)))))
+      (should (= (length result) 2))
+      (should (equal (mapcar (lambda (series) (plist-get series :timestamps))
+                             result)
+                     '((5) (5))))
+      (should (equal (mapcar (lambda (series) (plist-get series :label)) result)
+                     '("First" "Shared")))
+      (should (equal (plist-get (cadr result) :color) "green")))))
+
 (provide 'financial-chart-indicator-api-test)
 ;;; financial-chart-indicator-api-test.el ends here

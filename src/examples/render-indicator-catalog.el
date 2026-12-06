@@ -25,7 +25,7 @@
 (defun render-indicator-catalog--bars (n)
   "N synthetic weekday bars from 2026-02-02, a seeded random walk."
   (cl-check-type n (or null number))
-  (let ((seed 20261007) (close 100.0) (day (eas-time-ms 2026 2 2)) bars)
+  (let ((seed 20261007) (close (+ 100.0 0)) (day (eas-time-ms 2026 2 2)) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
       (dotimes (i n)
@@ -131,15 +131,16 @@ TOP adds top-level keys, such as a \"preset\".")
        (dir (expand-file-name "examples/indicators" root))
        (bars (vconcat (render-indicator-catalog--bars 100))))
   (make-directory dir t)
-  (pcase-dolist (`(,name ,title ,price ,panes ,top) render-indicator-catalog--charts)
-    (let ((chart (append (list :title title)
-                         top
-                         (list :bars bars
-                               :price (append (unless (plist-get price :style) (list :style "candles")) price)
-                               :panes panes))))
-      (financial-chart-compose chart)
-      (with-temp-file (expand-file-name (concat name ".json") dir)
-        (insert (eas-json-pretty chart) "\n"))
-      (message "wrote examples/indicators/%s.json" name))))
+  (dolist (entry render-indicator-catalog--charts)
+    (pcase-let ((`(,name ,title ,price ,panes ,top) entry))
+      (let ((chart (append (list :title title)
+                           top
+                           (list :bars bars
+                                 :price (append (unless (plist-get price :style) (list :style "candles")) price)
+                                 :panes panes))))
+        (financial-chart-compose chart)
+        (with-temp-file (expand-file-name (concat name ".json") dir)
+          (insert (eas-json-pretty chart) "\n"))
+        (message "wrote examples/indicators/%s.json" name)))))
 
 ;;; render-indicator-catalog.el ends here

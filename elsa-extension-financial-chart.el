@@ -82,13 +82,9 @@ clear only the shared refinement metadata so their return types stay bool."
        (elsa-make-type
         (and (function (int) int)
              (function (float) float))))
-  ;; Integer arithmetic stays integer, so a `cl-loop' counter (`for i
-  ;; from 0', stepped by `+') keeps its int type.
-  (dolist (op '(+ - *))
-    (put op 'elsa-type
-         (elsa-make-type
-          (and (function (&rest int) int)
-               (function (&rest number) number))))))
+  (put '+ 'elsa-type
+       (elsa-make-type
+        (function (&rest number) number))))
 
 (defun financial-chart-elsa--after-require (original form scope state)
   "Call ORIGINAL require analyzer and repair Elsa predicate types."

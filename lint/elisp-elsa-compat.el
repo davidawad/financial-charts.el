@@ -51,9 +51,10 @@
 ;;
 ;; With several overloads possible for an argument, Elsa kept only the
 ;; narrowest, even when the argument's type (mixed, or a sum) did not
-;; show that the narrowest applies: for (- x 0.16) with x mixed, an
-;; (int ...) overload of `-' was kept and 0.16 then rejected.  Overloads
-;; are now narrowed only for an argument of a single concrete type.
+;; show that the narrowest applies (Elsa's own comment says it should
+;; only for a concrete type): with x mixed, (1+ x) was typed int though
+;; x may be a float.  Overloads are now narrowed only for an argument of
+;; a single concrete type.
 ;;
 ;; Elsa counted a `cl-defun''s &key and &aux names as positional
 ;; arguments, so (f x :vol v :days d) of (f x &key vol days) was "at
@@ -63,6 +64,11 @@
 ;; In (funcall f x), a variable F was arity-checked as the function F:
 ;; a local `point' or `mark' holding a lambda was "at most 0 arguments".
 ;; A variable head is now not checked by name.
+;;
+;; The type of (list A B) is a tuple, which Elsa's `sequence' and
+;; (cons CAR CDR) types did not accept ("Argument 1 accepts type
+;; `sequence' but received `(mixed mixed)'"); they now do, a cons when
+;; its car accepts the first element and its cdr the rest.
 ;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
@@ -247,6 +253,23 @@ With &key, any number of arguments may follow the positional ones."
   (and (not (eq head (elsa-car form)))
        (elsa-form-symbol-p head)
        (elsa-scope-get-var scope (elsa-get-name head))))
+
+;;;; Tuples are lists
+
+(cl-defmethod elsa-type-accept ((this elsa-type) (other elsa-type-tuple) &optional explainer)
+  "THIS accepts the tuple OTHER: a `sequence', or a cons matching it.
+EXPLAINER is passed on."
+  (let ((types (oref other types)))
+    (cond
+     ((eq (eieio-object-class this) 'elsa-type-sequence) t)
+     ((and types (eq (eieio-object-class this) 'elsa-type-cons))
+      (and (elsa-type-accept (oref this car-type) (car types) explainer)
+           (elsa-type-accept (oref this cdr-type)
+                             (if (cdr types)
+                                 (elsa-type-tuple :types (cdr types))
+                               (elsa-type-nil))
+                             explainer)))
+     (t (cl-call-next-method)))))
 
 ;;;; setq checks the binding's type
 

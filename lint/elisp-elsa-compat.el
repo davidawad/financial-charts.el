@@ -55,6 +55,15 @@
 ;; (int ...) overload of `-' was kept and 0.16 then rejected.  Overloads
 ;; are now narrowed only for an argument of a single concrete type.
 ;;
+;; Elsa counted a `cl-defun''s &key and &aux names as positional
+;; arguments, so (f x :vol v :days d) of (f x &key vol days) was "at
+;; most 3 arguments" and (f x) "at least 3".  Arity now stops at &key
+;; (any number of arguments after it) and &aux.
+;;
+;; In (funcall f x), a variable F was arity-checked as the function F:
+;; a local `point' or `mark' holding a lambda was "at most 0 arguments".
+;; A variable head is now not checked by name.
+;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
 ;;
@@ -189,13 +198,21 @@ forms itself still sees its own uninterned symbols."
         (elisp-elsa-compat--intern-gensyms (apply orig args)))
     (apply orig args)))
 
-(defun elisp-elsa-compat--unmarked-head (orig form spec head &rest args)
-  "Call ORIG with FORM SPEC, HEAD without `elsa--form' markers, and ARGS."
+(defun elisp-elsa-compat--unmarked-head (orig form spec head args scope state)
+  "Call ORIG with FORM SPEC, HEAD without `elsa--form' markers, ARGS SCOPE STATE.
+A HEAD that is a variable, (funcall F ...), is not arity-checked as
+the function of the same name."
   (while (and (cl-typep head 'elsa-form-list)
               (eq (elsa-get-name head) 'elsa--form)
               (elsa-nth 2 head))
     (setq head (elsa-nth 2 head)))
-  (apply orig form spec head args))
+  (if (elisp-elsa-compat--variable-head-p form head scope)
+      (let ((name (elsa-get-name head))
+            (arity (symbol-function 'elsa-fn-arity)))
+        (cl-letf (((symbol-function 'elsa-fn-arity)
+                   (lambda (st def) (if (eq def name) (cons 0 'many) (funcall arity st def)))))
+          (funcall orig form spec head args scope state)))
+    (funcall orig form spec head args scope state)))
 
 (defun elisp-elsa-compat--analyse-declare-function (form _scope _state)
   "Analyse the `declare-function' FORM: a declaration, evaluating to nil."
@@ -211,6 +228,25 @@ may accept it stays: `elsa--simplify-overloads' keeps them all."
       (cl-letf (((symbol-function 'elsa--simplify-overloads) #'identity))
         (apply orig index min max argument-form args))
     (apply orig index min max argument-form args)))
+
+;;;; Arity: &key, &aux and variable heads
+
+(defun elisp-elsa-compat--arglist-arity (orig arglist)
+  "Call ORIG, `elsa--arglist-to-arity', on ARGLIST without &key and &aux.
+With &key, any number of arguments may follow the positional ones."
+  (if (and (listp arglist) (or (memq '&key arglist) (memq '&aux arglist)))
+      (let* ((keys (memq '&key arglist))
+             (arity (funcall orig (seq-take-while
+                                   (lambda (a) (not (memq a '(&key &aux &allow-other-keys))))
+                                   arglist))))
+        (if keys (cons (car arity) 'many) arity))
+    (funcall orig arglist)))
+
+(defun elisp-elsa-compat--variable-head-p (form head scope)
+  "Non-nil when HEAD, called by FORM, is a variable of SCOPE: (funcall HEAD ...)."
+  (and (not (eq head (elsa-car form)))
+       (elsa-form-symbol-p head)
+       (elsa-scope-get-var scope (elsa-get-name head))))
 
 ;;;; setq checks the binding's type
 
@@ -309,6 +345,7 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (advice-add 'elsa--check-argument-for-index :around #'elisp-elsa-compat--check-argument)
   (advice-add 'elsa--macroexpand-form :around #'elisp-elsa-compat--macroexpand-form)
   (advice-add 'macroexpand-all :around #'elisp-elsa-compat--expanded)
+  (advice-add 'elsa--arglist-to-arity :around #'elisp-elsa-compat--arglist-arity)
   (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)
   (defalias 'elsa--analyse:setq #'elisp-elsa-compat--analyse-setq)
   (defalias 'elsa--analyse:declare-function #'elisp-elsa-compat--analyse-declare-function)

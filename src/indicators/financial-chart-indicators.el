@@ -100,7 +100,14 @@ first WINDOW-1 entries."
        (setq prev (/ (apply #'+ (cl-subseq values 0 window)) (float window)))
        (setf (nth i result) prev))
       (t
-       (setq prev (+ (* alpha (nth i values)) (* (- 1 alpha) prev)))
+       ;; The seed branch above always sets PREV before this branch for a
+       ;; positive WINDOW.  Keep the original arithmetic error for invalid
+       ;; windows while making that invariant explicit to Elsa.
+       (setq prev (+ (* alpha (nth i values))
+                     (* (- 1 alpha)
+                        (or prev
+                            (signal 'wrong-type-argument
+                                    (list 'number-or-marker-p prev))))))
        (setf (nth i result) prev))))
     result))
 

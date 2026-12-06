@@ -51,6 +51,7 @@
     (should (equal (financial-chart-obv bars) '(100 nil 40)))
     (should (equal (financial-chart-accumulation-distribution bars)
                    '(0.0 nil 40.0)))
+    (should (equal (financial-chart-money-flow-index bars 1) '(nil nil nil)))
     (should (equal (financial-chart-chaikin-money-flow bars 1) '(0.0 nil 1.0)))))
 
 (ert-deftest financial-chart-volume-indicators-invalid-periods-name-the-parameter ()

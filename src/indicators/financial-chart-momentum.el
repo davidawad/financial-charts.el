@@ -14,7 +14,7 @@
 (require 'financial-chart-core)
 (require 'financial-chart-indicator-api)
 
-;; (financial-chart--momentum-period :: (function ((or nil int string symbol) (or nil string symbol)) mixed))
+;; (financial-chart--momentum-period :: (function ((or nil int string symbol) (or nil string symbol)) int))
 (defun financial-chart--momentum-period (period name)
   "Return PERIOD or signal an indicator error naming NAME."
   (cl-check-type period (or null integer string symbol))
@@ -23,6 +23,7 @@
     (signal 'financial-chart-invalid-indicator
             (list (format "%s period must be a positive integer" name)
                   :period period)))
+  (cl-check-type period integer)
   period)
 
 ;; (financial-chart--momentum-field-values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

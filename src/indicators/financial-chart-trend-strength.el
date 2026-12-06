@@ -17,13 +17,15 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
-;; (financial-chart--trend-number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart--trend-number :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (or nil number)))
 (defun financial-chart--trend-number (bar field)
   "Return BAR's numeric FIELD, or nil when missing or nonnumeric."
   (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type field (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((value (plist-get bar field)))
-    (and (numberp value) value)))
+    (if (numberp value)
+        (progn (cl-check-type value number) value)
+      nil)))
 
 ;; (financial-chart-dmi :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int string symbol)) mixed))
 (defun financial-chart-dmi (bars &optional period)
@@ -44,6 +46,7 @@ valid changes; ADX appears after PERIOD valid DX values."
          (prev-high nil) (prev-low nil) (prev-close nil))
     (unless (and (integerp period) (> period 0))
       (error "PERIOD must be a positive integer"))
+    (cl-check-type period integer)
     (cl-loop for bar in bars for i from 0
              for high = (financial-chart--trend-number bar :high)
              for low = (financial-chart--trend-number bar :low)
@@ -148,6 +151,8 @@ calculation, leaving nil through the next seed bar."
     (unless (and (numberp acceleration) (> acceleration 0)
                  (numberp maximum) (>= maximum acceleration))
       (error "MAXIMUM must be numeric and at least positive ACCELERATION"))
+    (cl-check-type acceleration number)
+    (cl-check-type maximum number)
     (cl-loop for bar in bars for i from 0
              for high = (financial-chart--trend-number bar :high)
              for low = (financial-chart--trend-number bar :low)
@@ -168,23 +173,33 @@ calculation, leaving nil through the next seed bar."
                              extreme (if (eq direction 'up) high low)
                              af acceleration)
                        (setf (nth i result) sar))
-                   (let ((candidate (+ sar (* af (- extreme sar)))))
+                   (when (and (numberp sar) (numberp af) (numberp extreme)
+                              (numberp older-low) (numberp older-high))
+                    (let* ((sar-value (or sar 0))
+                           (af-value (or af 0))
+                           (extreme-value (or extreme 0))
+                           (prior-low (or (financial-chart--trend-number prior-bar :low) low))
+                           (prior-high (or (financial-chart--trend-number prior-bar :high) high))
+                           (older-low-value (or older-low low))
+                           (older-high-value (or older-high high))
+                           (candidate (+ sar-value
+                                         (* af-value (- extreme-value sar-value)))))
                      (if (eq direction 'up)
                          (progn
                            (setq candidate (min candidate
-                                                (plist-get prior-bar :low)
-                                                older-low))
+                                                prior-low
+                                                older-low-value))
                            (if (< low candidate)
                                (setq direction 'down sar extreme extreme low
                                      af acceleration)
                              (setq sar candidate)
-                             (when (> high extreme)
+                             (when (> high extreme-value)
                                (setq extreme high
                                      af (min maximum (+ af acceleration)))))
                            (setf (nth i result) sar))
                        (setq candidate (max candidate
-                                            (plist-get prior-bar :high)
-                                            older-high))
+                                            prior-high
+                                            older-high-value))
                        (if (> high candidate)
                            (setq direction 'up sar extreme extreme high
                                  af acceleration)
@@ -192,7 +207,7 @@ calculation, leaving nil through the next seed bar."
                          (when (< low extreme)
                            (setq extreme low
                                  af (min maximum (+ af acceleration)))))
-                       (setf (nth i result) sar)))
+                       (setf (nth i result) sar))))
                  (setq older-low (plist-get prior-bar :low)
                        older-high (plist-get prior-bar :high)
                        prior-bar bar)))))

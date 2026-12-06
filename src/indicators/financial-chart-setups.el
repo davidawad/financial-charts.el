@@ -39,7 +39,7 @@
 (require 'financial-chart-momentum)
 (require 'financial-chart-volatility)
 
-;; (financial-chart-setups--period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
+;; (financial-chart-setups--period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) int))
 (defun financial-chart-setups--period (value default name)
   "VALUE (or DEFAULT when nil) as a positive integer called NAME."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -49,9 +49,10 @@
     (unless (and (integerp value) (> value 0))
       (signal 'financial-chart-invalid-indicator
               (list (format "%s must be a positive integer, got %S" name value))))
+    (cl-check-type value integer)
     value))
 
-;; (financial-chart-setups--positive :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
+;; (financial-chart-setups--positive :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) number))
 (defun financial-chart-setups--positive (value default name)
   "VALUE (or DEFAULT when nil) as a positive number called NAME."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -61,6 +62,7 @@
     (unless (and (numberp value) (> value 0))
       (signal 'financial-chart-invalid-indicator
               (list (format "%s must be a positive number, got %S" name value))))
+    (cl-check-type value number)
     value))
 
 ;; (financial-chart-setups--closes :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -68,6 +70,15 @@
   "The numeric closes of BARS, nil where missing."
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (b) (let ((c (plist-get b :close))) (and (numberp c) c))) bars))
+
+;; (financial-chart-setups--numeric-close :: (function (mixed) (or nil number)))
+(defun financial-chart-setups--numeric-close (bar)
+  "Return BAR's numeric close, or nil when absent or nonnumeric."
+  (cl-check-type bar (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (let ((close (plist-get bar :close)))
+    (if (numberp close)
+        (progn (cl-check-type close number) close)
+      nil)))
 
 ;;; Wilder RSI
 
@@ -81,23 +92,32 @@ RSI is 100 when the average loss is zero.  A missing close restarts it."
   (cl-check-type period (or null integer string symbol))
   (let* ((period (financial-chart-setups--period period 14 "period"))
          (previous nil) (gain nil) (loss nil) (seed nil) result)
-    (dolist (close (financial-chart-setups--closes bars))
-      (push
-       (cond
-        ((null close) (setq previous nil gain nil loss nil seed nil) nil)
-        ((null previous) (setq previous close) nil)
-        (t
-         (let ((change (- close previous)))
-           (setq previous close)
-           (if gain
-               (setq gain (/ (+ (* gain (1- period)) (max change 0.0)) period)
-                     loss (/ (+ (* loss (1- period)) (max (- change) 0.0)) period))
-             (push change seed)
-             (when (= (length seed) period)
-               (setq gain (/ (apply #'+ (mapcar (lambda (c) (max c 0.0)) seed)) (float period))
-                     loss (/ (apply #'+ (mapcar (lambda (c) (max (- c) 0.0)) seed)) (float period)))))
-           (and gain (if (zerop loss) 100.0 (- 100.0 (/ 100.0 (+ 1.0 (/ gain loss)))))))))
-       result))
+    (dolist (bar bars)
+      (let ((close (financial-chart-setups--numeric-close bar)))
+        (push
+         (cond
+          ((null close) (setq previous nil gain nil loss nil seed nil) nil)
+          ((null previous) (setq previous close) nil)
+          (t
+           (let ((change (- (or close 0) (or previous 0))))
+             (setq previous close)
+             (if (and (numberp gain) (numberp loss))
+                 (setq gain (/ (+ (* (or gain 0) (1- period))
+                                  (max change 0.0))
+                               period)
+                       loss (/ (+ (* (or loss 0) (1- period))
+                                  (max (- change) 0.0))
+                               period))
+               (push change seed)
+               (when (= (length seed) period)
+                 (setq gain (/ (apply #'+ (mapcar (lambda (c) (max c 0.0)) seed))
+                               (float period))
+                       loss (/ (apply #'+ (mapcar (lambda (c) (max (- c) 0.0)) seed))
+                               (float period)))))
+             (and gain loss
+                  (if (zerop loss) 100.0
+                    (- 100.0 (/ 100.0 (+ 1.0 (/ gain loss)))))))))
+         result)))
     (nreverse result)))
 
 ;;; Force index

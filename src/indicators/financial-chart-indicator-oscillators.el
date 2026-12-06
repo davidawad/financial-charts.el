@@ -12,7 +12,7 @@
 (require 'cl-lib)
 (require 'financial-chart-indicator-api)
 
-;; (financial-chart--oscillator-period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
+;; (financial-chart--oscillator-period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) int))
 (defun financial-chart--oscillator-period (value default name)
   "Return positive integer VALUE or DEFAULT; identify invalid NAME."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -22,6 +22,7 @@
   (unless (and (integerp value) (> value 0))
     (signal 'wrong-type-argument (list (format "%s must be a positive integer" name)
                                        value)))
+  (cl-check-type value integer)
   value)
 
 ;; (financial-chart--oscillator-window-extreme :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))

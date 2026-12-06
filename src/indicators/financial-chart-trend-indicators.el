@@ -19,18 +19,19 @@
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (mapcar (lambda (bar) (plist-get bar :close)) bars))
 
-;; (financial-chart-trend--positive-period :: (function ((or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
+;; (financial-chart-trend--positive-period :: (function ((or nil int string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) int))
 (defun financial-chart-trend--positive-period (period default name)
   "Return PERIOD or DEFAULT, signaling if it is not a positive integer."
   (cl-check-type period (or null integer string symbol))
   (cl-check-type default (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type name (or null string symbol))
-  (setq period (or period default))
-  (unless (and (integerp period) (> period 0))
-    (signal 'financial-chart-invalid-indicator
-            (list (format "%s period must be a positive integer" name)
-                  :period period)))
-  period)
+  (let ((resolved (or period default)))
+    (unless (and (integerp resolved) (> resolved 0))
+      (signal 'financial-chart-invalid-indicator
+              (list (format "%s period must be a positive integer" name)
+                    :period resolved)))
+    (cl-check-type resolved integer)
+    resolved))
 
 ;; (financial-chart-trend--wma-values :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil int string symbol)) mixed))
 (defun financial-chart-trend--wma-values (values period)

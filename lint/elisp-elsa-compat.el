@@ -39,6 +39,15 @@
 ;; and reported its function name and arglist as free variables.  It is
 ;; now a declaration returning nil.
 ;;
+;; `setq' checked the new value against the variable's latest type: the
+;; type of its last assignment or narrowing, not of its binding.  Pushing
+;; twice onto a list bound to nil, or stepping a list variable after
+;; `(consp x)' narrowed it, was reported ("Variable verts expects `(cons
+;; ...)'").  The value is now checked against the binding's type (a
+;; constant widened to its type, nil to mixed, as Elsa does), and a
+;; macro's own gensym variables, which no one can annotate, are not
+;; checked.
+;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
 ;;
@@ -185,6 +194,74 @@ forms itself still sees its own uninterned symbols."
   "Analyse the `declare-function' FORM: a declaration, evaluating to nil."
   (oset form type (elsa-type-nil)))
 
+;;;; setq checks the binding's type
+
+(defun elisp-elsa-compat--gensym-p (name)
+  "Non-nil when NAME is a macro's gensym interned by this shim."
+  (string-match-p "-elsa-gensym-[0-9]+\\'" (symbol-name name)))
+
+(defun elisp-elsa-compat--bound-var (scope name)
+  "The variable NAME as SCOPE bound it, before assignments and narrowing.
+Falls back to its current binding when SCOPE has no lexical entry."
+  (or (cdr (seq-find (lambda (entry) (and (consp entry) (eq (car entry) 'lexical)))
+                     (gethash name (oref scope vars))))
+      (elsa-scope-get-var scope name)))
+
+(defun elisp-elsa-compat--analyse-setq (form scope state)
+  "Analyse the `setq' FORM in SCOPE and STATE.
+As Elsa's own, except that each value is checked against the type its
+variable was bound with, and gensym variables are not checked."
+  (let* ((args (elsa-cdr form))
+         (assignments (-partition 2 args)))
+    (-each assignments
+      (lambda (assignment)
+        (let* ((place (car assignment))
+               (val (cadr assignment))
+               (name (elsa-get-name place))
+               (var (elsa-scope-get-var scope place))
+               (bound (and var (elisp-elsa-compat--bound-var scope name)))
+               (special-var (elsa-state-get-defvar state name))
+               (special-var-type (and special-var (elsa-get-type special-var))))
+          (elsa--analyse-form val scope state)
+          (elsa-scope-assign-var scope
+            (elsa-variable :name name :type (oref val type)))
+          (unless (or var special-var)
+            (elsa-state-add-message state
+              (elsa-make-warning place
+                "Assigning to free variable %s"
+                (symbol-name name))))
+          (-when-let (type (and (not (elisp-elsa-compat--gensym-p name))
+                                (or (and bound (elsa-get-type bound))
+                                    special-var-type)))
+            (if (elsa-readonly-type-p type)
+                (elsa-state-add-message state
+                  (elsa-make-error place
+                    "Assignment to read-only variable %s"
+                    (symbol-name name)))
+              (let ((var-type (cond
+                               ((elsa-const-type-p type)
+                                (oref type type))
+                               ((elsa-type-nil-p type)
+                                (elsa-type-mixed))
+                               (t type))))
+                (unless (elsa-type-accept var-type val)
+                  (elsa-state-add-message state
+                    (elsa-make-error place
+                      (elsa-with-temp-explainer explainer
+                        (elsa-explain-and-indent explainer
+                          ("Variable %s expects `%s', got `%s'"
+                           (symbol-name name)
+                           (elsa-type-describe var-type)
+                           (elsa-type-describe (elsa-get-type val)))
+                          (elsa-type-accept var-type val explainer))
+                        explainer)
+                      :code "invalid-assignment")))))))))
+    (oset form type (oref (-last-item args) type))
+    (oset form narrow-types
+          (list (elsa-variable :name (elsa-get-name (car (-last-item assignments)))
+                               :type (elsa-type-make-non-nullable
+                                      (elsa-get-type (cadr (-last-item assignments)))))))))
+
 (defconst elisp-elsa-compat-backtrace-max 4000
   "Characters of a worker's backtrace kept in its error report.")
 
@@ -209,6 +286,7 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (advice-add 'elsa--macroexpand-form :around #'elisp-elsa-compat--macroexpand-form)
   (advice-add 'macroexpand-all :around #'elisp-elsa-compat--expanded)
   (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)
+  (defalias 'elsa--analyse:setq #'elisp-elsa-compat--analyse-setq)
   (defalias 'elsa--analyse:declare-function #'elisp-elsa-compat--analyse-declare-function)
   (advice-add 'elsa--worker-debugger :around #'elisp-elsa-compat--bounded-debugger))
 

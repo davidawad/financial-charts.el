@@ -90,6 +90,7 @@
 
 (defvar graphics-eas-domain-rows)
 (defvar graphics-eas-mark-params)
+(defvar eas-views)
 
 ;;; Templates
 

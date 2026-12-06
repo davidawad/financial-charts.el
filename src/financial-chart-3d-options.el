@@ -458,9 +458,11 @@ then `financial-chart-3d-options-bindings'; ARGS's slots (:greek,
           (financial-chart--invalid nil "density" "grid_length_mismatch"
                                     "density length must match price_grid for %s" (plist-get row :expiry)))
         (cl-loop for price in prices for value in density for i from 0 do
+                 (cl-check-type value number)
+                 (cl-check-type prev number)
                  (if first (setq first nil)
                    (setq cum (+ cum (* 0.5 (+ prev value) (- price (nth (1- i) prices))))))
-                 (setq prev value)
+                 (setq prev (+ value 0))
                  (push (list :expiry (plist-get row :expiry) :dte (plist-get row :dte)
                              :price price :density value :cumulative cum :forward (plist-get row :forward)
                              :spot spot

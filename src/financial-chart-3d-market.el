@@ -45,6 +45,8 @@
 (require 'financial-chart)
 (require 'financial-chart-eas-book)
 
+(defvar eas-views)
+
 (declare-function graphics-eas-define-mark "graphics-eas-marks" (mark function))
 (declare-function graphics-eas-open "graphics-eas" (source &rest args))
 (declare-function graphics-eas-show "graphics-eas" (view &optional cols rows window))

@@ -60,14 +60,18 @@ contracts:
 check-all: coverage branch-coverage types contracts
 
 # 3D variants (templates3d/, src/financial-chart-3d.el) need graphics.el
-# and the eas.el revision its Makefile pins (EAS_REV): `make deps-3d'
-# clones both into test/deps/ (git@gitlab.com, read access to
-# davidawad/graphics-el and davidawad/eas-el) and builds graphics.el's
-# Rust module.  `make test-3d' runs every test/financial-chart-3d*-test.el
+# and eas.el: `make deps-3d' clones both into test/deps/ (git@gitlab.com,
+# read access to davidawad/graphics-el and davidawad/eas-el) and builds
+# graphics.el's Rust module.  EAS_REV pins eas.el here rather than taking
+# graphics.el's own EAS_REV (0.2.7, which lacks eas-output and predates
+# the template goldens), so `make test EAS=test/deps/eas-el' and the 3D
+# suite run against one eas; `make deps-3d EAS_REV=' takes graphics.el's
+# pin.  `make test-3d' runs every test/financial-chart-3d*-test.el
 # against them; `make golden-3d' rewrites test/golden/3d/ and docs/3d.md.
 GRAPHICS_REPO ?= git@gitlab.com:davidawad/graphics-el.git
 GRAPHICS_REV ?= 6a374eadd25096ad4cba835a2da9f98f049c2774
 EAS_REPO ?= git@gitlab.com:davidawad/eas-el.git
+EAS_REV ?= 1cf6f83d632c41e70068f7a49c1266049304af96
 DEPS := test/deps
 GRAPHICS_DIR := $(DEPS)/graphics-el
 EAS3D_DIR := $(DEPS)/eas-el
@@ -81,10 +85,11 @@ deps-3d:
 	@if [ ! -d $(GRAPHICS_DIR)/.git ]; then git clone $(GRAPHICS_REPO) $(GRAPHICS_DIR); fi
 	@git -C $(GRAPHICS_DIR) cat-file -e $(GRAPHICS_REV)^{commit} 2>/dev/null || git -C $(GRAPHICS_DIR) fetch origin
 	git -C $(GRAPHICS_DIR) checkout -q --detach $(GRAPHICS_REV)
-	@rev=$$(sed -n 's/^EAS_REV := *//p' $(GRAPHICS_DIR)/Makefile); \
+	@rev='$(EAS_REV)'; from='financial-chart.el'"'"'s EAS_REV'; \
+	  if [ -z "$$rev" ]; then rev=$$(sed -n 's/^EAS_REV := *//p' $(GRAPHICS_DIR)/Makefile); from='graphics.el'"'"'s EAS_REV'; fi; \
 	  if [ ! -d $(EAS3D_DIR)/.git ]; then git clone --filter=blob:none $(EAS_REPO) $(EAS3D_DIR); fi; \
 	  git -C $(EAS3D_DIR) cat-file -e $$rev^{commit} 2>/dev/null || git -C $(EAS3D_DIR) fetch origin; \
-	  echo "eas.el at $$rev (graphics.el's EAS_REV)"; \
+	  echo "eas.el at $$rev ($$from)"; \
 	  git -C $(EAS3D_DIR) checkout -q --detach $$rev
 	$(MAKE) -C $(GRAPHICS_DIR) module EAS_DIR=$(CURDIR)/$(EAS3D_DIR)/src
 

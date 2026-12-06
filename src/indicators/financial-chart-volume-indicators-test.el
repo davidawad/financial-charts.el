@@ -53,6 +53,38 @@
                    '(0.0 nil 40.0)))
     (should (equal (financial-chart-chaikin-money-flow bars 1) '(0.0 nil 1.0)))))
 
+(ert-deftest financial-chart-volume-indicators-invalid-periods-name-the-parameter ()
+  (dolist (call (list (lambda ()
+                        (financial-chart-money-flow-index
+                         financial-chart-volume-indicators-test--bars 0))
+                      (lambda ()
+                        (financial-chart-chaikin-money-flow
+                         financial-chart-volume-indicators-test--bars -1))
+                      (lambda ()
+                        (financial-chart-chaikin-oscillator
+                         financial-chart-volume-indicators-test--bars 3 2))))
+    (should (eq (car (condition-case err
+                         (progn (funcall call) nil)
+                       (financial-chart-invalid-indicator err)))
+                'financial-chart-invalid-indicator))))
+
+(ert-deftest financial-chart-volume-indicators-flat-and-zero-volume-windows ()
+  (let ((flat '((:high 10 :low 10 :close 10 :volume 0)
+                (:high 10 :low 10 :close 10 :volume 0)
+                (:high 10 :low 10 :close 10 :volume 0))))
+    (should (equal (financial-chart-money-flow-index flat 2) '(nil nil 50.0)))
+    (should (equal (financial-chart-chaikin-money-flow flat 2) '(nil nil nil)))
+    (should (equal (financial-chart-accumulation-distribution flat) '(0.0 0.0 0.0))))
+  (let ((reversal '((:high 10 :low 8 :close 9 :volume 100)
+                    (:high 12 :low 10 :close 11 :volume 100)
+                    (:high 10 :low 8 :close 9 :volume 100))))
+    (should (equal (financial-chart-money-flow-index reversal 1)
+                   '(nil 100.0 0.0)))))
+
+(ert-deftest financial-chart-volume-indicators-ema-gap-reseeds-window ()
+  (should (equal (financial-chart--volume-ema '(1 3 nil 5 7 9) 2)
+                 '(nil 2.0 nil nil 6.0 8.0))))
+
 (ert-deftest financial-chart-volume-indicators-register-provider-neutral-calculators ()
   (let ((series (financial-chart-indicator-evaluate
                  'obv financial-chart-volume-indicators-test--bars)))

@@ -72,7 +72,8 @@
 ;; (cons CAR CDR) types did not accept ("Argument 1 accepts type
 ;; `sequence' but received `(mixed mixed)'"); they now do, a cons when
 ;; its car accepts the first element and its cdr the rest.  `sequence'
-;; accepts a (cons A B) type and nil (the empty list) too.
+;; accepts a (cons A B) type and nil (the empty list) too, and (list T)
+;; a (cons A B) whose A is a T and B a (list T).
 ;;
 ;; `and' and `or' dropped every assignment made inside them: after
 ;; (and (consp l) (progn (setq a (car l)) t)), A had its bound type
@@ -343,6 +344,14 @@ assigned: their type joins the one they had before."
       t
     (cl-call-next-method)))
 
+(cl-defmethod elsa-type-accept ((this elsa-type-list) (other elsa-type-cons) &optional explainer)
+  "The list THIS accepts the cons OTHER when it accepts its car and cdr.
+EXPLAINER is passed on."
+  (if (eq (eieio-object-class other) 'elsa-type-cons)
+      (and (elsa-type-accept (oref this item-type) (oref other car-type) explainer)
+           (elsa-type-accept this (oref other cdr-type) explainer))
+    (cl-call-next-method)))
+
 (cl-defmethod elsa-type-accept ((this elsa-type) (other elsa-type-nil) &optional _explainer)
   "THIS accepts nil, OTHER, when THIS is `sequence': nil is the empty list."
   (if (eq (eieio-object-class this) 'elsa-type-sequence)
@@ -364,14 +373,15 @@ Falls back to its current binding when SCOPE has no lexical entry."
 
 (defconst elisp-elsa-compat--kinds
   '(number symbol string (cons mixed mixed) (vector mixed) hash-table marker
-    buffer process frame window overlay char-table record (function (&rest mixed) mixed))
-  "One Elsa type of each kind of Lisp value but nil.")
+    buffer process frame window overlay char-table record)
+  "One Elsa type of each kind of Lisp value but nil and functions.")
 
 (defun elisp-elsa-compat--universal-p (type)
   "Non-nil when TYPE accepts a value of every kind: mixed spelt as a sum.
 A `cl-check-type' of (or null number symbol string list ... function)
 declares such a type."
   (and (elsa-sum-type-p type)
+       (cl-some #'elsa-function-type-p (oref type types))
        (cl-every (lambda (kind) (elsa-type-accept type (elsa--make-type kind)))
                  elisp-elsa-compat--kinds)))
 

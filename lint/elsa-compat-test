@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# elsa-compat-test: test lint/elisp-elsa-compat.el (dot-aso2l).  Run from the repo root.
+# ERT unit tests of the shim, then Elsa (elsa30) on two fixtures: lint/test/elsa-compat-clean.el
+# must have no errors, lint/test/elsa-compat-errors.el exactly the errors it lists.  Exit 0 when all pass.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$PWD
+"$here/elsa30" -L . "$here/test/elsa-compat-clean.el" "$here/test/elsa-compat-errors.el" > /dev/null 2>&1 || true
+emacs -Q --batch --eval "(progn (setq package-user-dir \"$root/.deps/elpa30\") (package-initialize))" \
+  -L "$here" -L "$here/test" -l elsa -l elisp-elsa-compat -l elisp-elsa-compat-test \
+  -f ert-run-tests-batch-and-exit || exit 1
+status=0
+check() {
+  local file=$1 want=$2 log errors
+  log=$("$here/elsa30" -L . "$file" 2>&1)
+  errors=$(grep -a -E '^[^ ]+:[0-9]+:[0-9]+:error:' <<< "$log")
+  if [ "$(grep -c . <<< "$errors")" != "$want" ]; then
+    echo "FAIL $file: want $want Elsa errors, got:"; echo "$errors"
+    grep -a -m3 -E '^(Error|ELSA_WORKER_DIED)' <<< "$log"
+    status=1
+  else
+    echo "ok $file: $want Elsa errors"
+  fi
+}
+check lint/test/elsa-compat-clean.el 0
+check lint/test/elsa-compat-errors.el 2
+exit $status

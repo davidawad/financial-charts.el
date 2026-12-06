@@ -44,9 +44,16 @@
 ;; twice onto a list bound to nil, or stepping a list variable after
 ;; `(consp x)' narrowed it, was reported ("Variable verts expects `(cons
 ;; ...)'").  The value is now checked against the binding's type (a
-;; constant widened to its type, nil to mixed, as Elsa does), and a
+;; constant widened to its type, nil to mixed, as Elsa does, and an
+;; integer to number), and a
 ;; macro's own gensym variables, which no one can annotate, are not
 ;; checked.
+;;
+;; With several overloads possible for an argument, Elsa kept only the
+;; narrowest, even when the argument's type (mixed, or a sum) did not
+;; show that the narrowest applies: for (- x 0.16) with x mixed, an
+;; (int ...) overload of `-' was kept and 0.16 then rejected.  Overloads
+;; are now narrowed only for an argument of a single concrete type.
 ;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
@@ -194,6 +201,17 @@ forms itself still sees its own uninterned symbols."
   "Analyse the `declare-function' FORM: a declaration, evaluating to nil."
   (oset form type (elsa-type-nil)))
 
+;;;; Overloads narrowed only for concrete arguments
+
+(defun elisp-elsa-compat--check-argument (orig index min max argument-form &rest args)
+  "Call ORIG with INDEX MIN MAX ARGUMENT-FORM and ARGS.
+When ARGUMENT-FORM's type is mixed or composite, every overload that
+may accept it stays: `elsa--simplify-overloads' keeps them all."
+  (if (cl-typep (oref argument-form type) '(or elsa-type-mixed elsa-composite-type))
+      (cl-letf (((symbol-function 'elsa--simplify-overloads) #'identity))
+        (apply orig index min max argument-form args))
+    (apply orig index min max argument-form args)))
+
 ;;;; setq checks the binding's type
 
 (defun elisp-elsa-compat--gensym-p (name)
@@ -206,6 +224,16 @@ Falls back to its current binding when SCOPE has no lexical entry."
   (or (cdr (seq-find (lambda (entry) (and (consp entry) (eq (car entry) 'lexical)))
                      (gethash name (oref scope vars))))
       (elsa-scope-get-var scope name)))
+
+(defun elisp-elsa-compat--widen (type)
+  "The type a variable bound with a value of TYPE may be assigned.
+A constant widens to its type, an integer to number (an unannotated
+counter bound to 0 may be stepped by a float) and nil to mixed."
+  (let ((type (if (elsa-const-type-p type) (oref type type) type)))
+    (cond
+     ((elsa-type-nil-p type) (elsa-type-mixed))
+     ((elsa-type-int-p type) (elsa-type-number))
+     (t type))))
 
 (defun elisp-elsa-compat--analyse-setq (form scope state)
   "Analyse the `setq' FORM in SCOPE and STATE.
@@ -238,12 +266,7 @@ variable was bound with, and gensym variables are not checked."
                   (elsa-make-error place
                     "Assignment to read-only variable %s"
                     (symbol-name name)))
-              (let ((var-type (cond
-                               ((elsa-const-type-p type)
-                                (oref type type))
-                               ((elsa-type-nil-p type)
-                                (elsa-type-mixed))
-                               (t type))))
+              (let ((var-type (elisp-elsa-compat--widen type)))
                 (unless (elsa-type-accept var-type val)
                   (elsa-state-add-message state
                     (elsa-make-error place
@@ -283,6 +306,7 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (defalias 'elsa--analyse:when-let* #'elisp-elsa-compat--analyse-when-let*)
   (advice-add 'elsa--analyse-defun-like-form :around #'elisp-elsa-compat--check-annotation)
   (advice-add 'elsa--check-argument-for-index :filter-return #'elisp-elsa-compat--overload-pairs)
+  (advice-add 'elsa--check-argument-for-index :around #'elisp-elsa-compat--check-argument)
   (advice-add 'elsa--macroexpand-form :around #'elisp-elsa-compat--macroexpand-form)
   (advice-add 'macroexpand-all :around #'elisp-elsa-compat--expanded)
   (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)

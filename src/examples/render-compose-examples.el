@@ -25,7 +25,7 @@
 (defun render-compose-examples--bars (n)
   "N synthetic weekday bars from 2026-03-02, a seeded random walk."
   (cl-check-type n (or null number))
-  (let ((seed 20261006) (close 100.0) (day (eas-time-ms 2026 3 2)) bars)
+  (let ((seed 20261006) (close (+ 100.0 0)) (day (eas-time-ms 2026 3 2)) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
       (dotimes (i n)
@@ -87,17 +87,26 @@
        (dir (expand-file-name "examples/compose" root))
        (bars (render-compose-examples--bars 80)))
   (make-directory dir t)
-  (pcase-dolist (`(,style ,title ,price ,panes) render-compose-examples--charts)
-    (let ((chart (list :title title :bars (vconcat bars) :price price :panes panes)))
+  (dolist (example render-compose-examples--charts)
+    (let* ((style (nth 0 example))
+           (title (nth 1 example))
+           (price (nth 2 example))
+           (panes (nth 3 example))
+           (chart (list :title title :bars (vconcat bars) :price price :panes panes)))
       (when (equal style "line")
         ;; A series computed elsewhere: one value per bar, null for none.
-        (setf (plist-get chart :price)
-              (plist-put (copy-sequence price) :series
-                         (vconcat (plist-get price :series)
-                                  (list (list :values (vconcat (cl-loop for b in bars for i from 0
-                                                                        collect (if (< i 5) :null
-                                                                                  (+ (plist-get b :close) 1.5))))
-                                              :label "model" :id "model" :color "#e91e63"))))))
+        (setq chart
+              (plist-put chart :price
+                         (plist-put (copy-sequence price) :series
+                                    (vconcat (plist-get price :series)
+                                             (vector (list :values
+                                                           (vconcat
+                                                            (cl-loop for b in bars
+                                                                     for i from 0
+                                                                     collect (if (< i 5) :null
+                                                                               (+ (plist-get b :close) 1.5))))
+                                                           :label "model" :id "model"
+                                                           :color "#e91e63"))))))
       (financial-chart-compose chart)
       (with-temp-file (expand-file-name (concat style ".json") dir)
         (insert (eas-json-pretty chart) "\n"))

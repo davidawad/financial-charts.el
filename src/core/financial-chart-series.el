@@ -60,13 +60,13 @@
    ((consp (cdr-safe p)) (cadr p))
    ((consp p) (cdr p))))
 
-;; (financial-chart-series-values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (list mixed)))
+;; (financial-chart-series-values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series-values (series)
   "Return SERIES (see Commentary) as a list of numbers, dropping nils."
   (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (delq nil (mapcar #'financial-chart-series--point-y (append series nil))))
 
-;; (financial-chart-series-xs :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (list mixed)))
+;; (financial-chart-series-xs :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-series-xs (series)
   "Return the X of every element of SERIES that has a numeric Y."
   (cl-check-type series (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
@@ -82,7 +82,7 @@
   (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (format "%g" (/ (round (* v 10)) 10.0)))
 
-;; (financial-chart-payoff-breakevens :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (list mixed)))
+;; (financial-chart-payoff-breakevens :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-breakevens (payoff)
   "Prices where PAYOFF (see Commentary) crosses zero, by linear interpolation.
 A point sitting exactly on zero counts once."

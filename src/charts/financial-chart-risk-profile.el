@@ -363,7 +363,7 @@ on zero belong to no region."
              unless (zerop sum)
              do (let ((side (if (> sum 0) 'profit 'loss))
                       (open (car regions)))
-                  (if (and open (eq side (plist-get open :side))
+                  (if (and regions open (eq side (plist-get open :side))
                            (equal p (car (last (plist-get open :points)))))
                       (setcar regions (plist-put open :points
                                                  (append (plist-get open :points) (list q))))

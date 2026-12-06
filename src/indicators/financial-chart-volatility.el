@@ -72,8 +72,8 @@ The first bar uses high minus low; later bars require the preceding close."
                  (if first
                      (- high low)
                    (max (- high low)
-                        (abs (- high previous-close))
-                        (abs (- low previous-close)))))))
+                        (abs (- high (or previous-close 0)))
+                        (abs (- low (or previous-close 0))))))))
          (setq previous-close close)
          (setq first nil)
          true-range))

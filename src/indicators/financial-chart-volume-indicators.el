@@ -62,9 +62,9 @@ series at the next valid bar."
                   (if (null previous-close)
                       (setq total volume)
                     (setq total
-                          (+ total
-                             (cond ((> close previous-close) volume)
-                                   ((< close previous-close) (- volume))
+                          (+ (or total 0)
+                             (cond ((> close (or previous-close 0)) volume)
+                                   ((< close (or previous-close 0)) (- volume))
                                    (t 0)))))))
              (setq previous-close close)
              value))))

@@ -90,6 +90,7 @@ book under about half of one core on either backend."
 (defvar financial-chart-book-templates '("ladder" "depth-live")
   "Templates that draw `financial-chart-book-rows'.")
 
+;; (financial-chart-book--make :: (function (&rest mixed) (struct financial-chart-book)))
 (cl-defstruct (financial-chart-book (:constructor financial-chart-book--make) (:copier nil))
   "An order book: price -> size per side, and when each level last changed."
   (bids (make-hash-table :test 'eql))
@@ -121,10 +122,9 @@ The message is FORMAT-STRING applied to ARGS."
     ((or "bid" "bids" ":bids") :bids)
     ((or "ask" "asks" ":asks") :asks)))
 
-;; (financial-chart-book--table :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string)) mixed))
+;; (financial-chart-book--table :: (function ((struct financial-chart-book) (or nil symbol string)) mixed))
 (defun financial-chart-book--table (book side)
   "BOOK's price table for SIDE (:bids or :asks)."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type side (or null symbol string))
   (if (eq side :bids) (financial-chart-book-bids book) (financial-chart-book-asks book)))
 
@@ -145,10 +145,9 @@ rounding makes a delta's price the same key as the snapshot's."
         ((and (sequencep level) (not (stringp level)) (= (length level) 2))
          (cons (elt level 0) (elt level 1)))))
 
-;; (financial-chart-book--fill-side :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
+;; (financial-chart-book--fill-side :: (function ((struct financial-chart-book) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book--fill-side (book side levels)
   "Put LEVELS (a snapshot's SIDE) into BOOK, signalling INVALID_BOOK."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (let ((table (financial-chart-book--table book side)) (index -1)
@@ -195,7 +194,13 @@ Signals INVALID_BOOK naming the bad level, or CROSSED_BOOK."
     (setf (financial-chart-book-fixed-tick book) (financial-chart-book--tick-option (plist-get snapshot :tick)))
     (financial-chart-book--fill-side book :bids (plist-get snapshot :bids))
     (financial-chart-book--fill-side book :asks (plist-get snapshot :asks))
-    (financial-chart-book--check-crossed book nil)
+    (let ((bid (financial-chart-book--best (financial-chart-book-bids book) :bids))
+          (ask (financial-chart-book--best (financial-chart-book-asks book) :asks)))
+      (when (and bid ask (> bid ask))
+        (financial-chart-book--fail
+         "CROSSED_BOOK" "" nil
+         "Best bid %s is above best ask %s; send deltas that uncross it or resend the book with financial-chart-book-reset"
+         bid ask)))
     book))
 
 ;; (financial-chart-book--best :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
@@ -205,16 +210,15 @@ Signals INVALID_BOOK naming the bad level, or CROSSED_BOOK."
   (cl-check-type side (or null symbol string))
   (let (best)
     (maphash (lambda (price _)
-               (when (or (null best) (if (eq side :bids) (> price best) (< price best)))
+               (when (or (null best) (if (eq side :bids) (> price (or best 0)) (< price (or best 0))))
                  (setq best price)))
              table)
     best))
 
-;; (financial-chart-book--check-crossed :: (function ((or nil number (list mixed) (vector mixed) record) (or nil number)) mixed))
+;; (financial-chart-book--check-crossed :: (function ((or (struct financial-chart-book) number (list mixed) (vector mixed) record) (or nil number)) mixed))
 (defun financial-chart-book--check-crossed (book index)
   "Signal CROSSED_BOOK when BOOK's best bid is above its best ask.
 INDEX is the last delta of the batch to report, or nil for a snapshot."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type index (or null number))
   (let ((bid (financial-chart-book--best (financial-chart-book-bids book) :bids))
         (ask (financial-chart-book--best (financial-chart-book-asks book) :asks)))
@@ -273,13 +277,12 @@ INDEX is the last delta of the batch to report, or nil for a snapshot."
             "Delta %d %ss %s %s, which is not in the book; the feed is out of sync: resend the book with financial-chart-book-reset"
             index op name price)))))
 
-;; (financial-chart-book-apply :: (function ((or nil number (list mixed) (vector mixed) record) (or nil number (list mixed) (vector mixed) hash-table) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-book-apply :: (function ((struct financial-chart-book) (or nil number (list mixed) (vector mixed) hash-table) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-book-apply (book deltas &optional now)
   "Apply DELTAS (a vector or list) to BOOK at time NOW; return BOOK.
 The batch is atomic: any failure signals `financial-chart-invalid-book'
 and leaves BOOK unchanged.  Changed levels are stamped with NOW
 \(default `eas-stream-clock') for flashing."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-check-type now (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((now (or now (funcall eas-stream-clock)))
@@ -332,13 +335,12 @@ and leaves BOOK unchanged.  Changed levels are stamped with NOW
   (cl-check-type decimals (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (float (string-to-number (financial-chart-book--fmt number decimals))))
 
-;; (financial-chart-book-tick :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
+;; (financial-chart-book-tick :: (function ((struct financial-chart-book)) mixed))
 (defun financial-chart-book-tick (book)
   "BOOK's tick and price precision as (TICK . DECIMALS).
 TICK is the book's tick option, else the smallest step between two
 of its prices (nil with fewer than two).  DECIMALS prints every price:
 the tick option's places, else the most any price needs."
-  (cl-check-type book (or null number list vector record))
   (if-let* ((tick (financial-chart-book-fixed-tick book)))
       (cons tick (financial-chart-book--decimals tick))
     (let (prices (decimals 0) step)
@@ -360,10 +362,9 @@ One more than DECIMALS when halving the two prices needs it."
 
 ;;; Rows
 
-;; (financial-chart-book--sorted :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
+;; (financial-chart-book--sorted :: (function ((struct financial-chart-book) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book--sorted (book side levels)
   "The nearest LEVELS of BOOK's SIDE as (PRICE . SIZE), best first."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (let (out)
@@ -378,13 +379,12 @@ One more than DECIMALS when halving the two prices needs it."
   (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (/ (fround (* x 1e9)) 1e9))
 
-;; (financial-chart-book-summary :: (function ((or nil number (list mixed) (vector mixed) record)) mixed))
+;; (financial-chart-book-summary :: (function ((struct financial-chart-book)) mixed))
 (defun financial-chart-book-summary (book)
   "BOOK's top of book: (:best-bid :best-ask :mid :spread :tick :decimals
 :bids :asks :deltas).  Mid and spread are rounded to the tick's
 precision (DECIMALS, see `financial-chart-book-tick').  Missing prices
 and an unknown tick are :null."
-  (cl-check-type book (or null number list vector record))
   (let* ((bid (financial-chart-book--best (financial-chart-book-bids book) :bids))
          (ask (financial-chart-book--best (financial-chart-book-asks book) :asks))
          (tick (financial-chart-book-tick book))
@@ -416,12 +416,11 @@ and an unknown tick are :null."
                      (format "mid %s  spread %s" label (financial-chart-book--fmt spread decimals))
                    "spread -"))))
 
-;; (financial-chart-book--side-rows :: (function ((or nil number (list mixed) (vector mixed) record) (or nil symbol string) (or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-book--side-rows :: (function ((struct financial-chart-book) (or nil symbol string) (or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-book--side-rows (book side levels mid decimals flash now)
   "Rows of BOOK's nearest LEVELS on SIDE, best first, with MID's fields.
 Prices are labelled with DECIMALS places.  A level stamped within
 FLASH seconds of NOW has changed 1."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (cl-check-type mid (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -440,7 +439,7 @@ FLASH seconds of NOW has changed 1."
                       :mid (plist-get mid :mid) :spread (plist-get mid :spread) :label "")))
             (financial-chart-book--sorted book side levels))))
 
-;; (financial-chart-book-rows :: (function ((or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-book-rows :: (function ((struct financial-chart-book) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-book-rows (book &key levels (flash financial-chart-book-flash) now)
   "BOOK's nearest LEVELS per side as eas rows: asks high to low, mid, bids.
 Each row is {side, price, price_label, size, cumulative, level, changed,
@@ -451,7 +450,6 @@ mid falls between ticks.  Changed is 1 for a level changed within
 FLASH seconds of NOW.  The {side: \"mid\"} row sits at the mid price
 \(the only side's best, or 0, when a side is empty) and its label
 states mid and spread."
-  (cl-check-type book (or null number list vector record))
   (cl-check-type levels (or null number list vector record))
   (cl-check-type flash (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type now (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))

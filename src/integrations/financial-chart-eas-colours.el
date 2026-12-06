@@ -69,10 +69,19 @@ pane), the unused one farthest from its nearest USED colour."
   (or (cl-find-if (lambda (c) (not (cl-some (lambda (u) (financial-chart-colours-near-p c u)) used)))
                   financial-chart-palette)
       (let ((free (cl-remove-if (lambda (c) (member c used)) financial-chart-palette)))
-        (cl-flet ((gap (c) (or (cl-loop for u in used for d = (financial-chart-colours--distance c u)
-                                        when d minimize d)
-                               0)))
-          (car (sort (copy-sequence free) (lambda (a b) (> (gap a) (gap b)))))))
+        (cdr
+         (car
+          (sort
+           (mapcar
+            (lambda (c)
+              (let ((distances
+                     (delq nil
+                           (mapcar (lambda (u)
+                                     (financial-chart-colours--distance c u))
+                                   used))))
+                (cons (if distances (apply #'min distances) 0) c)))
+            free)
+           (lambda (a b) (> (car a) (car b)))))))
       (car financial-chart-palette)))
 
 ;; (financial-chart-colours--group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

@@ -66,7 +66,10 @@ and returns the annotation's layers.")
   "Draw annotations of TYPE with FN (see `financial-chart-annotation-handlers')."
   (cl-check-type type (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type fn (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (setf (alist-get type financial-chart-annotation-handlers nil nil #'equal) fn)
+  (let ((entry (assoc type financial-chart-annotation-handlers)))
+    (if entry
+        (setcdr entry fn)
+      (push (cons type fn) financial-chart-annotation-handlers)))
   (unless (member type financial-chart-annotation-types)
     (setq financial-chart-annotation-types (append financial-chart-annotation-types (list type)))))
 
@@ -495,8 +498,8 @@ PATH locates PANE."
        ("text" (financial-chart-annotation--label ctx a layer-name at))
        ("box" (financial-chart-annotation--box ctx a layer-name at))
        ("fibonacci" (financial-chart-annotation--fibonacci ctx a layer-name at))
-       ((and (pred stringp) (guard (assoc type financial-chart-annotation-handlers)))
-        (funcall (cdr (assoc type financial-chart-annotation-handlers)) ctx a layer-name at))
+       ((and (pred stringp) (guard (assoc type (append financial-chart-annotation-handlers nil))))
+        (funcall (cdr (assoc type (append financial-chart-annotation-handlers nil))) ctx a layer-name at))
        ('nil (financial-chart-series-fail at "INVALID_ANNOTATION"
                                           "An annotation is an object with a \"type\" (%s), got %S"
                                           (string-join financial-chart-annotation-types ", ") a))

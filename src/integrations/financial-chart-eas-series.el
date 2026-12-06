@@ -132,7 +132,8 @@ PATH locates OBJECT."
                          (mapconcat (lambda (o) (format "%s" (plist-get o :name))) outputs ", ")))))
          (suffix (if params (concat " " (mapconcat (lambda (p) (format "%s" p)) params ",")) ""))
          (base-id (or (financial-chart-series-get item :id)
-                      (mapconcat #'financial-chart-series--slug (cons name params) "-")))
+                      (mapconcat #'financial-chart-series--slug
+                                 (append (list name) params) "-")))
          (base-label (financial-chart-series-get item :label))
          (several (or (cdr outputs) (and wanted (not (financial-chart-series-get item :id))))))
     (mapcar

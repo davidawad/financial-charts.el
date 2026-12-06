@@ -526,9 +526,13 @@ A view of trend.auto-lines: the newest support and resistance line."
              for colour = (or (financial-chart-series-get a :color) (plist-get ctx key))
              for layer = (format "%s-%s" name which)
              when (and e (member kind (list "both" which)))
-             append (pcase-let* ((`(,p1 ,p2) (mapcar (lambda (p) (financial-chart-markup--event-point ctx table p))
-                                                     (plist-get (plist-get e :geometry) :points)))
-                                 (row (financial-chart-markup--extend ctx p1 p2 extend)))
+             ;; `let*', not a `pcase-let*' pattern: Elsa cannot expand a
+             ;; backquote pattern inside a `cl-loop' clause.
+             append (let* ((points (mapcar (lambda (p) (financial-chart-markup--event-point ctx table p))
+                                           (plist-get (plist-get e :geometry) :points)))
+                           (p1 (nth 0 points))
+                           (p2 (nth 1 points))
+                           (row (financial-chart-markup--extend ctx p1 p2 extend)))
                       (list (financial-chart-markup--segments ctx layer (list row) colour
                                                               (financial-chart-series-get a :dash)
                                                               (or (financial-chart-series-get a :width) 1.5))

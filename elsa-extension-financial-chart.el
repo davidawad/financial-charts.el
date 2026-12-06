@@ -37,6 +37,8 @@
    ((eq type 'cons) '(cons mixed mixed))
    ((eq type 'vector) '(vector mixed))
    ((eq type 'function) '(function (&rest mixed) mixed))
+   ((eq type 'boolean) 'bool)
+   ((eq (car-safe type) 'satisfies) 'mixed)
    ((consp type) (mapcar #'financial-chart-elsa--cl-type type))
    (t type)))
 
@@ -46,10 +48,14 @@
          (type-form (elsa-nth 2 form))
          (variable-name (and (elsa-form-symbol-p variable-form)
                              (elsa-get-name variable-form)))
+         ;; A CL type Elsa has no syntax for (`member', `eql', a
+         ;; `cl-deftype') narrows nothing rather than aborting the file.
          (type (and type-form
-                    (elsa--make-type
-                     (financial-chart-elsa--cl-type
-                      (elsa-form-to-lisp type-form))))))
+                    (condition-case nil
+                        (elsa--make-type
+                         (financial-chart-elsa--cl-type
+                          (elsa-form-to-lisp type-form)))
+                      (error (elsa-type-mixed))))))
     (when (and variable-name type)
       (elsa-scope-narrow-var
        scope (elsa-variable :name variable-name :type type)))

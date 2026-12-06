@@ -1,18 +1,46 @@
-;;; elisp-elsa-compat.el --- Elsa fixes: file lexical-binding, worker cap -*- lexical-binding: t -*-
+;;; elisp-elsa-compat.el --- Elsa fixes: lexical-binding, when-let*, workers -*- lexical-binding: t -*-
 
-;; Part of swe-project-plugin-pack-elisp (dot-j74ah).
+;; Part of swe-project-plugin-pack-elisp (dot-j74ah, dot-dkb1c).
 ;;
 ;; Elsa 20250717 reads every analysed file (including dependencies such as
 ;; cl-generic.el) into a temp buffer and calls `emacs-lisp-mode', which leaves
 ;; `lexical-binding' nil even when the file's cookie says t (seen on Emacs
 ;; 30.1 and 31.1).  Macros that require lexical binding (`oclosure-lambda') then signal
 ;; (cl-assertion-failed (lexical-binding nil)) and Elsa reports a spurious
-;; error.  This shim sets `lexical-binding' from the file's own cookie in
-;; the main process and in every Elsa worker.
+;; error.  This shim sets `lexical-binding' from the file's own cookie.
+;;
+;; Elsa analyses `when-let*' as `let*', so a (VALUEFORM) binding, which
+;; binds no variable, crashed it (cl-no-applicable-method
+;; elsa-scope-add-var ... nil).  In a worker, Elsa's debugger then printed
+;; every backtrace frame in full, Elsa's whole EIEIO state included, until
+;; the worker ran out of memory: the "peculiar error" of dot-dkb1c.  This
+;; shim analyses such a binding as a form and bounds the backtrace.
+;;
+;; A function annotation Elsa cannot read (`&optional' in a function type)
+;; aborted the whole file; it is now an Elsa error on that definition.
+;; A call matching none of a function's overloads on its second or later
+;; argument crashed Elsa (it lost track of overload indices); fixed too.
+;;
+;; Fixes above apply in the main process and in every Elsa worker (each
+;; worker loads this file).
 ;;
 ;; It also caps Elsa's worker Emacs processes (default: one per CPU) at
-;; ELSA_WORKERS (default 2).  Use it through the `elsa30' wrapper, or load
-;; it after elsa, before `elsa-run':
+;; ELSA_WORKERS (default 2).
+;;
+;; A worker that fails is reported instead of dying silently.  async.el
+;; re-signals a worker's error in the parent after turning its propertized
+;; message into a list, so Emacs printed only "error in process sentinel:
+;; peculiar error"; a worker killed by a signal went unnoticed and the
+;; run waited forever.  Now the parent prints
+;;   ELSA_WORKER_DIED dep=FEATURE file=DEP cause=CAUSE
+;; (DEP being the dependency that worker was analysing) and exits with
+;; status 3.  A worker with no answer after ELSA_DEP_TIMEOUT seconds
+;; (default 300) counts as stalled and is reported the same way.  The
+;; per-file runner `elsa-files' uses the line to set DEP aside and measure
+;; the owned file without it.
+;;
+;; Use it through the `elsa30' wrapper (or `elsa-files'), or load it after
+;; elsa, before `elsa-run':
 ;;   emacs -Q --batch ... -l elsa -l elisp-elsa-compat.el -f elsa-run -with-exit FILE...
 
 ;;; Code:
@@ -20,31 +48,102 @@
 (require 'cl-lib)
 (require 'elsa)
 
-(defconst elisp-elsa-compat--advice-form
-  '(lambda (&rest _)
-     (setq-local lexical-binding
-                 (save-excursion
-                   (goto-char (point-min))
-                   (and (re-search-forward
-                         "-\\*-.*lexical-binding: *t" (line-end-position 2) t)
-                        t))))
-  "Advice body run before `elsa--setup-buffer' in each analysed buffer.")
+(defconst elisp-elsa-compat--file (or load-file-name buffer-file-name)
+  "This file, loaded again inside every Elsa worker.")
+
+(defun elisp-elsa-compat--lexical-cookie (&rest _)
+  "Set `lexical-binding' from the analysed buffer's own cookie."
+  (setq-local lexical-binding
+              (save-excursion
+                (goto-char (point-min))
+                (and (re-search-forward
+                      "-\\*-.*lexical-binding: *t" (line-end-position 2) t)
+                     t))))
+
+(defun elisp-elsa-compat--analyse-when-let* (form scope state)
+  "Analyse the `when-let*' FORM in SCOPE and STATE.
+A (VALUEFORM) binding is analysed as a form and binds nothing; the
+other bindings bind as in `let*'."
+  (let* ((bindings-maybe (elsa-cadr form))
+         (bindings (when (elsa-form-sequence-p bindings-maybe)
+                     (elsa-form-sequence bindings-maybe)))
+         (body (cddr (oref form sequence)))
+         (new-vars nil))
+    (dolist (binding bindings)
+      (if (and (elsa-form-list-p binding)
+               (= (length (elsa-form-sequence binding)) 1))
+          (elsa--analyse-form (car (elsa-form-sequence binding)) scope state)
+        (when-let* ((variable (elsa--analyse-variable-from-binding binding scope state)))
+          (push variable new-vars)
+          (elsa-scope-add-var scope variable))))
+    (if (not body)
+        (oset form type (elsa-type-nil))
+      (elsa--analyse-body body scope state)
+      (oset form type (oref (-last-item body) type)))
+    (dolist (v new-vars) (elsa-scope-remove-var scope v))))
+
+(defun elisp-elsa-compat--check-annotation (orig name args body form scope state)
+  "Call ORIG with NAME ARGS BODY FORM SCOPE STATE after checking FORM's annotation.
+An annotation Elsa cannot read (such as `&optional' in a function type)
+made Elsa abort the whole file.  It is reported as an error on FORM
+instead, and FORM is analysed as if it had none."
+  (condition-case err
+      (elsa--make-function-type-from-annotation (oref form annotation))
+    (error
+     (let ((text (error-message-string err)))
+       (when (string-prefix-p "Unknown Elsa type" text)
+         (elsa-state-add-message state
+           (elsa-make-error form "Invalid Elsa type annotation for `%s': %s" name text))
+         (oset form annotation nil)))))
+  (funcall orig name args body form scope state))
+
+(defun elisp-elsa-compat--overload-pairs (result)
+  "Return RESULT of `elsa--check-argument-for-index' with (OVERLOAD . INDEX) pairs.
+Elsa drops the `mapcar' that turns its (OVERLOAD INDEX ARG-INDEX)
+entries back into pairs, so from the second argument on an overload's
+index was a list and a call matching no overload crashed sorting them
+\(wrong-type-argument number-or-marker-p (1 0))."
+  (plist-put result :overloads
+             (mapcar (lambda (o) (if (consp (cdr o)) (cons (car o) (cadr o)) o))
+                     (plist-get result :overloads))))
+
+(defconst elisp-elsa-compat-backtrace-max 4000
+  "Characters of a worker's backtrace kept in its error report.")
+
+(defun elisp-elsa-compat--bounded-debugger (orig &rest args)
+  "Call ORIG, Elsa's worker debugger, with ARGS, printing bounded.
+Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
+  (let ((report (catch 'elsa-debugger-continue
+                  (let ((print-length 8) (print-level 3) (print-circle t))
+                    (apply orig args)))))
+    (throw 'elsa-debugger-continue
+           (if (and (eq (car-safe report) 'failed) (stringp (nth 1 report))
+                    (> (length (nth 1 report)) elisp-elsa-compat-backtrace-max))
+               (list 'failed (substring (nth 1 report) 0 elisp-elsa-compat-backtrace-max))
+             report))))
 
 (defun elisp-elsa-compat--install ()
-  "Install the cookie advice in this process."
-  (advice-add 'elsa--setup-buffer :before
-              (eval elisp-elsa-compat--advice-form t)
-              '((name . elisp-elsa-compat))))
+  "Install the analysis fixes in this process."
+  (advice-add 'elsa--setup-buffer :before #'elisp-elsa-compat--lexical-cookie)
+  (defalias 'elsa--analyse:when-let* #'elisp-elsa-compat--analyse-when-let*)
+  (advice-add 'elsa--analyse-defun-like-form :around #'elisp-elsa-compat--check-annotation)
+  (advice-add 'elsa--check-argument-for-index :filter-return #'elisp-elsa-compat--overload-pairs)
+  (advice-add 'elsa--worker-debugger :around #'elisp-elsa-compat--bounded-debugger))
 
 (defun elisp-elsa-compat--wrap-worker (worker)
-  "Return WORKER wrapped so the advice is installed inside the child."
-  (let ((form elisp-elsa-compat--advice-form)
-        (path load-path))
+  "Return WORKER wrapped so the child loads this file first.
+The child also requires the Elsa extensions the parent has loaded (a
+repository's Elsafile may register some that dependency analysis needs)."
+  (let ((file elisp-elsa-compat--file)
+        (path load-path)
+        (extensions (seq-filter
+                     (lambda (f) (string-prefix-p "elsa-extension-" (symbol-name f)))
+                     features)))
     `(lambda ()
        (setq load-path ',path)
        (require 'elsa)
-       (advice-add 'elsa--setup-buffer :before (eval ',form t)
-                   '((name . elisp-elsa-compat)))
+       (load ,file nil t)
+       (dolist (f ',extensions) (require f nil t))
        (funcall ,worker))))
 
 (defvar elisp-elsa-compat-workers
@@ -54,17 +153,141 @@
 Each worker is a full Emacs; many concurrent Elsa runs at one per CPU
 exhaust memory.  Override with the ELSA_WORKERS environment variable.")
 
+(defvar elisp-elsa-compat--jobs nil
+  "Alist of worker process to (OP DEP FILE START-TIME), its latest request.")
+
+(defvar elisp-elsa-compat--workers nil
+  "Worker processes of the current analysis, newest first.")
+
 (defun elisp-elsa-compat--fewer-workers (orig &rest args)
   "Call ORIG with ARGS while `num-processors' reports fewer CPUs."
+  (setq elisp-elsa-compat--workers nil
+        elisp-elsa-compat--jobs nil)
   (cl-letf (((symbol-function 'num-processors)
              (lambda (&rest _) elisp-elsa-compat-workers)))
     (apply orig args)))
 
+;;;; Worker failure reporting (dot-dkb1c)
+
+(defvar elisp-elsa-compat-dep-timeout
+  (let ((env (getenv "ELSA_DEP_TIMEOUT")))
+    (if (and env (string-match-p "\\`[0-9]+\\'" env)) (string-to-number env) 300))
+  "Seconds a worker may spend on one dependency before it counts as stalled.")
+
+(defconst elisp-elsa-compat--signal-names
+  '((1 . "SIGHUP") (2 . "SIGINT") (6 . "SIGABRT") (7 . "SIGBUS")
+    (9 . "SIGKILL, likely an out-of-memory kill") (11 . "SIGSEGV")
+    (13 . "SIGPIPE") (15 . "SIGTERM"))
+  "Names of the signals a dying worker usually reports.")
+
+(defun elisp-elsa-compat--note-send (process-or-key &rest args)
+  "Record the request ARGS the parent sends to worker PROCESS-OR-KEY."
+  (when (processp process-or-key)
+    (setf (alist-get process-or-key elisp-elsa-compat--jobs)
+          (list (plist-get args :op) (plist-get args :dep) (plist-get args :file)
+                (float-time)))))
+
+(defun elisp-elsa-compat--error-text (err)
+  "Describe ERR, an (ERROR-SYMBOL . DATA) sent back by a worker.
+async.el turns a propertized string #(\"msg\" ...) into the list
+\(\"msg\" ...), so such a list stands for its string."
+  (let ((data (mapcar (lambda (x) (if (and (consp x) (stringp (car x))) (car x) x))
+                      (cdr-safe err))))
+    (condition-case nil
+        (error-message-string (cons (car-safe err) data))
+      (error (format "%S" err)))))
+
+(defun elisp-elsa-compat-cause (status code &optional err)
+  "Describe how a worker ended: process STATUS, exit or signal CODE, ERR.
+ERR is the (ERROR-SYMBOL . DATA) the worker sent back, if any."
+  (cond
+   (err (let ((text (elisp-elsa-compat--error-text err)))
+          (if (string-match-p "\\`Memory exhausted" text)
+              "worker memory exhausted (ulimit -v cap reached)"
+            (concat "worker error: " text))))
+   ((eq status 'signal)
+    (format "worker killed by signal %d (%s)" code
+            (or (alist-get code elisp-elsa-compat--signal-names) "unknown")))
+   ((eq status 'stalled) (format "worker gave no result after %ds" code))
+   (t (format "worker exited with status %d" code))))
+
+(defun elisp-elsa-compat--say (format-string &rest args)
+  "Print FORMAT-STRING with ARGS and a newline straight to stderr.
+`message' printed nothing from inside Elsa's process filter."
+  (princ (concat (apply #'format format-string args) "\n") #'external-debugging-output))
+
+(defun elisp-elsa-compat--die (proc cause)
+  "Report that worker PROC failed with CAUSE and exit with status 3."
+  (let* ((job (alist-get proc elisp-elsa-compat--jobs))
+         (analyze (equal (car job) "analyze")))
+    (elisp-elsa-compat--say "ELSA_WORKER_DIED dep=%s file=%s cause=%s"
+             (if analyze (nth 1 job) "?") (if analyze (nth 2 job) "?") cause)
+    (kill-emacs 3)))
+
+(defun elisp-elsa-compat--check-done (proc &rest _)
+  "Report worker PROC when it ended badly (sentinel advice)."
+  (let ((status (process-status proc)))
+    (when (and (memq status '(exit signal))
+               (assq proc elisp-elsa-compat--jobs))
+      (let ((code (process-exit-status proc))
+            (result nil))
+        (when (and (eq status 'exit) (= code 0) (buffer-live-p (process-buffer proc)))
+          (with-current-buffer (process-buffer proc)
+            (save-excursion
+              (goto-char (point-max))
+              (when (re-search-backward "^(async-signal " nil t)
+                (setq result (condition-case nil
+                                 (read (replace-regexp-in-string
+                                        "#(" "(" (buffer-substring (point) (point-max))))
+                               (error '(async-signal (error "unreadable worker error")))))))))
+        (cond
+         (result (elisp-elsa-compat--die
+                  proc (elisp-elsa-compat-cause status code (nth 1 result))))
+         ((or (eq status 'signal) (/= code 0))
+          (elisp-elsa-compat--die proc (elisp-elsa-compat-cause status code))))))))
+
+(defun elisp-elsa-compat--watchdog ()
+  "Report a worker stuck on one dependency longer than the timeout."
+  (pcase-dolist (`(,proc ,op ,_dep ,_file ,start) elisp-elsa-compat--jobs)
+    (when (and op (process-live-p proc)
+               (> (- (float-time) start) elisp-elsa-compat-dep-timeout))
+      (elisp-elsa-compat--die
+       proc (elisp-elsa-compat-cause 'stalled elisp-elsa-compat-dep-timeout)))))
+
+(defun elisp-elsa-compat--note-worker (proc)
+  "Remember worker PROC, returned by `async-start'."
+  (push proc elisp-elsa-compat--workers)
+  proc)
+
+(defun elisp-elsa-compat--note-ack (orig worker-id workers-state &rest args)
+  "Wrap ORIG's parent handler for WORKER-ID: clear answered requests.
+A worker's error answer is reported as `ELSA_WORKER_DIED'.
+WORKERS-STATE and ARGS pass through."
+  (let ((handler (apply orig worker-id workers-state args)))
+    (lambda (result)
+      (let ((proc (nth worker-id (reverse elisp-elsa-compat--workers))))
+        (when (and proc (async-message-p result))
+          (if (equal (plist-get result :ack) "error")
+              (let ((trace (format "%s" (plist-get result :error))))
+                (elisp-elsa-compat--say "Elsa worker backtrace:\n%s" trace)
+                (elisp-elsa-compat--die
+                 proc (concat "worker error: "
+                              (string-trim (replace-regexp-in-string "\n.*" "" trace)))))
+            (setf (alist-get proc elisp-elsa-compat--jobs)
+                  (list nil nil nil (float-time))))))
+      (funcall handler result))))
+
 (elisp-elsa-compat--install)
-(advice-add 'elsa-analyse-file-parallel :around
-            #'elisp-elsa-compat--fewer-workers)
-(advice-add 'elsa--worker-function-factory :filter-return
-            #'elisp-elsa-compat--wrap-worker)
+(unless (bound-and-true-p async-in-child-emacs)
+  (advice-add 'elsa-analyse-file-parallel :around
+              #'elisp-elsa-compat--fewer-workers)
+  (advice-add 'elsa--worker-function-factory :filter-return
+              #'elisp-elsa-compat--wrap-worker)
+  (advice-add 'async-start :filter-return #'elisp-elsa-compat--note-worker)
+  (advice-add 'async-send :before #'elisp-elsa-compat--note-send)
+  (advice-add 'async-when-done :before #'elisp-elsa-compat--check-done)
+  (advice-add 'elsa--parent-function-factory :around #'elisp-elsa-compat--note-ack)
+  (run-with-timer 5 5 #'elisp-elsa-compat--watchdog))
 
 (provide 'elisp-elsa-compat)
 ;;; elisp-elsa-compat.el ends here

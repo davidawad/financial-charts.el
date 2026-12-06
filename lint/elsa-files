@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# elsa-files: run Elsa (elsa30) on each owned file alone and print its error count (dot-dkb1c).
+#   elsa-files [-L DIR]... FILE...
+# Run from the repo root, like elsa30. Per file it prints one line
+#   ELSA_FILE file=FILE ELSA_ERRORS=N
+# or, when Elsa cannot measure the file itself, ELSA_ERRORS=? with cause=WHY (exit status, signal name,
+# memory, timeout), then a total: ELSA_ERRORS=N when every file was measured, else ELSA_ERRORS=? unmeasured=K.
+# A dependency Elsa cannot analyse (its worker dies, runs out of memory or stalls: elsa30 prints
+# ELSA_WORKER_DIED) does not void the owned file: the dependency gets an empty Elsa cache, is reported as
+#   ELSA_STUB file=FILE dep=FEATURE cause=WHY
+# and the file is measured again without that dependency's definitions. Stubs are removed on exit.
+# Exit status: 0 = every file measured with no errors, 1 = errors, 2 = some file unmeasured.
+# Environment: ELSA30 (the wrapper to run, default: the elsa30 beside this script),
+# ELSA_FILE_TIMEOUT (seconds per Elsa run, default 1200), ELSA_FILES_RETRIES (stubs per file, default 8),
+# ELSA_FILES_LOG (directory for each run's full log, default a temporary one, removed on exit).
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+elsa30=${ELSA30:-$here/elsa30}
+timeout_s=${ELSA_FILE_TIMEOUT:-1200}
+retries=${ELSA_FILES_RETRIES:-8}
+loadpath=(); files=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -L) loadpath+=(-L "$2"); shift 2 ;;
+    *) files+=("$1"); shift ;;
+  esac
+done
+[ ${#files[@]} -gt 0 ] || { echo "usage: elsa-files [-L DIR]... FILE..." >&2; exit 2; }
+logs=${ELSA_FILES_LOG:-}
+if [ -z "$logs" ]; then logs=$(mktemp -d); trap 'rm -rf "$logs"; cleanup' EXIT; else mkdir -p "$logs"; trap cleanup EXIT; fi
+stubs=()
+cleanup() { local s; for s in ${stubs[@]+"${stubs[@]}"}; do rm -f "$s" "${s}c"; done; }
+
+# cause_of RC LOG: why a run that printed no count ended.
+cause_of() {
+  local rc=$1 log=$2
+  if grep -aq '^ELSA_FILES_TIMEOUT' "$log"; then echo "no result after ${timeout_s}s"
+  elif grep -aq 'Memory exhausted' "$log"; then echo "elsa memory exhausted on the file itself (ulimit -v cap, exit $rc)"
+  elif [ "$rc" -gt 128 ] && [ "$rc" -le 192 ]; then echo "elsa killed by signal $((rc - 128)) (SIG$(kill -l $((rc - 128)) 2>/dev/null || echo '?'))"
+  else
+    local err
+    err=$(grep -a -m1 -E '^(Error|Debugger entered)' "$log" | cut -c1-200)
+    echo "elsa exited with status $rc${err:+: $err}"
+  fi
+}
+
+total=0; unmeasured=0; n=0
+for f in "${files[@]}"; do
+  n=$((n + 1))
+  dir=$(cd "$(dirname "$f")" && pwd)/.elsa
+  tries=0
+  while :; do
+    log=$logs/$n-$(basename "$f").$tries.log
+    start=$SECONDS
+    timeout -k 10 "$timeout_s" "$elsa30" ${loadpath[@]+"${loadpath[@]}"} "$f" > "$log" 2>&1
+    rc=$?
+    # timeout exits 124 (or 137 after -k); a SIGKILL from the OOM killer is 137 too, so check the clock.
+    { [ "$rc" = 124 ] || [ "$rc" = 137 ]; } && [ $((SECONDS - start)) -ge "$timeout_s" ] && echo "ELSA_FILES_TIMEOUT" >> "$log"
+    count=$(grep -aoE '^Analysis finished with [0-9]+ errors' "$log" | tail -1 | grep -oE '[0-9]+')
+    if [ -n "$count" ]; then
+      echo "ELSA_FILE file=$f ELSA_ERRORS=$count"
+      total=$((total + count)); break
+    fi
+    died=$(grep -a -m1 '^ELSA_WORKER_DIED ' "$log")
+    dep=$(sed -n 's/^ELSA_WORKER_DIED dep=\([^ ]*\) .*/\1/p' <<< "$died")
+    cause=$(sed -n 's/^ELSA_WORKER_DIED .* cause=//p' <<< "$died")
+    stub=$dir/$dep-elsa-cache.el
+    if [ -n "$dep" ] && [ "$dep" != "?" ] && [ "$tries" -lt "$retries" ] && [[ " ${stubs[*]-} " != *" $stub "* ]]; then
+      dfile=$(sed -n 's/^ELSA_WORKER_DIED .* file=\([^ ]*\) cause=.*/\1/p' <<< "$died")
+      mkdir -p "$dir"
+      rm -f "${stub}c"
+      printf '(elsa-in-file "%s")\n;; elsa-files stub: Elsa could not analyse this dependency (%s)\n' "$dfile" "$cause" > "$stub"
+      stubs+=("$stub")
+      echo "ELSA_STUB file=$f dep=$dep cause=$cause"
+      tries=$((tries + 1)); continue
+    fi
+    echo "ELSA_FILE file=$f ELSA_ERRORS=? cause=${cause:-$(cause_of "$rc" "$log")}"
+    unmeasured=$((unmeasured + 1)); break
+  done
+done
+if [ "$unmeasured" -gt 0 ]; then echo "ELSA_ERRORS=? unmeasured=$unmeasured"; exit 2; fi
+echo "ELSA_ERRORS=$total"
+[ "$total" = 0 ]

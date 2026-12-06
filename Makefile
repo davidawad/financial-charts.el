@@ -49,10 +49,8 @@ branch-coverage: deps-3d
 types:
 	$(EMACS) -Q --batch -l lint/elisp-type-coverage.el \
 	  -f elisp-type-coverage-batch --min 100 $(SOURCES)
-	@status=0; for source in $(SOURCES); do \
-	  lint/elsa30 -L . $(LOAD_PATHS) -L test/deps/graphics-el/lisp \
-	    -L $(EAS)/src "$$source" || status=1; \
-	  done; exit $$status
+	lint/elsa30 -L . $(LOAD_PATHS) -L test/deps/graphics-el/lisp \
+	  -L $(EAS)/src $(SOURCES)
 
 contracts:
 	$(EMACS) -Q --batch -l lint/elisp-contract-coverage.el \

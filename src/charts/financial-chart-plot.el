@@ -102,29 +102,29 @@ CHANGES is a vector of repeating daily moves, defaulting to
                               :volume (+ 9000 (* 375 (% (* index 7) 24)))
                               :time (+ 1700000000000 (* index 86400000)))
                         bars)
-                  (setq open close)))
+                  (setq open (+ close 0.0))))
     (nreverse bars)))
 
 ;; (financial-chart--shape-registry :: (function () (list mixed)))
 (defun financial-chart--shape-registry ()
   "Return the built-in data-shape registry."
-  (list '(series
-          :doc "Numbers, (X Y) lists or (X . Y) conses, oldest first.  A nil Y is skipped."
-          :example ((1 40.0) (2 45.0) (3 50.0) (4 42.0))
-          :validator financial-chart--validate-series)
-        '(payoff
-          :doc "(PRICE PNL) pairs sorted by ascending price; both numeric."
-          :example ((90 50) (95 0) (100 -100) (105 0) (110 50))
-          :validator financial-chart--validate-payoff)
-        '(labeled
-          :doc "(LABEL . VALUE) conses, e.g. P/L per position; VALUE numeric."
-          :example (("AAPL" . 1200) ("VTI" . 8000) ("TSLA" . -950))
-          :validator financial-chart--validate-labeled)
-        '(ohlc
-          :doc "bar/v1 plists (:open :high :low :close [:volume] [:time]), oldest\nfirst: high >= max(open, close) >= min(open, close) >= low, :volume\nnon-negative, :time epoch milliseconds, on every bar or none, strictly\nincreasing."
-          :example ((:open 100 :high 103 :low 99 :close 102 :volume 12000 :time 1700000000000)
-                    (:open 102 :high 104 :low 101 :close 101.5 :volume 9500 :time 1700086400000))
-          :validator financial-chart--validate-ohlc)))
+  (list (list 'series
+              :doc "Numbers, (X Y) lists or (X . Y) conses, oldest first.  A nil Y is skipped."
+              :example (financial-chart--example-series 100.0)
+              :validator #'financial-chart--validate-series)
+        (list 'payoff
+              :doc "(PRICE PNL) pairs sorted by ascending price; both numeric."
+              :example (financial-chart--example-payoff)
+              :validator #'financial-chart--validate-payoff)
+        (list 'labeled
+              :doc "(LABEL . VALUE) conses, e.g. P/L per position; VALUE numeric."
+              :example '(("AAPL" . 1200) ("VTI" . 8000) ("QQQ" . 2650) ("TLT" . -720)
+                         ("GLD" . 430) ("MSFT" . 980) ("NVDA" . 1540) ("CASH" . 2100))
+              :validator #'financial-chart--validate-labeled)
+        (list 'ohlc
+              :doc "bar/v1 plists (:open :high :low :close [:volume] [:time]), oldest\nfirst: high >= max(open, close) >= min(open, close) >= low, :volume\nnon-negative, :time epoch milliseconds, on every bar or none, strictly\nincreasing."
+              :example (financial-chart--example-ohlc)
+              :validator #'financial-chart--validate-ohlc)))
 
 ;; (financial-chart-shapes :: (list mixed))
 (defvar financial-chart-shapes
@@ -134,16 +134,6 @@ CHANGES is a vector of repeating daily moves, defaulting to
 :values (DATA PROPS -> numbers) feeds explain and SVG provenance;
 :from-json (parsed JSON DATA -> Lisp DATA) is for callers that parse JSON.
 Both are optional, so a module adding a shape never edits this file.")
-
-(setf (plist-get (alist-get 'series financial-chart-shapes) :example)
-      (financial-chart--example-series 100.0)
-      (plist-get (alist-get 'payoff financial-chart-shapes) :example)
-      (financial-chart--example-payoff)
-      (plist-get (alist-get 'labeled financial-chart-shapes) :example)
-      '(("AAPL" . 1200) ("VTI" . 8000) ("QQQ" . 2650) ("TLT" . -720)
-        ("GLD" . 430) ("MSFT" . 980) ("NVDA" . 1540) ("CASH" . 2100))
-      (plist-get (alist-get 'ohlc financial-chart-shapes) :example)
-      (financial-chart--example-ohlc))
 
 ;; (financial-chart-kinds :: (list mixed))
 (defvar financial-chart-kinds
@@ -688,7 +678,7 @@ one-line note instead of failing."
            (end (max (1+ start) (min (cdr window) length))))
       (cons start end))))
 
-;; (financial-chart-plot--visible-data :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-plot--visible-data :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (cons mixed number)))
 (defun financial-chart-plot--visible-data (kind data)
   "Return KIND's current visible data slice and its starting index."
   (cl-check-type kind (or null symbol string))
@@ -744,8 +734,8 @@ Ys), so that row is the slice's Nth plotted point."
     (cl-check-type base-index number)
     (when financial-chart-plot--last-inspected-point
       (message nil))
-    (setq financial-chart-plot--last-inspected-point nil
-          financial-chart-plot--base-index base-index)
+    (setq financial-chart-plot--last-inspected-point nil)
+    (set 'financial-chart-plot--base-index base-index)
     (let ((inhibit-read-only t))
       (erase-buffer)
       (when-let* ((title (plist-get props :title)))
@@ -841,7 +831,7 @@ for a real timer."
   (interactive)
   (if (financial-chart-plot--series-view-p)
       (progn
-        (setq financial-chart-plot--zoom-window nil)
+        (set 'financial-chart-plot--zoom-window nil)
         (financial-chart-plot--render))
     (message "Zoom is available for series charts")))
 
@@ -879,8 +869,8 @@ A configured timer starts automatically and refreshes while visible."
         (financial-chart-plot-mode)
         (setq financial-chart-plot--spec
               (list kind data (financial-chart-plot--plist-drop props :buffer)))
-        (setq financial-chart-plot--zoom-window nil
-              financial-chart-plot--last-inspected-point nil))
+        (set 'financial-chart-plot--zoom-window nil)
+        (setq financial-chart-plot--last-inspected-point nil))
       (unless noninteractive (pop-to-buffer buf))
       (with-current-buffer buf
         (financial-chart-plot-refresh)

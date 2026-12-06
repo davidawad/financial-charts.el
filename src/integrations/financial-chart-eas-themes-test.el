@@ -69,6 +69,16 @@
   (should (equal (financial-chart-theme--ansi "brightblue") "brightblue"))
   (should (equal (financial-chart-theme--ansi "#123456") "#123456")))
 
+(ert-deftest financial-chart-theme-ansi-uses-graphic-face-colours-when-available ()
+  (let ((noninteractive nil))
+    (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _frame) t))
+              ((symbol-function 'facep) (lambda (face) (eq face 'ansi-color-bright-blue)))
+              ((symbol-function 'face-foreground)
+               (lambda (face &optional _frame _inherit)
+                 (if (eq face 'default) "#eeeeee" "#123abc"))))
+      (should (equal (financial-chart-theme--ansi "brightblue") "#123abc"))
+      (should (equal (financial-chart-theme--ansi "unspecified-fg") "#eeeeee")))))
+
 ;;; Compose
 
 (ert-deftest financial-chart-theme-colours-the-chart ()

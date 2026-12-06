@@ -44,9 +44,13 @@
 (require 'financial-chart-eas-markups)
 (require 'financial-chart-evaluate)
 
-(declare-function financial-chart-compose-read "financial-chart-eas-compose" (chart))
-(declare-function financial-chart-compose--bars "financial-chart-eas-compose" (chart))
-(declare-function financial-chart-compose--pane-series "financial-chart-eas-compose" (pane bars path))
+(eval-when-compile
+  (defvar financial-chart-compose-read)
+  (defvar financial-chart-compose--bars)
+  (defvar financial-chart-compose--pane-series))
+(declare-function financial-chart-compose-read "financial-chart-eas-compose")
+(declare-function financial-chart-compose--bars "financial-chart-eas-compose")
+(declare-function financial-chart-compose--pane-series "financial-chart-eas-compose")
 
 ;; (financial-chart-series-reference-levels :: mixed)
 (defvar financial-chart-series-reference-levels
@@ -81,10 +85,11 @@ Default: the newest record in `financial-chart-evidence-directory'.")
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((v (vconcat values)) (n (length v)) (k 5))
     (when (and (> n k) (aref v (1- n)) (aref v (- n 1 k)))
-      (let* ((range (/ (cl-loop for i from (- n k) below n
-                                for b = (nth i bars)
-                                sum (- (plist-get b :high) (plist-get b :low)))
-                       (float k)))
+      (let* ((ranges (mapcar (lambda (offset)
+                               (let ((bar (nth (+ (- n k) offset) bars)))
+                                 (- (plist-get bar :high) (plist-get bar :low))))
+                             (number-sequence 0 (1- k))))
+             (range (/ (apply #'+ ranges) (float k)))
              (slope (/ (- (aref v (1- n)) (aref v (- n 1 k))) (* k (if (> range 0) range 1.0)))))
         (cond ((> slope 0.05) "up") ((< slope -0.05) "down") (t "flat"))))))
 
@@ -119,7 +124,8 @@ Default: the newest record in `financial-chart-evidence-directory'.")
   (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (numberp x) (/ (fround (* (float x) 100)) 100.0)))
 
-(declare-function financial-chart-live-view-chart "financial-chart-eas-live" (id))
+(eval-when-compile (defvar financial-chart-live-view-chart))
+(declare-function financial-chart-live-view-chart "financial-chart-eas-live")
 
 ;; (financial-chart-summarize--source :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--source (chart)
@@ -231,13 +237,20 @@ events (8).  Pure for a description."
   (cl-check-type evidence (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((below (seq-find (lambda (l) (equal (plist-get l :side) "below")) levels))
          (above (seq-find (lambda (l) (equal (plist-get l :side) "above")) levels))
-         (osc (cl-loop for (k v) on states by #'cddr
-                       when (member (plist-get v :state) '("overbought" "oversold"))
-                       collect (format "%s %s %s" (substring (symbol-name k) 1) (plist-get v :value)
-                                       (plist-get v :state))))
-         (trend (cl-loop for (k v) on states by #'cddr
-                         when (member (plist-get v :state) '("up" "down"))
-                         collect (format "%s %s" (substring (symbol-name k) 1) (plist-get v :state))))
+         (pairs (seq-partition states 2))
+         (osc (delq nil
+                    (mapcar (lambda (pair)
+                              (let ((k (car pair)) (v (cadr pair)))
+                                (when (member (plist-get v :state) '("overbought" "oversold"))
+                                  (format "%s %s %s" (substring (symbol-name k) 1) (plist-get v :value)
+                                          (plist-get v :state)))))
+                            pairs)))
+         (trend (delq nil
+                      (mapcar (lambda (pair)
+                                (let ((k (car pair)) (v (cadr pair)))
+                                  (when (member (plist-get v :state) '("up" "down"))
+                                    (format "%s %s" (substring (symbol-name k) 1) (plist-get v :state)))))
+                              pairs)))
          (event (car recent)))
     (string-join
      (delq nil
@@ -269,7 +282,8 @@ the chart/v1 envelope with its cost."
   (cl-check-type since (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((start (float-time)))
     (condition-case err
-        (let ((digest (financial-chart-summarize chart :since (or since 20))))
+        (let ((digest (apply #'financial-chart-summarize
+                             (list chart :since (or since 20) :max-events 8))))
           (list :contract "chart/v1" :ok t :data digest
                 :next ["(financial-chart-chart-events CHART)" "(financial-chart-expand CHART)"]
                 :cost (list :ms (round (* 1000 (- (float-time) start)))
@@ -291,6 +305,13 @@ the chart/v1 envelope with its cost."
       (eas-agent-fail (plist-get answer :reason) (plist-get answer :evidence) nil
                       (eas-agent-live-cmd "views")))))
 
+(eval-when-compile
+  (defvar eas-agent-register-verb)
+  (defvar eas-agent-ok)
+  (defvar eas-agent-fail)
+  (defvar eas-agent-live-cmd)
+  (defvar eas-agent-arg-required)
+  (defvar eas-agent-arg-number))
 (declare-function eas-agent-register-verb "eas-agent-core")
 (declare-function eas-agent-ok "eas-agent-core")
 (declare-function eas-agent-fail "eas-agent-core")

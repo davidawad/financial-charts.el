@@ -120,21 +120,26 @@ SEEN holds the names being resolved, to refuse a cycle."
                                      (mapconcat #'identity (financial-chart-theme-names) ", ")))
       (financial-chart-theme--object (cdr entry) path (cons theme seen))))
    ((and (listp theme) (keywordp (car theme)))
-    (cl-loop for (k _) on theme by #'cddr
-             unless (memq k financial-chart-theme-keys)
-             do (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name k) 1))
-                                             "INVALID_THEME" "Unknown theme key %s; keys: %s"
-                                             (substring (symbol-name k) 1)
-                                             (mapconcat (lambda (k) (substring (symbol-name k) 1))
-                                                        financial-chart-theme-keys ", ")))
+    (dolist (pair (seq-partition theme 2))
+      (let ((k (car pair)))
+        (unless (memq k financial-chart-theme-keys)
+          (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name k) 1))
+                                       "INVALID_THEME" "Unknown theme key %s; keys: %s"
+                                       (substring (symbol-name k) 1)
+                                       (mapconcat (lambda (key) (substring (symbol-name key) 1))
+                                                  financial-chart-theme-keys ", ")))))
     (let ((palette (plist-get theme :palette)))
       (when (and palette (not (and (sequencep palette) (not (stringp palette))
                                    (seq-every-p #'stringp palette))))
         (financial-chart-series-fail (concat path "/palette") "INVALID_THEME"
                                      "A theme's palette is an array of colours, got %S" palette)))
     (let ((base (plist-get theme :base)))
-      (append (cl-loop for (k v) on theme by #'cddr
-                       unless (memq k '(:base :doc)) append (list k (if (eq k :palette) (append v nil) v)))
+      (append (apply #'append
+                     (mapcar (lambda (pair)
+                               (let ((k (car pair)) (v (cadr pair)))
+                                 (unless (memq k '(:base :doc))
+                                   (list k (if (eq k :palette) (append v nil) v)))))
+                             (seq-partition theme 2)))
               (and base (financial-chart-theme--object base (concat path "/base") seen)))))
    (t (financial-chart-series-fail path "INVALID_THEME"
                                    "A theme is a name (%s) or an object, got %S"
@@ -170,10 +175,13 @@ those); a tty frame and batch keep the name, which the terminal maps."
 (defun financial-chart-theme--colours (theme)
   "THEME's colours with ANSI names mapped by `financial-chart-theme--ansi'."
   (cl-check-type theme (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-loop for (k v) on theme by #'cddr
-           append (list k (cond ((stringp v) (financial-chart-theme--ansi v))
-                                ((consp v) (mapcar #'financial-chart-theme--ansi v))
-                                (t v)))))
+  (apply #'append
+         (mapcar (lambda (pair)
+                   (let ((k (car pair)) (v (cadr pair)))
+                     (list k (cond ((stringp v) (financial-chart-theme--ansi v))
+                                   ((consp v) (mapcar #'financial-chart-theme--ansi v))
+                                   (t v)))))
+                 (seq-partition theme 2))))
 
 ;; (financial-chart-theme-halo :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme-halo (theme)
@@ -232,8 +240,11 @@ colour and the halo, for the duration of FN."
 (defun financial-chart-theme-describe ()
   "The shipped themes as JSON-ready data."
   (vconcat (mapcar (lambda (e) (append (list :name (car e))
-                                       (cl-loop for (k v) on (cdr e) by #'cddr
-                                                append (list k (if (consp v) (vconcat v) v)))))
+                                       (apply #'append
+                                              (mapcar (lambda (pair)
+                                                        (let ((k (car pair)) (v (cadr pair)))
+                                                          (list k (if (consp v) (vconcat v) v))))
+                                                      (seq-partition (cdr e) 2)))))
                    financial-chart-themes)))
 
 (provide 'financial-chart-eas-themes)

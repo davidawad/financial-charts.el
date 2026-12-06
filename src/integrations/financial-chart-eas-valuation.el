@@ -210,9 +210,12 @@ the stadium."
   (cl-check-type digits (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((sign (if (string-prefix-p "-" digits) "-" "")) (s (string-remove-prefix "-" digits)))
     (while (string-match "\\`\\([0-9]+\\)\\([0-9]\\{3\\}\\)" s)
-      (setq s (replace-match "\\1,\\2" nil nil s)))
+      (setq s (concat (match-string 1 s) "," (match-string 2 s)
+                      (substring s (match-end 0)))))
     (while (string-match "\\([0-9]+\\)\\([0-9]\\{3\\}\\)\\(,\\|\\'\\)" s)
-      (setq s (replace-match "\\1,\\2\\3" nil nil s)))
+      (setq s (concat (substring s 0 (match-beginning 0))
+                      (match-string 1 s) "," (match-string 2 s) (match-string 3 s)
+                      (substring s (match-end 0)))))
     (concat sign s)))
 
 ;; (financial-chart-valuation--approach-label :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -230,9 +233,10 @@ the stadium."
         ((stringp weights) weights)
         ((and (consp weights) (keywordp (car weights)))
          (string-join
-          (cl-loop for (key value) on weights by #'cddr
-                   collect (format "%s %s" (substring (symbol-name key) 1)
-                                   (financial-chart-valuation--weights-text value)))
+          (mapcar (lambda (pair)
+                    (format "%s %s" (substring (symbol-name (car pair)) 1)
+                            (financial-chart-valuation--weights-text (cadr pair))))
+                  (seq-partition weights 2))
           ", "))
         ((or (vectorp weights) (listp weights))
          (string-join (mapcar #'financial-chart-valuation--weights-text
@@ -393,7 +397,6 @@ dispersion line."
                                                                      value (plist-get row :unit))
                                                                     unit-label)))))
               rows)))
-    (setq rows (nreverse rows))
     (let ((markers
            (delq nil
                  (list (when-let* ((v (financial-chart-valuation--get stadium :reference)))
@@ -409,7 +412,7 @@ dispersion line."
                                                       (financial-chart-valuation--format (plist-get m :value) unit))
                                         :value_label (financial-chart-valuation--format (plist-get m :value) unit))))
                       markers)
-              rows
+              (nreverse rows)
               (list (list :band "caption" :label "caption" :series "caption"
                           :note (financial-chart-valuation--caption stadium)))))))
 
@@ -451,14 +454,15 @@ dispersion line."
   "NAME's value in VALUATION: a line, an assumption or a component."
   (cl-check-type valuation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type name (or null string symbol))
-  (or (cl-loop for line in (financial-chart-valuation--items (plist-get valuation :lines))
-               when (equal (plist-get line :key) name) return (cons (plist-get line :value) nil))
-      (cl-loop for a in (financial-chart-valuation--items (plist-get valuation :assumptions))
-               when (equal (plist-get a :name) name)
-               return (cons (plist-get a :value) (plist-get a :unit)))
-      (cl-loop for c in (financial-chart-valuation--items (plist-get valuation :components))
-               when (equal (plist-get c :key) name)
-               return (cons (plist-get (plist-get c :valuation) :value) nil))))
+  (or (let ((line (seq-find (lambda (item) (equal (plist-get item :key) name))
+                            (financial-chart-valuation--items (plist-get valuation :lines)))))
+        (and line (cons (plist-get line :value) nil)))
+      (let ((assumption (seq-find (lambda (item) (equal (plist-get item :name) name))
+                                  (financial-chart-valuation--items (plist-get valuation :assumptions)))))
+        (and assumption (cons (plist-get assumption :value) (plist-get assumption :unit))))
+      (let ((component (seq-find (lambda (item) (equal (plist-get item :key) name))
+                                 (financial-chart-valuation--items (plist-get valuation :components)))))
+        (and component (cons (plist-get (plist-get component :valuation) :value) nil)))))
 
 ;; (financial-chart-valuation--stars :: (function ((or nil int)) mixed))
 (defun financial-chart-valuation--stars (depth)
@@ -486,59 +490,82 @@ formula and the values of what it is `from'."
   (cl-check-type outer (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((stars (lambda (n) (financial-chart-valuation--stars (+ depth n))))
          (indent (make-string (+ depth 2) ?\s))
-         (out (list (format "%s%s = %s%s" (funcall stars 0) head
-                            (financial-chart-valuation--scalar (plist-get valuation :value) "")
-                            (if-let* ((low (financial-chart-valuation--get valuation :low))
-                                      (high (financial-chart-valuation--get valuation :high)))
-                                (format "  (range %s to %s)" (financial-chart-valuation--scalar low "")
-                                        (financial-chart-valuation--scalar high ""))
-                              ""))))
+         (heading (format "%s%s = %s%s" (funcall stars 0) head
+                          (financial-chart-valuation--scalar (plist-get valuation :value) "")
+                          (if-let* ((low (financial-chart-valuation--get valuation :low))
+                                    (high (financial-chart-valuation--get valuation :high)))
+                              (format "  (range %s to %s)" (financial-chart-valuation--scalar low "")
+                                      (financial-chart-valuation--scalar high ""))
+                            "")))
          (lines (financial-chart-valuation--items (plist-get valuation :lines)))
          (assumptions (financial-chart-valuation--items (plist-get valuation :assumptions)))
-         (components (financial-chart-valuation--items (plist-get valuation :components))))
-    (when lines
-      (push (format "%slines" (funcall stars 1)) out)
-      (dolist (line lines)
-        (push (format "%s%s = %s" (funcall stars 2) (plist-get line :key)
-                      (financial-chart-valuation--scalar (plist-get line :value) ""))
-              out)
-        (push (format "%s%s" indent (plist-get line :formula)) out)
-        (when-let* ((from (financial-chart-valuation--items (plist-get line :from))))
-          (push (format "%sfrom %s" indent
-                        (string-join
-                         (mapcar (lambda (name)
-                                   (let ((hit (financial-chart-valuation--lookup-scoped (cons valuation outer) name)))
-                                     (if hit
-                                         (format "%s = %s" name
-                                                 (financial-chart-valuation--scalar (car hit) (cdr hit)))
-                                       name)))
-                                 from)
-                         ", "))
-                out))))
-    (when assumptions
-      (push (format "%sassumptions" (funcall stars 1)) out)
-      (dolist (a assumptions)
-        (let ((source (financial-chart-valuation--source-text (plist-get a :source))))
-          (push (format "%s%s = %s (%s)" (funcall stars 2) (plist-get a :name)
-                        (financial-chart-valuation--scalar (plist-get a :value) (plist-get a :unit))
-                        (if (string-empty-p source) "no source" source))
-                out))
-        (let ((src (plist-get a :source)))
-          (dolist (field '((:url . "url") (:transform . "transform") (:note . "note")))
-            (when-let* ((v (financial-chart-valuation--get src (car field))))
-              (push (format "%s%s: %s" indent (cdr field) v) out))))))
-    (when components
-      (push (format "%scomponents" (funcall stars 1)) out)
-      (dolist (c components)
-        (setq out (append (reverse (financial-chart-valuation--tree-lines
-                                    (plist-get c :valuation) (+ depth 2)
-                                    (format "%s [%s]" (plist-get c :key) (plist-get c :method))
-                                    (cons valuation outer)))
-                          out))))
-    (when-let* ((warnings (financial-chart-valuation--items (plist-get valuation :warnings))))
-      (push (format "%swarnings" (funcall stars 1)) out)
-      (dolist (w warnings) (push (format "%s%s" indent w) out)))
-    (nreverse out)))
+         (components (financial-chart-valuation--items (plist-get valuation :components)))
+         (warnings (financial-chart-valuation--items (plist-get valuation :warnings)))
+         (line-text (when lines
+                      (append (list (format "%slines" (funcall stars 1)))
+                              (apply #'append
+                                     (mapcar (lambda (line)
+                                               (append
+                                                (list (format "%s%s = %s" (funcall stars 2)
+                                                              (plist-get line :key)
+                                                              (financial-chart-valuation--scalar
+                                                               (plist-get line :value) ""))
+                                                      (format "%s%s" indent (plist-get line :formula)))
+                                                (let ((from (financial-chart-valuation--items
+                                                             (plist-get line :from))))
+                                                  (when from
+                                                    (list (format "%sfrom %s" indent
+                                                                  (string-join
+                                                                   (mapcar (lambda (name)
+                                                                             (let ((hit (financial-chart-valuation--lookup-scoped
+                                                                                         (cons valuation outer) name)))
+                                                                               (if hit
+                                                                                   (format "%s = %s" name
+                                                                                           (financial-chart-valuation--scalar
+                                                                                            (car hit) (cdr hit)))
+                                                                                 name)))
+                                                                           from)
+                                                                   ", ")))))))
+                                             lines)))))
+         (assumption-text (when assumptions
+                            (append (list (format "%sassumptions" (funcall stars 1)))
+                                    (apply #'append
+                                           (mapcar (lambda (assumption)
+                                                     (let ((source (financial-chart-valuation--source-text
+                                                                    (plist-get assumption :source)))
+                                                           (src (plist-get assumption :source)))
+                                                       (append
+                                                        (list (format "%s%s = %s (%s)" (funcall stars 2)
+                                                                      (plist-get assumption :name)
+                                                                      (financial-chart-valuation--scalar
+                                                                       (plist-get assumption :value)
+                                                                       (plist-get assumption :unit))
+                                                                      (if (string-empty-p source) "no source" source)))
+                                                        (apply #'append
+                                                               (mapcar (lambda (field)
+                                                                         (let ((value (financial-chart-valuation--get
+                                                                                       src (car field))))
+                                                                           (when value
+                                                                             (list (format "%s%s: %s" indent
+                                                                                           (cdr field) value)))))
+                                                                       '((:url . "url")
+                                                                         (:transform . "transform")
+                                                                         (:note . "note")))))))
+                                                   assumptions)))))
+         (component-text (when components
+                           (append (list (format "%scomponents" (funcall stars 1)))
+                                   (apply #'append
+                                          (mapcar (lambda (component)
+                                                    (financial-chart-valuation--tree-lines
+                                                     (plist-get component :valuation) (+ depth 2)
+                                                     (format "%s [%s]" (plist-get component :key)
+                                                             (plist-get component :method))
+                                                     (cons valuation outer)))
+                                                  components)))))
+         (warning-text (when warnings
+                         (append (list (format "%swarnings" (funcall stars 1)))
+                                 (mapcar (lambda (warning) (format "%s%s" indent warning)) warnings)))))
+    (append (list heading) line-text assumption-text component-text warning-text)))
 
 ;; (financial-chart-valuation--find-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-valuation--find-row (stadium method)

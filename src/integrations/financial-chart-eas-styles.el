@@ -102,12 +102,18 @@ ha_close is the bar's OHLC mean; ha_open the mean of the previous
 Heikin-Ashi open and close (the first bar's open and close); ha_high
 and ha_low extend the high and low to the Heikin-Ashi body."
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
-  (let (opens closes highs lows prev-open prev-close)
+  (let (;; (var prev-open (or nil number))
+        (prev-open nil)
+        ;; (var prev-close (or nil number))
+        (prev-close nil)
+        opens closes highs lows)
     (dolist (bar bars)
       (let* ((o (plist-get bar :open)) (h (plist-get bar :high))
              (l (plist-get bar :low)) (c (plist-get bar :close))
              (ha-close (/ (+ o h l c) 4.0))
-             (ha-open (if prev-open (/ (+ prev-open prev-close) 2.0) (/ (+ o c) 2.0))))
+             (ha-open (if prev-open
+                          (/ (+ (or prev-open 0) (or prev-close 0)) 2.0)
+                        (/ (+ o c) 2.0))))
         (push ha-open opens) (push ha-close closes)
         (push (max h ha-open ha-close) highs) (push (min l ha-open ha-close) lows)
         (setq prev-open ha-open prev-close ha-close)))
@@ -134,26 +140,34 @@ highest high, the lowest low, the last close and the mean volume (runs
 of one and of two bars stay comparable)."
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type k (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let* ((bars (vconcat (plist-get ctx :bars))) (xs (plist-get ctx :xs)) (n (length bars))
-         (runs (ceiling (/ n (float k))))
-         (at (lambda (p)
-               ;; x at fractional bar index P, between its neighbours.
-               (let* ((p (max 0.0 (min (float (1- n)) p))) (i (floor p)) (j (min (1- n) (1+ i))))
-                 (+ (aref xs i) (* (- p i) (- (aref xs j) (aref xs i))))))))
-    (vconcat
-     (cl-loop for g from 0 below runs
-              for start = (ceiling (* g k)) for end = (min n (ceiling (* (1+ g) k)))
-              when (< start end)
-              collect (let ((vols (cl-loop for i from start below end
-                                           for v = (plist-get (aref bars i) :volume)
-                                           when (numberp v) collect v)))
-                        (append
-                         (list :time (funcall at (- (* (+ g 0.5) k) 0.5))
-                               :open (plist-get (aref bars start) :open)
-                               :high (cl-loop for i from start below end maximize (plist-get (aref bars i) :high))
-                               :low (cl-loop for i from start below end minimize (plist-get (aref bars i) :low))
-                               :close (plist-get (aref bars (1- end)) :close))
-                         (when vols (list :volume (/ (apply #'+ vols) (float (length vols)))))))))))
+  (let* ((bars (vconcat (plist-get ctx :bars)))
+         (xs (plist-get ctx :xs))
+         (n (length bars))
+         (runs (truncate (ceiling (/ n (float k)))))
+         rows)
+    (dotimes (g runs)
+      (let* ((start (truncate (ceiling (* g k))))
+             (end (min n (truncate (ceiling (* (1+ g) k))))))
+        (when (< start end)
+          (let* ((vols (seq-filter #'numberp
+                                   (mapcar (lambda (i) (plist-get (aref bars i) :volume))
+                                           (number-sequence start (1- end)))))
+                 (high (apply #'max (mapcar (lambda (i) (plist-get (aref bars i) :high))
+                                            (number-sequence start (1- end)))))
+                 (low (apply #'min (mapcar (lambda (i) (plist-get (aref bars i) :low))
+                                           (number-sequence start (1- end)))))
+                 (p (max 0.0 (min (float (1- n)) (- (* (+ g 0.5) k) 0.5))))
+                 (i (floor p))
+                 (j (min (1- n) (1+ i)))
+                 (x (+ (aref xs (truncate i))
+                       (* (- p i) (- (aref xs (truncate j)) (aref xs (truncate i))))))
+                 (row (append (list :time x
+                                    :open (plist-get (aref bars start) :open)
+                                    :high high :low low
+                                    :close (plist-get (aref bars (1- end)) :close))
+                              (when vols (list :volume (/ (apply #'+ vols) (float (length vols))))))))
+            (push row rows)))))
+    (vconcat (nreverse rows))))
 
 ;; (financial-chart-styles--aggregated :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-styles--aggregated (ctx layers)
@@ -209,7 +223,9 @@ With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
 (defun financial-chart-styles--tick-width (xs)
   "Half the median gap between consecutive XS, times 0.8: an OHLC tick."
   (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((gaps (sort (cl-loop for (a b) on (append xs nil) while b collect (- b a)) #'<)))
+  (let* ((values (append xs nil))
+         (gaps (seq-mapn (lambda (a b) (- b a)) values (cdr values)))
+         (gaps (seq-sort #'< gaps)))
     (* 0.4 (if gaps (nth (/ (length gaps) 2) gaps) 1))))
 
 ;; (financial-chart-styles--ohlc :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -307,7 +323,7 @@ PRICE is the price pane: :style, :field, :color, :width, :dash,
           (append (financial-chart-styles-fill-layers
                    ctx (financial-chart-styles-fill-rows
                         (plist-get ctx :xs) values (make-vector (length values) level))
-                   fill "baseline")
+                   (append fill nil) "baseline")
                   (list (financial-chart-styles-rule-layer level "gray" [3 3] 1 "baseline")
                         (financial-chart-styles--price-line
                          ctx (append (list :field field) price) "line"))))))
@@ -340,17 +356,21 @@ exactly there.  lo is min(a, b)."
   (cl-check-type xs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type as (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type bs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((seg -1) prev rows)
-    (cl-loop for x across (vconcat xs) for a across (vconcat as) for b across (vconcat bs)
-             do (if (not (and (numberp a) (numberp b)))
-                    (setq prev nil)
-                  (unless prev (setq seg (1+ seg)))
-                  (when-let* ((cross (and prev (apply #'financial-chart-styles--cross
-                                                      (append prev (list x a b))))))
-                    (push (append cross (list :seg seg)) rows))
-                  (push (list :time x :a a :b b :lo (min a b) :seg seg) rows)
-                  (setq prev (list x a b))))
-    (nreverse rows)))
+  (let* ((xs (vconcat xs)) (as (vconcat as)) (bs (vconcat bs))
+         (len (min (length xs) (length as) (length bs)))
+         (seg -1) prev (rows []))
+    (dotimes (i len)
+      (let ((x (aref xs i)) (a (aref as i)) (b (aref bs i)))
+        (if (not (and (numberp a) (numberp b)))
+            (setq prev nil)
+          (unless prev (setq seg (1+ seg)))
+          (when prev
+            (let ((cross (apply #'financial-chart-styles--cross (append prev (list x a b)))))
+              (when cross
+                (setq rows (vconcat rows (vector (append cross (list :seg seg))))))))
+          (setq rows (vconcat rows (vector (list :time x :a a :b b :lo (min a b) :seg seg))))
+          (setq prev (list x a b)))))
+    (append rows nil)))
 
 ;; (financial-chart-styles-fill-layers :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) mixed))
 (defun financial-chart-styles-fill-layers (ctx rows fill &optional name)

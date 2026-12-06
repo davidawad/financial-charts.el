@@ -55,6 +55,8 @@
 (require 'financial-chart-frontier)
 (require 'financial-chart-eas-readout)
 
+(eval-when-compile (defvar financial-chart-eas--data))
+
 ;; (financial-chart-eas--validate :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--validate (shape data)
   "Validate DATA with SHAPE's financial-chart validator, failing as eas data."
@@ -84,29 +86,31 @@
 
 ;; (financial-chart-eas--adapter :: (function ((or nil symbol string (function (&rest mixed) mixed)) (or nil string) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defmacro financial-chart-eas--adapter (shape doc &rest lower)
-  "Register an eas adapter for SHAPE with DOC; LOWER uses `data'."
+  "Register eas adapter SHAPE; LOWER refers to `financial-chart-eas--data'."
   (declare (indent 2))
+  (setq shape (if (and (consp shape) (eq (car shape) 'quote)) (cadr shape) shape))
   (cl-check-type shape (or null symbol string function))
   (cl-check-type doc (or null string))
   (cl-check-type lower (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   `(eas-register-adapter
     ,(symbol-name shape) :doc ,doc
     :example (plist-get (alist-get ',shape financial-chart-shapes) :example)
-    :convert (lambda (data)
-               (financial-chart-eas--validate ',shape data)
-               (eas-data-make (vconcat (progn ,@lower))))))
+    :convert (lambda (input-data)
+               (let ((financial-chart-eas--data input-data))
+                 (financial-chart-eas--validate ',shape financial-chart-eas--data)
+                 (eas-data-make (vconcat (progn ,@lower)))))))
 
-(financial-chart-eas--adapter series
+(financial-chart-eas--adapter 'series
     "financial-chart series (numbers, (X Y) or (X . Y)) as rows {x, y}."
-  (financial-chart-eas--series-rows data))
+  (financial-chart-eas--series-rows financial-chart-eas--data))
 
-(financial-chart-eas--adapter payoff
+(financial-chart-eas--adapter 'payoff
     "financial-chart payoff (PRICE PNL) pairs as rows {price, pnl}."
-  (mapcar (lambda (p) (list :price (car p) :pnl (cadr p))) data))
+  (mapcar (lambda (p) (list :price (car p) :pnl (cadr p))) financial-chart-eas--data))
 
-(financial-chart-eas--adapter labeled
+(financial-chart-eas--adapter 'labeled
     "financial-chart (LABEL . VALUE) conses as rows {label, value}."
-  (mapcar (lambda (p) (list :label (format "%s" (car p)) :value (cdr p))) data))
+  (mapcar (lambda (p) (list :label (format "%s" (car p)) :value (cdr p))) financial-chart-eas--data))
 
 (eas-register-adapter
  "greeks-by-strike"
@@ -129,40 +133,44 @@
             (financial-chart-risk-profile--validate data)
             (eas-data-make (vconcat (financial-chart-risk-profile-rows data)))))
 
-(financial-chart-eas--adapter matrix
+(financial-chart-eas--adapter 'matrix
     "financial-chart matrix as long rows {row, column, value}."
-  (let ((columns (or (plist-get data :column-labels) (plist-get data :labels))))
-    (cl-loop for label in (plist-get data :labels)
-             for row in (plist-get data :rows)
-             append (cl-loop for column in columns for value in row
-                             collect (list :row (format "%s" label)
-                                           :column (format "%s" column) :value value)))))
+  (let* ((columns (or (plist-get financial-chart-eas--data :column-labels) (plist-get financial-chart-eas--data :labels)))
+         (labels (plist-get financial-chart-eas--data :labels))
+         (rows (plist-get financial-chart-eas--data :rows)))
+    (apply #'append
+           (cl-mapcar (lambda (label row)
+                        (cl-mapcar (lambda (column value)
+                                     (list :row (format "%s" label)
+                                           :column (format "%s" column) :value value))
+                                   columns row))
+                      labels rows))))
 
-(financial-chart-eas--adapter order-book
+(financial-chart-eas--adapter 'order-book
     "financial-chart order book as rows {side, price, size}."
   (append (mapcar (lambda (l) (list :side "bid" :price (car l) :size (cadr l)))
-                  (plist-get data :bids))
+                  (plist-get financial-chart-eas--data :bids))
           (mapcar (lambda (l) (list :side "ask" :price (car l) :size (cadr l)))
-                  (plist-get data :asks))))
+                  (plist-get financial-chart-eas--data :asks))))
 
-(financial-chart-eas--adapter payoff-curves
+(financial-chart-eas--adapter 'payoff-curves
     "financial-chart labeled payoff curves as rows {curve, price, pnl}."
-  (cl-loop for (label . curve) in data
+  (cl-loop for (label . curve) in financial-chart-eas--data
            append (mapcar (lambda (p) (list :curve (format "%s" label) :price (car p) :pnl (cadr p)))
                           curve)))
 
-(financial-chart-eas--adapter multi-series
+(financial-chart-eas--adapter 'multi-series
     "financial-chart (LABEL . SERIES) entries as rows {series, x, y}."
-  (cl-loop for (label . series) in data
+  (cl-loop for (label . series) in financial-chart-eas--data
            append (financial-chart-eas--series-rows series :series (format "%s" label))))
 
-(financial-chart-eas--adapter frontier
+(financial-chart-eas--adapter 'frontier
     "Efficient-frontier point plists as rows {kind, risk, return, label}."
   (mapcar (lambda (row)
             (list :kind (substring (symbol-name (plist-get row :kind)) 1)
                   :risk (plist-get row :risk) :return (plist-get row :return)
                   :label (or (plist-get row :label) "")))
-          data))
+          financial-chart-eas--data))
 
 ;;; indicator transform
 
@@ -260,13 +268,20 @@ level with the most volume."
                     (eas-signal "INVALID_INPUT" (format "volume-profile: %s" (cadr err))
                                   :transform "volume-profile" :field "bins")))))
     (when profile
-      (cl-loop for volume in (plist-get profile :volumes)
-               for i from 0
-               for low = (+ (plist-get profile :low) (* i (plist-get profile :step)))
-               collect (list :bin i :low low :high (+ low (plist-get profile :step))
-                             :volume volume
-                             :poc (if (eql i (plist-get profile :poc)) t :false)
-                             :last_close (plist-get profile :last-close))))))
+      (let ((volumes (plist-get profile :volumes))
+            (base (plist-get profile :low))
+            (step (plist-get profile :step))
+            (poc (plist-get profile :poc))
+            (last-close (plist-get profile :last-close))
+            rows)
+        (dotimes (i (length volumes))
+          (let ((low (+ base (* i step))))
+            (push (list :bin i :low low :high (+ low step)
+                        :volume (elt volumes i)
+                        :poc (if (eql i poc) t :false)
+                        :last_close last-close)
+                  rows)))
+        (nreverse rows)))))
 
 (eas-register-transform
  "volume-profile"

@@ -123,41 +123,55 @@
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((colour (financial-chart-studies--colour 4))
          (ms (or (plist-get ctx :params) '(1 2)))
-         (tags (mapcar (lambda (m) (format "%s" m)) ms)))
+         (tags (mapcar (lambda (m) (format "%s" m)) ms))
+         (pairs (let ((rest tags) pairs)
+                  (while (cdr rest)
+                    (push (list (car rest) (cadr rest)) pairs)
+                    (setq rest (cdr rest)))
+                  (nreverse pairs)))
+         (series (apply #'append
+                        (mapcar (lambda (tag)
+                                  (list (financial-chart-studies--line
+                                         ctx (concat "vwap-upper-" tag) (concat "upper-" tag)
+                                         :color colour :width 1 :dash [2 2])
+                                        (financial-chart-studies--line
+                                         ctx (concat "vwap-lower-" tag) (concat "lower-" tag)
+                                         :color colour :width 1 :dash [2 2])))
+                                tags)))
+         (fills (apply #'append
+                       (mapcar (lambda (pair)
+                                 (let ((inner (car pair)) (outer (cadr pair)))
+                                   (mapcar (lambda (side)
+                                             (list :between
+                                                   (vector (financial-chart-studies--id ctx (concat side outer))
+                                                           (financial-chart-studies--id ctx (concat side inner)))
+                                                   :color colour :opacity 0.05))
+                                           '("upper-" "lower-"))))
+                               pairs))))
     (list :series (cons (financial-chart-studies--line ctx "vwap" "vwap" :color colour :width 2)
-                        (cl-loop for tag in tags
-                                 append (list (financial-chart-studies--line
-                                               ctx (concat "vwap-upper-" tag) (concat "upper-" tag)
-                                               :color colour :width 1 :dash [2 2])
-                                              (financial-chart-studies--line
-                                               ctx (concat "vwap-lower-" tag) (concat "lower-" tag)
-                                               :color colour :width 1 :dash [2 2]))))
+                        series)
           :fills (cons (list :between (vector (financial-chart-studies--id ctx (concat "upper-" (car tags)))
                                               (financial-chart-studies--id ctx (concat "lower-" (car tags))))
                              :color colour :opacity 0.1)
-                       ;; Each further band pair shades the gap to the one inside it.
-                       (cl-loop for (inner outer) on tags while outer
-                                append (cl-loop for side in '("upper-" "lower-")
-                                                collect (list :between
-                                                              (vector (financial-chart-studies--id ctx (concat side outer))
-                                                                      (financial-chart-studies--id ctx (concat side inner)))
-                                                              :color colour :opacity 0.05)))))))
+                       fills))))
 
 ;; (financial-chart-studies-pivots :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-pivots (ctx)
   "Pivot points in CTX: P grey, resistances down-coloured, supports up."
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series
-        (cl-loop for (level colour dash) in `(("pp" ,(financial-chart-studies--colour 10) nil)
-                                              ("r1" ,(plist-get ctx :down) nil)
-                                              ("r2" ,(plist-get ctx :down) [4 2])
-                                              ("r3" ,(plist-get ctx :down) [1 2])
-                                              ("s1" ,(plist-get ctx :up) nil)
-                                              ("s2" ,(plist-get ctx :up) [4 2])
-                                              ("s3" ,(plist-get ctx :up) [1 2]))
-                 collect (append (financial-chart-studies--line ctx (concat "pivot-" level) level
-                                                                :color colour :width 1 :style "step")
-                                 (when dash (list :dash dash))))))
+        (mapcar (lambda (row)
+                  (let ((level (nth 0 row)) (colour (nth 1 row)) (dash (nth 2 row)))
+                    (append (financial-chart-studies--line ctx (concat "pivot-" level) level
+                                                           :color colour :width 1 :style "step")
+                            (when dash (list :dash dash)))))
+                `(("pp" ,(financial-chart-studies--colour 10) nil)
+                  ("r1" ,(plist-get ctx :down) nil)
+                  ("r2" ,(plist-get ctx :down) [4 2])
+                  ("r3" ,(plist-get ctx :down) [1 2])
+                  ("s1" ,(plist-get ctx :up) nil)
+                  ("s2" ,(plist-get ctx :up) [4 2])
+                  ("s3" ,(plist-get ctx :up) [1 2])))))
 
 ;; (financial-chart-studies-supertrend :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-supertrend (ctx)
@@ -194,11 +208,13 @@
                (periods (or (if (stringp (car params)) (cdr params) params) '(10 20 30 40 50 60)))
                (`(,from ,to) financial-chart-studies-ribbon-colors)
                (n (length periods)))
-    (list :series (cl-loop for p in periods for i from 0
-                           collect (list :indicator kind :params (vector p)
-                                         :id (financial-chart-studies--id ctx (format "%s" p))
-                                         :color (financial-chart-studies--mix from to (if (> n 1) (/ i (float (1- n))) 0))
-                                         :width 1.2)))))
+    (list :series (seq-map-indexed
+                   (lambda (p i)
+                     (list :indicator kind :params (vector p)
+                           :id (financial-chart-studies--id ctx (format "%s" p))
+                           :color (financial-chart-studies--mix from to (if (> n 1) (/ i (float (1- n))) 0))
+                           :width 1.2))
+                   periods))))
 
 ;; (financial-chart-studies-range-52w :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies-range-52w (ctx)
@@ -221,9 +237,10 @@
 a dot on the zero line, down-coloured while the squeeze is on, up-coloured off."
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (list :series (append
-                 (cl-loop for (output . colour) in financial-chart-studies-squeeze-colors
-                          collect (financial-chart-studies--line ctx output (substring output 8)
-                                                                 :style "histogram" :color colour))
+                 (mapcar (lambda (row)
+                           (financial-chart-studies--line ctx (car row) (substring (car row) 8)
+                                                          :style "histogram" :color (cdr row)))
+                         financial-chart-studies-squeeze-colors)
                  (list (financial-chart-studies--line ctx "squeeze-on" "on" :style "dots"
                                                       :color (plist-get ctx :down))
                        (financial-chart-studies--line ctx "squeeze-off" "off" :style "dots"
@@ -320,8 +337,9 @@ Bull is up-coloured, bear down-coloured and neutral blue."
   (pcase-let ((`(,hi ,lo) (financial-chart-studies--levels ctx 70 30)))
     (list :series (list (financial-chart-studies--line ctx "aroon-up" "up" :color (plist-get ctx :up))
                         (financial-chart-studies--line ctx "aroon-down" "down" :color (plist-get ctx :down)))
-          :rules (cl-loop for (y dash) in `((,hi [4 2]) (,lo [4 2]) (50 [1 3]))
-                          collect (list :y y :color financial-chart-studies-rule-color :dash dash)))))
+          :rules (mapcar (lambda (row)
+                           (list :y (car row) :color financial-chart-studies-rule-color :dash (cadr row)))
+                         `((,hi [4 2]) (,lo [4 2]) (50 [1 3]))))))
 
 ;; (financial-chart-studies--zero-line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--zero-line (output &optional shade)

@@ -1044,7 +1044,7 @@ the period's index; 0 is the start)."
                           i "inputs" "missing_returns" "stats.max_drawdown output needs its returns")
            for dates = (financial-chart-3d-metric-list (financial-chart-3d-metric-stamp e args '(:dates)))
            append (let ((equity 100.0))
-                    (cl-loop for r in (cons nil returns) for k from 0
+                    (cl-loop for r in (append '(nil) returns) for k from 0
                              do (when (numberp r) (setq equity (* equity (+ 1 r))))
                              collect (list :date (or (nth k dates) k) :strategy strategy
                                            :equity (financial-chart-3d-metric-round equity 4))))))))

@@ -271,7 +271,7 @@ left out.  At most `financial-chart-3d-tooltip-lines' lines."
 ;; (financial-chart-3d--mark-params :: (function () mixed))
 (defun financial-chart-3d--mark-params ()
   "The params the mark is lowered under, if any."
-  (and (boundp 'graphics-eas-mark-params) graphics-eas-mark-params))
+  (and (boundp 'graphics-eas-mark-params) (symbol-value 'graphics-eas-mark-params)))
 
 ;; A replay is a `timeline' (duration, loop, autoplay) whose position
 ;; the marks read from its param.  Every frame draws all the rows: those
@@ -801,7 +801,7 @@ Linear between them and extended along the end segments beyond them."
   (cl-check-type v (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (/ (fround (* v 10000.0)) 10000.0))
 
-;; (financial-chart-3d-payoff-surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-payoff-surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-payoff-surface (payoff &key vol days)
   "P/L rows {price, dte, day, pnl} of expiry PAYOFF at earlier DAYS.
 PAYOFF is the expiry P/L by price (rows {price, pnl} or (PRICE PNL)
@@ -1213,7 +1213,7 @@ VIEW is first drawn."
                          (append (financial-chart-3d-camera-fit points (graphics-eas-camera graphics nil))
                                  (plist-put (copy-sequence camera) :zoom 1))))))))
 
-;; (financial-chart-3d-open :: (function ((or nil string symbol) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-open :: (function ((or nil string symbol) &rest mixed) mixed))
 (cl-defun financial-chart-3d-open (name &key bindings id show)
   "Open 3D variant NAME (\"ohlc\" or \"fc3d/ohlc\") and return its eas view.
 BINDINGS default to the variant's example; ID names the view (default
@@ -1505,7 +1505,7 @@ Depth-live rows carry :step, the surface's depth axis."
       (* (plist-get live :history) (1+ (* 2 (plist-get live :levels))))
     (length rows)))
 
-;; (financial-chart-3d-book-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-book-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-book-open (snapshot &key (template "depth-live") levels (history 60) id show)
   "Open a live 3D view of order book SNAPSHOT and return it.
 TEMPLATE is \"depth-live\" (default: a surface of cumulative depth by
@@ -1598,7 +1598,7 @@ summary with :step."
       (setq state (mod (+ (* state 1103515245) 12345) 2147483648))
       (/ state 2147483648.0))))
 
-;; (financial-chart-3d-book-deltas :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-book-deltas :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-book-deltas (snapshot steps &key (seed 7))
   "Return STEPS batches of deltas that make SNAPSHOT's liquidity breathe.
 SNAPSHOT is a plist (:bids [[PRICE SIZE] ...] :asks ...).  Each
@@ -1624,7 +1624,7 @@ never crosses.  A list of delta vectors, deterministic."
                                                  100.0))))
                               levels)))))
 
-;; (financial-chart-3d-book-history :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-book-history :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-book-history (snapshot steps &key levels (seed 7))
   "Return depth-live rows of SNAPSHOT replayed through STEPS delta batches.
 Step 0 is SNAPSHOT; each later step applies the next batch of

@@ -554,7 +554,7 @@ toward the front, a ridgeline whose slabs never hide each other."
           (t (let* ((h (* p (1- n))) (i (min (- n 2) (floor h))))
                (+ (aref v i) (* (- h i) (- (aref v (1+ i)) (aref v i)))))))))
 
-;; (financial-chart-3d-risk-histograms :: (function ((or nil number (list mixed) (vector mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-risk-histograms :: (function ((or nil number (list mixed) (vector mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-risk-histograms (rows &key (xk :return) (zk :horizon) (bins 21) (level 0.95) domain)
   "Histograms of ROWS' XK values per ZK lane on shared bins.
 BINS equal bins span the XK values of DOMAIN (default ROWS).  A plist:
@@ -1096,7 +1096,7 @@ the metric's output_scale; rows are in percent."
 
 ;;; Opening, in 3D or 2D
 
-;; (financial-chart-3d-risk-open :: (function ((or nil string symbol) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-risk-open :: (function ((or nil string symbol) &rest mixed) mixed))
 (cl-defun financial-chart-3d-risk-open (name &key bindings id show)
   "Open risk template NAME (\"risk-correlation\", ...) and return its eas view.
 In 3D (its fc3d/ variant) when graphics.el is available, else the 2D

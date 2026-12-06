@@ -86,7 +86,7 @@ fraction where its growth is greatest."
     ("binary" (/ (float edge) (or odds 1)))
     (_ (let ((s (float (or sigma 0.2)))) (/ (float edge) (* s s))))))
 
-;; (financial-chart-3d-kelly-surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-kelly-surface :: (function (&rest mixed) mixed))
 (cl-defun financial-chart-3d-kelly-surface (&key (model "continuous") edges fractions sigma odds (floor -1.0))
   "Rows {edge, fraction, growth} of MODEL's growth over EDGES x FRACTIONS.
 The grid the kelly-surface template draws, from the parameters

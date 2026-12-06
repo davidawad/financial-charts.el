@@ -164,7 +164,7 @@ sequence of {time, surface} pairs."
              collect (financial-chart-3d--vol-surface-snapshot surface at i)))
    (t (financial-chart-3d--vol-snapshots chain))))
 
-;; (financial-chart-3d-vol-surface-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-vol-surface-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-vol-surface-rows (chain &key time contracts)
   "Rows {time, spot, strike, dte, expiry, iv} of option CHAIN, a vector.
 CHAIN is any of:
@@ -803,7 +803,7 @@ each sample's contracts in its tooltip."
 
 ;;; Opening
 
-;; (financial-chart-3d-vol-surface-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-vol-surface-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-vol-surface-open (surface-or-series &key chain symbol title time id show)
   "Open the 3D IV surface of SURFACE-OR-SERIES and return its eas view.
 SURFACE-OR-SERIES is anything `financial-chart-3d-vol-surface-rows'

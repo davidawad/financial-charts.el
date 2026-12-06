@@ -95,7 +95,7 @@ Linear between columns; nil outside them."
                           (let ((ha (aref heights i)) (hb (aref heights (1+ i))))
                             (+ ha (* (if (= a b) 0 (/ (- v a) (float (- b a)))) (- hb ha))))))))
 
-;; (financial-chart-3d-options--surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-options--surface :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-options--surface (graphics rows &key x z y level ghost low high colors)
   "Primitives of an options surface: GRAPHICS over ROWS as a heightfield.
 X, Z and Y are the default fields of the x (columns), z (rows, numbers

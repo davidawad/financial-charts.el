@@ -1412,7 +1412,7 @@ slot, in 2D and 3D, always names a field of the rows."
   "The rates and credit templates: 2D in templates/financial/, 3D in templates3d/.")
 
 ;;;###autoload
-;; (financial-chart-3d-rates-show :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d-rates-show :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
 (cl-defun financial-chart-3d-rates-show (name data &key title id)
   "Show rates template NAME over DATA, the invest-metrics JSON it takes.
 NAME is one of `financial-chart-3d-rates-templates'; DATA is parsed

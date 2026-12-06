@@ -2032,14 +2032,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil (list mixed) hash-table (vector mixed)
-			  string symbol)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-detect-verb
@@ -2919,38 +2912,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil int)
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-evidence-write (record directory)
@@ -3258,15 +3220,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil int) (or nil symbol string)
-		      (or nil number (list mixed) (vector mixed)
-			  record)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-video--bars (n)
@@ -3310,28 +3264,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil symbol string)
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defvar financial-chart-video-text-colors mixed)
@@ -3363,17 +3296,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-video--writer
@@ -4144,22 +4067,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-candle-pattern-list nil
@@ -5101,19 +5009,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number (list mixed) (vector mixed)
-			  hash-table)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-book-bench
@@ -5121,33 +5017,7 @@
 			  (backends '(svg text))
 			  (templates financial-chart-book-templates)
 			  (frames 20) (deltas 10))
-		    (function
-		     ((or nil number (list mixed) (vector mixed)
-			  record)
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number (list mixed) (vector mixed)
-			  hash-table)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defun financial-chart-book-bench-soak
 		    (levels backend template &key (seconds 3.0)
@@ -5161,24 +5031,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number (list mixed) (vector mixed)
-			  hash-table)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-book-bench-soak-report nil
@@ -5464,17 +5317,7 @@
 		    (function
 		     ((or nil number (list mixed) (vector mixed)
 			  record)
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defvar financial-chart-book--views mixed)
@@ -5498,22 +5341,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-book--queued-p (view)
@@ -6189,12 +6017,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil symbol string) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-compose--text-group (scene chart)
@@ -9199,22 +9022,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-summarize--text
@@ -10248,22 +10056,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-market--rrg-mark
@@ -10342,12 +10135,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-market--session-profile-mark
@@ -10501,17 +10289,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-market--liquidity-live (view)
@@ -10574,55 +10352,17 @@
 
 (elsa-declare-defun financial-chart-3d-market-rrg-example
 		    (&key (weeks 40) (seed 11))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defun financial-chart-3d-market-breadth-example
 		    (&key (days 63) (seed 5))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defvar financial-chart-3d-market-walls mixed)
 
 (elsa-declare-defun financial-chart-3d-market-liquidity-snapshots
 		    (&key (steps 48) (levels 16) (seed 3))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number (list mixed) (vector mixed)
-			  record)
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defun financial-chart-3d-market-snapshot-deltas
 		    (from to)
@@ -10641,37 +10381,11 @@
 
 (elsa-declare-defun financial-chart-3d-market-liquidity-example
 		    (&key (steps 48) (levels 16))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number (list mixed) (vector mixed)
-			  record)
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defun financial-chart-3d-market-session-bars
 		    (&key (sessions 8) (seed 9))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defvar financial-chart-3d-market-fixtures-directory
 		     mixed)
@@ -10729,12 +10443,7 @@
 			  char-table record
 			  (function (&rest mixed) mixed))
 		      (or nil number (list mixed) (vector mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-options--greeks-mark
@@ -12021,12 +11730,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defvar financial-chart-3d-risk-templates mixed)
@@ -12377,28 +12081,7 @@
 			  (level 0.95) domain)
 		    (function
 		     ((or nil number (list mixed) (vector mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil int)
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-risk--histogram-mark
@@ -12641,14 +12324,8 @@
 
 (elsa-declare-defun financial-chart-3d-risk-open
 		    (name &key bindings id show)
-		    (function
-		     ((or nil string symbol) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function ((or nil string symbol) &rest mixed)
+			      mixed))
 
 (elsa-declare-defun financial-chart-3d-valuation--round4 (v)
 		    (function
@@ -12717,24 +12394,7 @@
 (elsa-declare-defun financial-chart-3d-kelly-surface
 		    (&key (model "continuous") edges fractions sigma
 			  odds (floor -1.0))
-		    (function
-		     ((or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function (&rest mixed) mixed))
 
 (elsa-declare-defun financial-chart-3d-valuation--crossings
 		    (grid xs zs level)
@@ -12937,12 +12597,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d--vol-pairs (object)
@@ -13206,12 +12861,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defvar financial-chart-3d-vol-surface-fixture mixed)
@@ -13693,12 +13343,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d--payoff-mark (graphics rows)
@@ -13841,14 +13486,8 @@
 
 (elsa-declare-defun financial-chart-3d-open
 		    (name &key bindings id show)
-		    (function
-		     ((or nil string symbol) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
-		     mixed))
+		    (function ((or nil string symbol) &rest mixed)
+			      mixed))
 
 (elsa-declare-defun financial-chart-3d--close (view)
 		    (function
@@ -14013,22 +13652,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed))
-		      &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d--book-live (view)
@@ -14082,12 +13706,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d-book-history
@@ -14103,12 +13722,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed))
-		      (or nil int) &rest
-		      (or nil number symbol string (list mixed)
-			  (cons mixed mixed) (vector mixed) hash-table
-			  marker buffer process frame window overlay
-			  char-table record
-			  (function (&rest mixed) mixed)))
+		      &rest mixed)
 		     mixed))
 
 (elsa-declare-defun financial-chart-3d--example-snapshot nil

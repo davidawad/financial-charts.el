@@ -44,8 +44,10 @@
 ;; twice onto a list bound to nil, or stepping a list variable after
 ;; `(consp x)' narrowed it, was reported ("Variable verts expects `(cons
 ;; ...)'").  The value is now checked against the binding's type (a
-;; constant widened to its type, nil to mixed, as Elsa does, and an
-;; integer to number), and a
+;; constant widened to its type, nil to mixed, as Elsa does, a number
+;; to number, t to bool, (list A B) to a list, and a sum of every kind
+;; of value, as a `cl-check-type' of (or null number ... function)
+;; declares, to mixed), and a
 ;; macro's own gensym variables, which no one can annotate, are not
 ;; checked.
 ;;
@@ -62,13 +64,15 @@
 ;; (any number of arguments after it) and &aux.
 ;;
 ;; In (funcall f x), a variable F was arity-checked as the function F:
-;; a local `point' or `mark' holding a lambda was "at most 0 arguments".
-;; A variable head is now not checked by name.
+;; a local `point' or `mark' holding a lambda was "at most 0 arguments",
+;; and (funcall (nth 2 fns) a b) was checked as a call of `nth'.  A
+;; computed head is now not checked by name.
 ;;
 ;; The type of (list A B) is a tuple, which Elsa's `sequence' and
 ;; (cons CAR CDR) types did not accept ("Argument 1 accepts type
 ;; `sequence' but received `(mixed mixed)'"); they now do, a cons when
-;; its car accepts the first element and its cdr the rest.
+;; its car accepts the first element and its cdr the rest.  `sequence'
+;; accepts a (cons A B) type and nil (the empty list) too.
 ;;
 ;; `and' and `or' dropped every assignment made inside them: after
 ;; (and (consp l) (progn (setq a (car l)) t)), A had its bound type
@@ -213,13 +217,13 @@ forms itself still sees its own uninterned symbols."
 
 (defun elisp-elsa-compat--unmarked-head (orig form spec head args scope state)
   "Call ORIG with FORM SPEC, HEAD without `elsa--form' markers, ARGS SCOPE STATE.
-A HEAD that is a variable, (funcall F ...), is not arity-checked as
-the function of the same name."
+A computed HEAD, (funcall F ...) or (funcall (nth 2 fns) ...), is not
+arity-checked as the function F or `nth'."
   (while (and (cl-typep head 'elsa-form-list)
               (eq (elsa-get-name head) 'elsa--form)
               (elsa-nth 2 head))
     (setq head (elsa-nth 2 head)))
-  (if (elisp-elsa-compat--variable-head-p form head scope)
+  (if (elisp-elsa-compat--computed-head-p form head)
       (let ((name (elsa-get-name head))
             (arity (symbol-function 'elsa-fn-arity)))
         (cl-letf (((symbol-function 'elsa-fn-arity)
@@ -255,11 +259,14 @@ With &key, any number of arguments may follow the positional ones."
         (if keys (cons (car arity) 'many) arity))
     (funcall orig arglist)))
 
-(defun elisp-elsa-compat--variable-head-p (form head scope)
-  "Non-nil when HEAD, called by FORM, is a variable of SCOPE: (funcall HEAD ...)."
+(defun elisp-elsa-compat--computed-head-p (form head)
+  "Non-nil when HEAD, called by FORM, is computed: (funcall HEAD ...).
+HEAD is then a variable or a form, such as (nth 2 fns), not a quoted
+function name."
   (and (not (eq head (elsa-car form)))
-       (elsa-form-symbol-p head)
-       (elsa-scope-get-var scope (elsa-get-name head))))
+       (or (elsa-form-symbol-p head)
+           (and (elsa-form-list-p head)
+                (not (memq (elsa-get-name head) '(quote function)))))))
 
 ;;;; Tuples are lists
 
@@ -330,6 +337,18 @@ assigned: their type joins the one they had before."
                (cdr capture))
        scope))))
 
+(cl-defmethod elsa-type-accept ((this elsa-type) (other elsa-type-cons) &optional _explainer)
+  "THIS accepts the cons OTHER when THIS is `sequence'."
+  (if (eq (eieio-object-class this) 'elsa-type-sequence)
+      t
+    (cl-call-next-method)))
+
+(cl-defmethod elsa-type-accept ((this elsa-type) (other elsa-type-nil) &optional _explainer)
+  "THIS accepts nil, OTHER, when THIS is `sequence': nil is the empty list."
+  (if (eq (eieio-object-class this) 'elsa-type-sequence)
+      t
+    (cl-call-next-method)))
+
 ;;;; setq checks the binding's type
 
 (defun elisp-elsa-compat--gensym-p (name)
@@ -343,14 +362,33 @@ Falls back to its current binding when SCOPE has no lexical entry."
                      (gethash name (oref scope vars))))
       (elsa-scope-get-var scope name)))
 
+(defconst elisp-elsa-compat--kinds
+  '(number symbol string (cons mixed mixed) (vector mixed) hash-table marker
+    buffer process frame window overlay char-table record (function (&rest mixed) mixed))
+  "One Elsa type of each kind of Lisp value but nil.")
+
+(defun elisp-elsa-compat--universal-p (type)
+  "Non-nil when TYPE accepts a value of every kind: mixed spelt as a sum.
+A `cl-check-type' of (or null number symbol string list ... function)
+declares such a type."
+  (and (elsa-sum-type-p type)
+       (cl-every (lambda (kind) (elsa-type-accept type (elsa--make-type kind)))
+                 elisp-elsa-compat--kinds)))
+
 (defun elisp-elsa-compat--widen (type)
   "The type a variable bound with a value of TYPE may be assigned.
-A constant widens to its type, an integer to number (an unannotated
-counter bound to 0 may be stepped by a float) and nil to mixed."
+A constant widens to its type, a number to number (an unannotated
+counter bound to 0 may be stepped by a float), t to bool (a flag), a
+tuple, (list A B), to a list, and nil or a sum of every kind of value
+to mixed; another sum widens each of its types."
   (let ((type (if (elsa-const-type-p type) (oref type type) type)))
     (cond
-     ((elsa-type-nil-p type) (elsa-type-mixed))
-     ((elsa-type-int-p type) (elsa-type-number))
+     ((or (elsa-type-nil-p type) (elisp-elsa-compat--universal-p type)) (elsa-type-mixed))
+     ((cl-typep type 'elsa-type-float) (elsa-type-number))
+     ((elsa-type-t-p type) (elsa-type-bool))
+     ((elsa-type-tuple-p type) (elsa-make-type (list mixed)))
+     ((elsa-sum-type-p type)
+      (elsa-type-sum-all (mapcar #'elisp-elsa-compat--widen (oref type types))))
      (t type))))
 
 (defun elisp-elsa-compat--analyse-setq (form scope state)

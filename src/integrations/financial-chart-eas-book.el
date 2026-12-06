@@ -125,6 +125,7 @@ The message is FORMAT-STRING applied to ARGS."
 ;; (financial-chart-book--table :: (function ((struct financial-chart-book) (or nil symbol string)) mixed))
 (defun financial-chart-book--table (book side)
   "BOOK's price table for SIDE (:bids or :asks)."
+  (cl-check-type book financial-chart-book)
   (cl-check-type side (or null symbol string))
   (if (eq side :bids) (financial-chart-book-bids book) (financial-chart-book-asks book)))
 
@@ -148,6 +149,7 @@ rounding makes a delta's price the same key as the snapshot's."
 ;; (financial-chart-book--fill-side :: (function ((struct financial-chart-book) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book--fill-side (book side levels)
   "Put LEVELS (a snapshot's SIDE) into BOOK, signalling INVALID_BOOK."
+  (cl-check-type book financial-chart-book)
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (let ((table (financial-chart-book--table book side)) (index -1)
@@ -219,6 +221,7 @@ Signals INVALID_BOOK naming the bad level, or CROSSED_BOOK."
 (defun financial-chart-book--check-crossed (book index)
   "Signal CROSSED_BOOK when BOOK's best bid is above its best ask.
 INDEX is the last delta of the batch to report, or nil for a snapshot."
+  (cl-check-type book financial-chart-book)
   (cl-check-type index (or null number))
   (let ((bid (financial-chart-book--best (financial-chart-book-bids book) :bids))
         (ask (financial-chart-book--best (financial-chart-book-asks book) :asks)))
@@ -283,6 +286,7 @@ INDEX is the last delta of the batch to report, or nil for a snapshot."
 The batch is atomic: any failure signals `financial-chart-invalid-book'
 and leaves BOOK unchanged.  Changed levels are stamped with NOW
 \(default `eas-stream-clock') for flashing."
+  (cl-check-type book financial-chart-book)
   (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-check-type now (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((now (or now (funcall eas-stream-clock)))
@@ -341,6 +345,7 @@ and leaves BOOK unchanged.  Changed levels are stamped with NOW
 TICK is the book's tick option, else the smallest step between two
 of its prices (nil with fewer than two).  DECIMALS prints every price:
 the tick option's places, else the most any price needs."
+  (cl-check-type book financial-chart-book)
   (if-let* ((tick (financial-chart-book-fixed-tick book)))
       (cons tick (financial-chart-book--decimals tick))
     (let (prices (decimals 0) step)
@@ -365,6 +370,7 @@ One more than DECIMALS when halving the two prices needs it."
 ;; (financial-chart-book--sorted :: (function ((struct financial-chart-book) (or nil symbol string) (or nil number (list mixed) (vector mixed) record)) mixed))
 (defun financial-chart-book--sorted (book side levels)
   "The nearest LEVELS of BOOK's SIDE as (PRICE . SIZE), best first."
+  (cl-check-type book financial-chart-book)
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (let (out)
@@ -385,6 +391,7 @@ One more than DECIMALS when halving the two prices needs it."
 :bids :asks :deltas).  Mid and spread are rounded to the tick's
 precision (DECIMALS, see `financial-chart-book-tick').  Missing prices
 and an unknown tick are :null."
+  (cl-check-type book financial-chart-book)
   (let* ((bid (financial-chart-book--best (financial-chart-book-bids book) :bids))
          (ask (financial-chart-book--best (financial-chart-book-asks book) :asks))
          (tick (financial-chart-book-tick book))
@@ -421,6 +428,7 @@ and an unknown tick are :null."
   "Rows of BOOK's nearest LEVELS on SIDE, best first, with MID's fields.
 Prices are labelled with DECIMALS places.  A level stamped within
 FLASH seconds of NOW has changed 1."
+  (cl-check-type book financial-chart-book)
   (cl-check-type side (or null symbol string))
   (cl-check-type levels (or null number list vector record))
   (cl-check-type mid (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -450,6 +458,7 @@ mid falls between ticks.  Changed is 1 for a level changed within
 FLASH seconds of NOW.  The {side: \"mid\"} row sits at the mid price
 \(the only side's best, or 0, when a side is empty) and its label
 states mid and spread."
+  (cl-check-type book financial-chart-book)
   (cl-check-type levels (or null number list vector record))
   (cl-check-type flash (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type now (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))

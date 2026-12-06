@@ -40,6 +40,7 @@
 ;; (financial-chart-3d-futures--shape-price :: (function (number) number))
 (defun financial-chart-3d-futures--shape-price (price)
   "Return PRICE unchanged for exact numeric shape comparisons."
+  (cl-check-type price number)
   (+ price 0))
 
 ;; (financial-chart-3d-futures--shape :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

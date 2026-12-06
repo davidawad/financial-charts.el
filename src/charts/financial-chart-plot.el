@@ -58,7 +58,7 @@ text -- so the same call looks right in a GUI and a terminal."
   [0.36 -0.18 0.12 -0.31 0.48 -0.09 0.22 -0.42 0.29 0.07 -0.16 0.34]
   "Small deterministic daily changes used to build realistic chart examples.")
 
-;; (financial-chart--example-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart--example-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (list mixed)))
 (defun financial-chart--example-series (start &optional count changes)
   "Build COUNT deterministic price points beginning near START.
 CHANGES is a vector of repeating daily moves, defaulting to
@@ -69,10 +69,13 @@ CHANGES is a vector of repeating daily moves, defaulting to
   (let ((price start)
         (count (or count 48))
         (changes (or changes financial-chart--example-price-changes)))
-    (cl-loop for index from 0 below count
-             do (setq price (+ price (aref changes (% index (length changes)))))
-             collect (list (1+ index)
-                           (/ (float (round (* price 100))) 100.0)))))
+    (let ((points
+           (mapcar (lambda (index)
+                     (setq price (+ price (aref changes (% index (length changes)))))
+                     (list (1+ index) (/ (float (round (* price 100))) 100.0)))
+                   (if (> count 0) (number-sequence 0 (1- count)) nil))))
+      (cl-check-type points list)
+      points)))
 
 ;; (financial-chart--example-payoff :: (function () mixed))
 (defun financial-chart--example-payoff ()
@@ -87,10 +90,11 @@ CHANGES is a vector of repeating daily moves, defaulting to
         (open 99.8)
         bars)
     (cl-loop for point in points
-             for close = (cadr point)
+             for close = (float (cadr point))
              for index from 0
              for spread = (aref [0.22 0.31 0.18 0.27 0.36 0.2] (% index 6))
              do (progn
+                  (cl-check-type close number)
                   (push (list :open open
                               :high (+ (max open close) spread)
                               :low (- (min open close) spread)
@@ -101,28 +105,30 @@ CHANGES is a vector of repeating daily moves, defaulting to
                   (setq open close)))
     (nreverse bars)))
 
-;; (financial-chart-shapes :: mixed)
+;; (financial-chart--shape-registry :: (function () (list mixed)))
+(defun financial-chart--shape-registry ()
+  "Return the built-in data-shape registry."
+  (list '(series
+          :doc "Numbers, (X Y) lists or (X . Y) conses, oldest first.  A nil Y is skipped."
+          :example ((1 40.0) (2 45.0) (3 50.0) (4 42.0))
+          :validator financial-chart--validate-series)
+        '(payoff
+          :doc "(PRICE PNL) pairs sorted by ascending price; both numeric."
+          :example ((90 50) (95 0) (100 -100) (105 0) (110 50))
+          :validator financial-chart--validate-payoff)
+        '(labeled
+          :doc "(LABEL . VALUE) conses, e.g. P/L per position; VALUE numeric."
+          :example (("AAPL" . 1200) ("VTI" . 8000) ("TSLA" . -950))
+          :validator financial-chart--validate-labeled)
+        '(ohlc
+          :doc "bar/v1 plists (:open :high :low :close [:volume] [:time]), oldest\nfirst: high >= max(open, close) >= min(open, close) >= low, :volume\nnon-negative, :time epoch milliseconds, on every bar or none, strictly\nincreasing."
+          :example ((:open 100 :high 103 :low 99 :close 102 :volume 12000 :time 1700000000000)
+                    (:open 102 :high 104 :low 101 :close 101.5 :volume 9500 :time 1700086400000))
+          :validator financial-chart--validate-ohlc)))
+
+;; (financial-chart-shapes :: (list mixed))
 (defvar financial-chart-shapes
-  '((series
-     :doc "Numbers, (X Y) lists or (X . Y) conses, oldest first.  A nil Y is skipped."
-     :example ((1 40.0) (2 45.0) (3 50.0) (4 42.0))
-     :validator financial-chart--validate-series)
-    (payoff
-     :doc "(PRICE PNL) pairs sorted by ascending price; both numeric."
-     :example ((90 50) (95 0) (100 -100) (105 0) (110 50))
-     :validator financial-chart--validate-payoff)
-    (labeled
-     :doc "(LABEL . VALUE) conses, e.g. P/L per position; VALUE numeric."
-     :example (("AAPL" . 1200) ("VTI" . 8000) ("TSLA" . -950))
-     :validator financial-chart--validate-labeled)
-    (ohlc
-     :doc "bar/v1 plists (:open :high :low :close [:volume] [:time]), oldest
-first: high >= max(open, close) >= min(open, close) >= low, :volume
-non-negative, :time epoch milliseconds, on every bar or none, strictly
-increasing."
-     :example ((:open 100 :high 103 :low 99 :close 102 :volume 12000 :time 1700000000000)
-               (:open 102 :high 104 :low 101 :close 101.5 :volume 9500 :time 1700086400000))
-     :validator financial-chart--validate-ohlc))
+  (financial-chart--shape-registry)
   "Data shapes chart kinds accept: (SHAPE :doc :example :validator
 \[:values FN] [:from-json FN] [:to-json FN]).
 :values (DATA PROPS -> numbers) feeds explain and SVG provenance;
@@ -139,7 +145,7 @@ Both are optional, so a module adding a shape never edits this file.")
       (plist-get (alist-get 'ohlc financial-chart-shapes) :example)
       (financial-chart--example-ohlc))
 
-;; (financial-chart-kinds :: mixed)
+;; (financial-chart-kinds :: (list mixed))
 (defvar financial-chart-kinds
   '((area :shape series :template "area" :adapter "series"
           :bindings financial-chart--series-bindings :check financial-chart--check-scale
@@ -236,13 +242,15 @@ Returns t, or (:code :index :field :message) for the first problem."
 
 ;; -- backend --
 
-;; (financial-chart-plot--plist-drop :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-plot--plist-drop :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (or nil (list mixed))))
 (defun financial-chart-plot--plist-drop (plist &rest keys)
   "PLIST without KEYS."
-  (cl-check-type plist (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+    (cl-check-type plist (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type keys (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-loop for (k v) on plist by #'cddr
-           unless (memq k keys) append (list k v)))
+  (let ((result (cl-loop for (k v) on plist by #'cddr
+                         unless (memq k keys) append (list k v))))
+    (cl-check-type result (or null list))
+    result))
 
 ;; (financial-chart--backend-decision :: (function ((or nil symbol string)) mixed))
 (defun financial-chart--backend-decision (backend)
@@ -467,12 +475,12 @@ An agent reading the file alone knows what it shows."
                                    (financial-chart-fmt (plist-get summary :max)))
                          "")))
          (end (and (string-prefix-p "<svg" svg) (string-search ">" svg))))
-    (if (not end)
-        svg
+    (if end
       (concat (substring svg 0 (1+ end))
               "<title>" (xml-escape-string title) "</title>"
               "<desc>" (xml-escape-string desc) "</desc>"
-              (substring svg (1+ end))))))
+              (substring svg (1+ end)))
+      svg)))
 
 ;;;###autoload
 ;; (financial-chart-plot :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -583,8 +591,13 @@ one-line note instead of failing."
 (defvar-local financial-chart-plot--refresh-enabled nil
   "Non-nil when live refresh is enabled for this plot buffer.")
 
-;; (financial-chart-plot--zoom-window :: mixed)
-(defvar-local financial-chart-plot--zoom-window nil
+;; (financial-chart-plot--empty-zoom-window :: (function () (or nil (cons number number))))
+(defun financial-chart-plot--empty-zoom-window ()
+  "Return the initial value for a plot's optional zoom window."
+  nil)
+
+;; (financial-chart-plot--zoom-window :: (or nil (cons number number)))
+(defvar-local financial-chart-plot--zoom-window (financial-chart-plot--empty-zoom-window)
   "Visible series index range as a cons (START . END), or nil for all data.")
 
 ;; (financial-chart-plot--base-index :: mixed)
@@ -646,7 +659,7 @@ one-line note instead of failing."
   (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t)
   (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t))
 
-;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
+;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) (list mixed)))
 (defun financial-chart-plot--fit-props (props)
   "PROPS with :width/:height filled in from the selected window if absent."
   (cl-check-type props (or null list hash-table vector string symbol))
@@ -654,15 +667,17 @@ one-line note instead of failing."
   (let* ((win (get-buffer-window (current-buffer) t))
          (cols (if win (window-body-width win) 80))
          (rows (if win (window-body-height win) 24)))
-    (append props
-            (unless (plist-member props :width)
-              (list :width (or financial-chart-plot-width (max 20 (- cols 10)))))
-            (unless (plist-member props :height)
-              (list :height (max 6 (min 20 (- rows 6)))))
-            (unless (plist-member props :pixel-width)
-              (list :pixel-width (if win (window-body-width win t) 600))))))
+    (let ((result (append props
+                          (unless (plist-member props :width)
+                            (list :width (or financial-chart-plot-width (max 20 (- cols 10)))))
+                          (unless (plist-member props :height)
+                            (list :height (max 6 (min 20 (- rows 6)))))
+                          (unless (plist-member props :pixel-width)
+                            (list :pixel-width (if win (window-body-width win t) 600))))))
+      (cl-check-type result list)
+      result)))
 
-;; (financial-chart-plot--visible-window :: (function ((or nil int)) mixed))
+;; (financial-chart-plot--visible-window :: (function ((or nil int)) (cons number number)))
 (defun financial-chart-plot--visible-window (length)
   "Return this buffer's clamped visible series range within LENGTH."
   (cl-check-type length (or null integer))
@@ -726,6 +741,7 @@ Ys), so that row is the slice's Nth plotted point."
                (backend (if (and (eq requested 'svg) (not (image-type-available-p 'svg)))
                             'text requested))
                (out (apply #'financial-chart-plot kind visible-data :backend backend render-props)))
+    (cl-check-type base-index number)
     (when financial-chart-plot--last-inspected-point
       (message nil))
     (setq financial-chart-plot--last-inspected-point nil

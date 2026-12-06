@@ -23,6 +23,10 @@
 (put 'cl-evenp 'elsa-type
      (elsa-make-type (function (int) bool)))
 
+;; `message' accepts nil to clear the echo area, as used by the plot mode.
+(put 'message 'elsa-type
+     (elsa-make-type (function ((or nil string) &rest mixed) mixed)))
+
 ;; `defface' is a macro in Emacs, but Elsa's analyzer resolves it through
 ;; the ordinary function table when it sees a face declaration in a file.
 (put 'defface 'elsa-type

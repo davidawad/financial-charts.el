@@ -371,7 +371,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed)))
-		     mixed))
+		     (list mixed)))
 
 (elsa-declare-defun financial-chart--example-payoff nil
 		    (function nil mixed))
@@ -379,9 +379,12 @@
 (elsa-declare-defun financial-chart--example-ohlc nil
 		    (function nil mixed))
 
-(elsa-declare-defvar financial-chart-shapes mixed)
+(elsa-declare-defvar financial-chart-shapes (list mixed))
 
-(elsa-declare-defvar financial-chart-kinds mixed)
+(elsa-declare-defun financial-chart--shape-registry nil
+		    (function nil (list mixed)))
+
+(elsa-declare-defvar financial-chart-kinds (list mixed))
 
 (elsa-declare-defun financial-chart-register-kind (kind &rest spec)
 		    (function
@@ -453,7 +456,7 @@
 			  marker buffer process frame window overlay
 			  char-table record
 			  (function (&rest mixed) mixed)))
-		     mixed))
+		     (or nil (list mixed))))
 
 (elsa-declare-defun financial-chart--backend-decision (backend)
 		    (function ((or nil symbol string)) mixed))
@@ -699,9 +702,13 @@
 
 (elsa-declare-defvar financial-chart-plot--refresh-enabled mixed)
 
-(elsa-declare-defvar financial-chart-plot--zoom-window mixed)
+(elsa-declare-defvar financial-chart-plot--zoom-window
+		    (or nil (cons number number)))
 
-(elsa-declare-defvar financial-chart-plot--base-index mixed)
+(elsa-declare-defun financial-chart-plot--empty-zoom-window nil
+		    (function nil (or nil (cons number number))))
+
+(elsa-declare-defvar financial-chart-plot--base-index number)
 
 (elsa-declare-defvar financial-chart-plot--last-inspected-point mixed)
 
@@ -726,10 +733,10 @@
 		    (function
 		     ((or nil (list mixed) hash-table (vector mixed)
 			  string symbol))
-		     mixed))
+		     (list mixed)))
 
 (elsa-declare-defun financial-chart-plot--visible-window (length)
-		    (function ((or nil int)) mixed))
+		    (function ((or nil int)) (cons number number)))
 
 (elsa-declare-defun financial-chart-plot--visible-data (kind data)
 		    (function

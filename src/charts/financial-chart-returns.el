@@ -64,10 +64,14 @@
             (financial-chart-returns--invalid
              index "nonpositive_start" "the first price must be positive to establish a high-water mark"))
           (setq peak value))
-        (when (> value peak)
-          (setq peak value))
-        (push (append point (list :drawdown (/ (- value peak) (float peak))))
-              records)))
+        (let ((high-water (or peak value)))
+          (when (> value high-water)
+            (setq peak value
+                  high-water value))
+          (push (append point
+                        (list :drawdown (/ (- value high-water)
+                                           (float high-water))))
+                records))))
     (nreverse records)))
 
 ;; (financial-chart-drawdowns :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

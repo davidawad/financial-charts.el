@@ -90,23 +90,23 @@
   (dolist (example render-compose-examples--charts)
     (let* ((style (nth 0 example))
            (title (nth 1 example))
-           (price (nth 2 example))
            (panes (nth 3 example))
+           (price (if (equal style "line")
+                      ;; A series computed elsewhere: one value per bar, null for none.
+                      (plist-put (copy-sequence (nth 2 example)) :series
+                                 (vconcat
+                                  (plist-get (nth 2 example) :series)
+                                  (vector
+                                   (list :values
+                                         (let (values)
+                                           (dolist (bar bars)
+                                             (push (if (< (length values) 5) :null
+                                                     (+ (plist-get bar :close) 1.5))
+                                                   values))
+                                           (vconcat (nreverse values)))
+                                         :label "model" :id "model" :color "#e91e63")))
+                    (nth 2 example)))
            (chart (list :title title :bars (vconcat bars) :price price :panes panes)))
-      (when (equal style "line")
-        ;; A series computed elsewhere: one value per bar, null for none.
-        (setq chart
-              (plist-put chart :price
-                         (plist-put (copy-sequence price) :series
-                                    (vconcat (plist-get price :series)
-                                             (vector (list :values
-                                                           (vconcat
-                                                            (cl-loop for b in bars
-                                                                     for i from 0
-                                                                     collect (if (< i 5) :null
-                                                                               (+ (plist-get b :close) 1.5))))
-                                                           :label "model" :id "model"
-                                                           :color "#e91e63"))))))
       (financial-chart-compose chart)
       (with-temp-file (expand-file-name (concat style ".json") dir)
         (insert (eas-json-pretty chart) "\n"))

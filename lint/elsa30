@@ -7,8 +7,7 @@
 # ELSA_WORKER_DIED with the dependency and the cause). For per-file ELSA_ERRORS counts that survive a dependency
 # Elsa cannot analyse, run elsa-files (same arguments) instead (dot-dkb1c).
 # Elsa is installed once per repo into .deps/elpa30 (gitignore .deps/).
-# Each run uses 2 CPUs and at most 4 GB (Elsa starts one worker Emacs per
-# visible CPU). Do not raise the limit: an analysis that needs more is a
+# Each run uses one worker and at most 4 GB. Do not raise the limit: an analysis that needs more is a
 # runaway, not a big repo.
 set -euo pipefail
 image=${ELSA30_IMAGE:-elsa-emacs30:local}
@@ -34,7 +33,7 @@ if [ -z "${ELSA30_FORCE_DOCKER:-}" ] && emacs --version 2>/dev/null | head -1 | 
   # Same 4 GB ceiling as the container path, per process, so a runaway kills
   # this analysis rather than the whole pod (pods were OOM-killed at 20Gi).
   ulimit -v $(( ${ELSA30_MEM_GB:-4} * 1024 * 1024 ))
-  ELSA_WORKERS="${ELSA_WORKERS:-2}" HOME="${HOME:-/tmp}" exec emacs -Q --batch --eval "$setup" "${loadpath[@]}" \
+  ELSA_WORKERS="${ELSA_WORKERS:-1}" HOME="${HOME:-/tmp}" exec emacs -Q --batch --eval "$setup" "${loadpath[@]}" \
     -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}"
 fi
 if [ "$image" = elsa-emacs30:local ] && ! dk image inspect "$image" >/dev/null 2>&1; then
@@ -42,6 +41,6 @@ if [ "$image" = elsa-emacs30:local ] && ! dk image inspect "$image" >/dev/null 2
     | dk build -q -t "$image" - >/dev/null
 fi
 docker_cmd=(docker run --rm -i --cpuset-cpus "$a,$b" --memory 4g
-  -u "$(id -u):$(id -g)" -e HOME=/tmp -e ELSA_WORKERS="${ELSA_WORKERS:-2}" -v "$root:$root" -v "$here:$here:ro" -w "$root"
+  -u "$(id -u):$(id -g)" -e HOME=/tmp -e ELSA_WORKERS="${ELSA_WORKERS:-1}" -v "$root:$root" -v "$here:$here:ro" -w "$root"
   "$image" emacs -Q --batch --eval "$setup" "${loadpath[@]}" -l elsa -l "$here/elisp-elsa-compat.el" -f elsa-run -with-exit "${files[@]}")
 dk "${docker_cmd[@]:1}"

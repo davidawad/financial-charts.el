@@ -70,6 +70,13 @@
 ;; `sequence' but received `(mixed mixed)'"); they now do, a cons when
 ;; its car accepts the first element and its cdr the rest.
 ;;
+;; `and' and `or' dropped every assignment made inside them: after
+;; (and (consp l) (progn (setq a (car l)) t)), A had its bound type
+;; again.  `cl-loop for (a b) on l' expands to just that, so A was nil
+;; in the loop body ("Argument 1 accepts type `number' but received
+;; `nil'").  Such an assignment now merges into the scope as maybe
+;; assigned, as one in a branch of `if' does.
+;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
 ;;
@@ -271,6 +278,58 @@ EXPLAINER is passed on."
                              explainer)))
      (t (cl-call-next-method)))))
 
+;;;; Assignments inside and/or
+
+(defvar elisp-elsa-compat--capture nil
+  "While `and' or `or' is analysed: (DEPTH . ASSIGNED-VARS).
+DEPTH counts the scope barriers set inside it; ASSIGNED-VARS are the
+variables assigned when its own barrier is removed.")
+
+(defun elisp-elsa-compat--protect (&rest _)
+  "Count a scope barrier set while `and' or `or' is analysed."
+  (when elisp-elsa-compat--capture
+    (cl-incf (car elisp-elsa-compat--capture))))
+
+(defun elisp-elsa-compat--unassign (scope &rest _)
+  "Record SCOPE's assigned variables when the `and'/`or' barrier is removed."
+  (when elisp-elsa-compat--capture
+    (when (= 0 (cl-decf (car elisp-elsa-compat--capture)))
+      (setcdr elisp-elsa-compat--capture (elisp-elsa-compat--assigned-vars scope)))))
+
+(defun elisp-elsa-compat--assigned-vars (scope)
+  "Variables assigned in SCOPE since its last barrier, with their types.
+Unlike `elsa-scope-get-assigned-vars', an assignment counts even when
+a narrowing (by the value of a later form) sits above it."
+  (let ((assigned nil))
+    (maphash (lambda (_name stack)
+               (let ((entry (car stack)))
+                 (while (and (consp entry) (not (eq (car entry) 'assign)))
+                   (setq stack (cdr stack) entry (car stack)))
+                 (when (eq (car-safe entry) 'assign)
+                   (push (clone (cdr entry)) assigned))))
+             (oref scope vars))
+    assigned))
+
+(defun elisp-elsa-compat--keep-assignments (orig form scope state)
+  "Call ORIG, Elsa's `and' or `or' analyser, on FORM SCOPE STATE.
+Variables assigned inside FORM are then merged into SCOPE as maybe
+assigned: their type joins the one they had before."
+  (let ((capture (list 0)))
+    (let ((elisp-elsa-compat--capture capture))
+      (funcall orig form scope state))
+    (when (cdr capture)
+      (elsa-variables-merge-to-scope
+       (mapcar (lambda (var)
+                 (elsa-variable
+                  :name (elsa-get-name var)
+                  :type (if-let* ((scope-var (elsa-scope-get-var scope var)))
+                            (elsa-type-sum var scope-var)
+                          (clone (elsa-get-type var)))
+                  :assigned (trinary-add-maybe (oref var assigned))
+                  :read (trinary-add-maybe (oref var read))))
+               (cdr capture))
+       scope))))
+
 ;;;; setq checks the binding's type
 
 (defun elisp-elsa-compat--gensym-p (name)
@@ -368,6 +427,10 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (advice-add 'elsa--check-argument-for-index :around #'elisp-elsa-compat--check-argument)
   (advice-add 'elsa--macroexpand-form :around #'elisp-elsa-compat--macroexpand-form)
   (advice-add 'macroexpand-all :around #'elisp-elsa-compat--expanded)
+  (advice-add 'elsa-scope-protect :after #'elisp-elsa-compat--protect)
+  (advice-add 'elsa-scope-unassign :before #'elisp-elsa-compat--unassign)
+  (advice-add 'elsa--analyse:and :around #'elisp-elsa-compat--keep-assignments)
+  (advice-add 'elsa--analyse:or :around #'elisp-elsa-compat--keep-assignments)
   (advice-add 'elsa--arglist-to-arity :around #'elisp-elsa-compat--arglist-arity)
   (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)
   (defalias 'elsa--analyse:setq #'elisp-elsa-compat--analyse-setq)

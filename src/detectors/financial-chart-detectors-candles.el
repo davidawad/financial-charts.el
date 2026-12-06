@@ -224,6 +224,16 @@ SPEC keys: :label, :direction, :bars-back, :lookback, :trend (down, up
 or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
 :shape, a lambda of V and I (see `financial-chart-candle--detect')."
   (declare (indent 1))
+  ;; Elsa analyzes macro arguments before expanding the macro, so literal
+  ;; symbols at call sites need to be quoted and unwrapped here.
+  (when (and (consp name) (eq (car name) 'quote))
+    (setq name (cadr name)))
+  (setq spec
+        (cl-loop for (key value) on spec by #'cddr
+                 append (list key
+                              (if (and (consp value) (eq (car value) 'quote))
+                                  (cadr value)
+                                value))))
   (cl-check-type name (or null string symbol))
   (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((trend (plist-get spec :trend))
@@ -255,8 +265,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
   "Nison's prior trend (\"trend\" bars) is required; TA-Lib has no trend test, so with the default this fires on the subset of TA-Lib's bars that follow the trend."
   "The deviation every trend-filtered pattern lists.")
 
-(financial-chart-define-candle hammer
-  :label "H" :direction bullish :lookback 11 :trend down
+(financial-chart-define-candle 'hammer
+  :label "H" :direction 'bullish :lookback 11 :trend 'down
   :oracle "talib:CDLHAMMER" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Hammer (Nison 1991, ch. 4): after a decline, a small real body at the top of the range with a lower shadow at least as long as the body (TA-Lib: body < 10-bar average body; lower shadow > body; upper shadow < 0.1 x 10-bar average range; body near or below the prior bar's low, within 0.2 x 5-bar average range)."
@@ -268,8 +278,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                                               (+ (financial-chart-candle--l v (1- i)) (financial-chart-candle--avg v 'near (1- i))))
                 '(bullish))))
 
-(financial-chart-define-candle hanging-man
-  :label "HM" :direction bearish :lookback 11 :trend up
+(financial-chart-define-candle 'hanging-man
+  :label "HM" :direction 'bearish :lookback 11 :trend 'up
   :oracle "talib:CDLHANGINGMAN" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Hanging man (Nison 1991, ch. 4): the hammer's shape after an advance (TA-Lib: the hammer's body and shadow tests with the body at or above the prior bar's high less 0.2 x 5-bar average range)."
@@ -292,8 +302,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
     (if up (and (> o po) (> o pc) (> c po) (> c pc))
       (and (< o po) (< o pc) (< c po) (< c pc)))))
 
-(financial-chart-define-candle inverted-hammer
-  :label "IH" :direction bullish :lookback 11 :trend down
+(financial-chart-define-candle 'inverted-hammer
+  :label "IH" :direction 'bullish :lookback 11 :trend 'down
   :oracle "talib:CDLINVERTEDHAMMER" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Inverted hammer (Nison 1991, ch. 5): after a decline, a small body gapping down from the prior body with a long upper shadow and almost no lower shadow (TA-Lib: body < 10-bar average body; upper shadow > body; lower shadow < 0.1 x 10-bar average range)."
@@ -304,8 +314,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                 (financial-chart-candle--test 'lower_shadow_very_short (financial-chart-candle--lower v i) '< (financial-chart-candle--avg v 'shadow-very-short i))
                 '(bullish))))
 
-(financial-chart-define-candle shooting-star
-  :label "SS" :direction bearish :lookback 11 :trend up
+(financial-chart-define-candle 'shooting-star
+  :label "SS" :direction 'bearish :lookback 11 :trend 'up
   :oracle "talib:CDLSHOOTINGSTAR" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Shooting star (Nison 1991, ch. 5): after an advance, a small body gapping up from the prior body with a long upper shadow and almost no lower shadow (TA-Lib: as the inverted hammer, gapping up)."
@@ -323,14 +333,14 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
   (cl-check-type i (or null number))
   (financial-chart-candle--test 'body_doji (financial-chart-candle--body v i) '<= (financial-chart-candle--avg v 'body-doji i)))
 
-(financial-chart-define-candle doji
-  :label "D" :direction neutral :lookback 10
+(financial-chart-define-candle 'doji
+  :label "D" :direction 'neutral :lookback 10
   :oracle "talib:CDLDOJI"
   :definition "Doji (Nison 1991, ch. 8): open and close (nearly) equal, a session of indecision (TA-Lib: body <= 0.1 x 10-bar average range)."
   :shape (lambda (v i) (and (financial-chart-candle--doji-p v i) '(neutral))))
 
-(financial-chart-define-candle dragonfly-doji
-  :label "DD" :direction bullish :lookback 10
+(financial-chart-define-candle 'dragonfly-doji
+  :label "DD" :direction 'bullish :lookback 10
   :oracle "talib:CDLDRAGONFLYDOJI"
   :definition "Dragonfly doji (Nison 1991, ch. 8): a doji at the top of the range with a long lower shadow (TA-Lib: doji; upper shadow < and lower shadow > 0.1 x 10-bar average range).  Bullish as Nison reads it; TA-Lib reports +100 without a direction."
   :shape (lambda (v i)
@@ -339,8 +349,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                 (financial-chart-candle--test 'lower_shadow (financial-chart-candle--lower v i) '> (financial-chart-candle--avg v 'shadow-very-short i))
                 '(bullish))))
 
-(financial-chart-define-candle gravestone-doji
-  :label "GD" :direction bearish :lookback 10
+(financial-chart-define-candle 'gravestone-doji
+  :label "GD" :direction 'bearish :lookback 10
   :oracle "talib:CDLGRAVESTONEDOJI"
   :definition "Gravestone doji (Nison 1991, ch. 8): a doji at the bottom of the range with a long upper shadow (TA-Lib: doji; lower shadow < and upper shadow > 0.1 x 10-bar average range).  Bearish as Nison reads it; TA-Lib reports +100 without a direction."
   :shape (lambda (v i)
@@ -360,22 +370,22 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
        (financial-chart-candle--test 'upper_shadow_very_short (financial-chart-candle--upper v i) '< (financial-chart-candle--avg v 'shadow-very-short i))
        (financial-chart-candle--test 'lower_shadow_very_short (financial-chart-candle--lower v i) '< (financial-chart-candle--avg v 'shadow-very-short i))))
 
-(financial-chart-define-candle bullish-marubozu
-  :label "BuM" :direction bullish :lookback 10
+(financial-chart-define-candle 'bullish-marubozu
+  :label "BuM" :direction 'bullish :lookback 10
   :oracle "talib:CDLMARUBOZU" :oracle-sign t
   :definition "White marubozu (Nison 1991, ch. 9): a long white body with no shadows (TA-Lib: body > 10-bar average body; both shadows < 0.1 x 10-bar average range)."
   :shape (lambda (v i) (and (financial-chart-candle--marubozu v i t) '(bullish))))
 
-(financial-chart-define-candle bearish-marubozu
-  :label "BeM" :direction bearish :lookback 10
+(financial-chart-define-candle 'bearish-marubozu
+  :label "BeM" :direction 'bearish :lookback 10
   :oracle "talib:CDLMARUBOZU" :oracle-sign t
   :definition "Black marubozu (Nison 1991, ch. 9): a long black body with no shadows (TA-Lib: as the white marubozu, closing below the open)."
   :shape (lambda (v i) (and (financial-chart-candle--marubozu v i nil) '(bearish))))
 
 ;;; Two bars
 
-(financial-chart-define-candle bullish-engulfing
-  :label "BuE" :direction bullish :lookback 2 :bars-back 1 :trend down
+(financial-chart-define-candle 'bullish-engulfing
+  :label "BuE" :direction 'bullish :lookback 2 :bars-back 1 :trend 'down
   :oracle "talib:CDLENGULFING" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Bullish engulfing (Nison 1991, ch. 4): in a downtrend a white body that wraps the prior black body (TA-Lib: one end may be equal, which TA-Lib scores 80 and this marks not strict)."
@@ -388,8 +398,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                   (financial-chart-candle--test 'engulf_bottom o '<= pc)
                   (list 'bullish (if (and (/= o pc) (/= c po)) 'strict 'loose))))))
 
-(financial-chart-define-candle bearish-engulfing
-  :label "BeE" :direction bearish :lookback 2 :bars-back 1 :trend up
+(financial-chart-define-candle 'bearish-engulfing
+  :label "BeE" :direction 'bearish :lookback 2 :bars-back 1 :trend 'up
   :oracle "talib:CDLENGULFING" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Bearish engulfing (Nison 1991, ch. 4): in an uptrend a black body that wraps the prior white body (TA-Lib: one end may be equal, scored 80, not strict)."
@@ -422,22 +432,22 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
          (list (if white-first 'bearish 'bullish)
                (if (and (< top ptop) (> bot pbot)) 'strict 'loose)))))
 
-(financial-chart-define-candle bullish-harami
-  :label "BuH" :direction bullish :lookback 11 :bars-back 1 :trend down
+(financial-chart-define-candle 'bullish-harami
+  :label "BuH" :direction 'bullish :lookback 11 :bars-back 1 :trend 'down
   :oracle "talib:CDLHARAMI" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Bullish harami (Nison 1991, ch. 6): in a downtrend a long black body followed by a small body inside it (TA-Lib: first body > 10-bar average body, second <= 10-bar average body, second body within the first; an equal end scores 80, not strict)."
   :shape (lambda (v i) (financial-chart-candle--harami v i nil)))
 
-(financial-chart-define-candle bearish-harami
-  :label "BeH" :direction bearish :lookback 11 :bars-back 1 :trend up
+(financial-chart-define-candle 'bearish-harami
+  :label "BeH" :direction 'bearish :lookback 11 :bars-back 1 :trend 'up
   :oracle "talib:CDLHARAMI" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Bearish harami (Nison 1991, ch. 6): in an uptrend a long white body followed by a small body inside it (TA-Lib's harami with a white first bar)."
   :shape (lambda (v i) (financial-chart-candle--harami v i t)))
 
-(financial-chart-define-candle piercing-line
-  :label "PL" :direction bullish :lookback 11 :bars-back 1 :trend down
+(financial-chart-define-candle 'piercing-line
+  :label "PL" :direction 'bullish :lookback 11 :bars-back 1 :trend 'down
   :oracle "talib:CDLPIERCING" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Piercing line (Nison 1991, ch. 4): in a downtrend a long black bar, then a long white bar opening below its low and closing above the middle of its body (TA-Lib: both bodies > 10-bar average body; close below the first open)."
@@ -452,8 +462,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                                                 (+ (financial-chart-candle--c v p) (* 0.5 (financial-chart-candle--body v p))))
                   '(bullish)))))
 
-(financial-chart-define-candle dark-cloud-cover
-  :label "DCC" :direction bearish :lookback 11 :bars-back 1 :trend up
+(financial-chart-define-candle 'dark-cloud-cover
+  :label "DCC" :direction 'bearish :lookback 11 :bars-back 1 :trend 'up
   :oracle "talib:CDLDARKCLOUDCOVER" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Dark cloud cover (Nison 1991, ch. 4): in an uptrend a long white bar, then a black bar opening above its high and closing below the middle of its body (TA-Lib: first body > 10-bar average body, penetration 0.5, close above the first open)."
@@ -528,22 +538,22 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                                          (- (financial-chart-candle--c v a) (* 0.3 (financial-chart-candle--body v a)))))
          (list (if morning 'bullish 'bearish)))))
 
-(financial-chart-define-candle morning-star
-  :label "MS" :direction bullish :lookback 12 :bars-back 2 :trend down
+(financial-chart-define-candle 'morning-star
+  :label "MS" :direction 'bullish :lookback 12 :bars-back 2 :trend 'down
   :oracle "talib:CDLMORNINGSTAR" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Morning star (Nison 1991, ch. 5): in a downtrend a long black body, a small body gapping below it, then a white body closing well into the first (TA-Lib: penetration 0.3 of the first body)."
   :shape (lambda (v i) (financial-chart-candle--star v i t)))
 
-(financial-chart-define-candle evening-star
-  :label "ES" :direction bearish :lookback 12 :bars-back 2 :trend up
+(financial-chart-define-candle 'evening-star
+  :label "ES" :direction 'bearish :lookback 12 :bars-back 2 :trend 'up
   :oracle "talib:CDLEVENINGSTAR" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Evening star (Nison 1991, ch. 5): in an uptrend a long white body, a small body gapping above it, then a black body closing well into the first (TA-Lib: penetration 0.3)."
   :shape (lambda (v i) (financial-chart-candle--star v i nil)))
 
-(financial-chart-define-candle three-white-soldiers
-  :label "3WS" :direction bullish :lookback 12 :bars-back 2 :trend down
+(financial-chart-define-candle 'three-white-soldiers
+  :label "3WS" :direction 'bullish :lookback 12 :bars-back 2 :trend 'down
   :oracle "talib:CDL3WHITESOLDIERS" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Three white soldiers (Nison 1991, ch. 7): after a decline three white bars, each closing higher and opening within the prior body, near their highs (TA-Lib: upper shadows < 0.1 x 10-bar average range; opens within 0.2 x 5-bar average range of the prior close; no body shrinking by more than 0.6 x 5-bar average range; last body > 10-bar average body)."
@@ -567,8 +577,8 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
                   (financial-chart-candle--test 'body_3_not_short (financial-chart-candle--body v i) '> (financial-chart-candle--avg v 'body-short i))
                   '(bullish)))))
 
-(financial-chart-define-candle three-black-crows
-  :label "3BC" :direction bearish :lookback 13 :bars-back 2 :trend up
+(financial-chart-define-candle 'three-black-crows
+  :label "3BC" :direction 'bearish :lookback 13 :bars-back 2 :trend 'up
   :oracle "talib:CDL3BLACKCROWS" :oracle-sign t
   :deviations (list financial-chart-candle--trend-deviation)
   :definition "Three black crows (Nison 1991, ch. 7): after an advance three black bars, each closing lower and opening within the prior body, near their lows (TA-Lib: a white bar before them whose high is above the first crow's close; lower shadows < 0.1 x 10-bar average range)."
@@ -613,15 +623,15 @@ or nil), :oracle, :oracle-sign, :definition, :deviations, :example and
          (financial-chart-candle--test 'last_body_long (financial-chart-candle--body v i) '> (financial-chart-candle--avg v 'body-long i))
          (list (if rising 'bullish 'bearish)))))
 
-(financial-chart-define-candle rising-three-methods
-  :label "R3M" :direction bullish :lookback 14 :bars-back 4 :trend up
+(financial-chart-define-candle 'rising-three-methods
+  :label "R3M" :direction 'bullish :lookback 14 :bars-back 4 :trend 'up
   :oracle "talib:CDLRISEFALL3METHODS" :oracle-sign t
   :deviations (list "Nison's continuation needs the trend it continues: with the default the rise before the pattern is required, a subset of TA-Lib's bars.")
   :definition "Rising three methods (Nison 1991, ch. 7): in an uptrend a long white bar, three small falling bars within its range, then a long white bar closing above the first (TA-Lib: long = > 10-bar average body, small = < 10-bar average body)."
   :shape (lambda (v i) (financial-chart-candle--three-methods v i t)))
 
-(financial-chart-define-candle falling-three-methods
-  :label "F3M" :direction bearish :lookback 14 :bars-back 4 :trend down
+(financial-chart-define-candle 'falling-three-methods
+  :label "F3M" :direction 'bearish :lookback 14 :bars-back 4 :trend 'down
   :oracle "talib:CDLRISEFALL3METHODS" :oracle-sign t
   :deviations (list "Nison's continuation needs the trend it continues: with the default the fall before the pattern is required, a subset of TA-Lib's bars.")
   :definition "Falling three methods (Nison 1991, ch. 7): in a downtrend a long black bar, three small rising bars within its range, then a long black bar closing below the first."

@@ -38,7 +38,12 @@
          (/ (cl-loop for j from (- i period -1) to i sum (financial-chart-swing--c v j)) (float period)))
         ((= i (1- period))
          (setq prev (/ (cl-loop for j to i sum (financial-chart-swing--c v j)) (float period))))
-        (t (setq prev (+ (* alpha (financial-chart-swing--c v i)) (* (- 1 alpha) prev)))))
+        (t (setq prev (+ (* alpha (financial-chart-swing--c v i))
+                         (* (- 1 alpha)
+                            (if (numberp prev)
+                                prev
+                              (signal 'wrong-type-argument
+                                      (list 'number-or-marker-p prev))))))))
        out))
     (nreverse out)))
 

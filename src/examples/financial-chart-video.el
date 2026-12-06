@@ -49,14 +49,14 @@
 
 ;;; Seeded random numbers
 
-;; (financial-chart-video--rand :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video--rand :: (function ((cons mixed mixed)) mixed))
 (defun financial-chart-video--rand (state)
   "Next uniform number in [0, 1) from STATE, a cons whose car is the seed."
   (cl-check-type state (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (setcar state (mod (+ (* (car state) 1103515245) 12345) 2147483648))
   (/ (car state) 2147483648.0))
 
-;; (financial-chart-video--below :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
+;; (financial-chart-video--below :: (function ((cons mixed mixed) (or nil number)) mixed))
 (defun financial-chart-video--below (state n)
   "A seeded integer in [0, N)."
   (cl-check-type state (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -90,13 +90,17 @@
   "A seeded feed around 100.00 (SEED defaults to 20261007)."
   (cl-check-type seed (or null integer))
   (let ((feed (financial-chart-video-feed--make :rng (list (or seed 20261007)))))
-    (let ((rng (financial-chart-video-feed-rng feed)) (bid 9998) (ask 10002))
+    (let ((rng (financial-chart-video-feed-rng feed)) (bid (vector 9998)) (ask 10002))
       (dotimes (_ financial-chart-video--depth)
-        (puthash bid (financial-chart-video--size rng) (financial-chart-video-feed-bids feed))
+        (puthash (aref bid 0) (financial-chart-video--size rng) (financial-chart-video-feed-bids feed))
         (puthash ask (financial-chart-video--size rng) (financial-chart-video-feed-asks feed))
         ;; Mostly contiguous, with the odd empty tick.
-        (setq bid (- bid 1 (if (< (financial-chart-video--rand rng) 0.15) 1 0))
-              ask (+ ask 1 (if (< (financial-chart-video--rand rng) 0.15) 1 0)))))
+        (aset bid 0 (1- (aref bid 0)))
+        (when (< (financial-chart-video--rand rng) 0.15)
+          (aset bid 0 (1- (aref bid 0))))
+        (setq ask (1+ ask))
+        (when (< (financial-chart-video--rand rng) 0.15)
+          (setq ask (1+ ask)))))
     feed))
 
 ;; (financial-chart-video--levels :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
@@ -106,10 +110,10 @@
   (cl-check-type side (or null symbol string))
   (sort (hash-table-keys table) (if (eq side :bids) #'> #'<)))
 
-;; (financial-chart-video-feed-snapshot :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video-feed-snapshot :: (function ((struct financial-chart-video-feed)) mixed))
 (defun financial-chart-video-feed-snapshot (feed)
   "FEED's book as a snapshot for `financial-chart-book-make'."
-  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type feed (satisfies financial-chart-video-feed-p))
   (cl-flet ((side (s table) (vconcat (mapcar (lambda (tick) (vector (financial-chart-video--price tick)
                                                                    (gethash tick table)))
                                              (financial-chart-video--levels table s)))))
@@ -126,10 +130,10 @@
   (append (list :op op :side (if (eq side :bids) "bid" "ask") :price (financial-chart-video--price tick))
           (and size (list :size size))))
 
-;; (financial-chart-video--event :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
+;; (financial-chart-video--event :: (function ((struct financial-chart-video-feed) (or nil symbol string)) mixed))
 (defun financial-chart-video--event (feed side)
   "One random change to FEED's SIDE, applied; return its deltas."
-  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type feed (satisfies financial-chart-video-feed-p))
   (cl-check-type side (or null symbol string))
   (let* ((rng (financial-chart-video-feed-rng feed))
          (table (if (eq side :bids) (financial-chart-video-feed-bids feed) (financial-chart-video-feed-asks feed)))
@@ -177,10 +181,10 @@
           (list (financial-chart-video--delta "delete" side best)
                 (financial-chart-video--delta "insert" side far size))))))))
 
-;; (financial-chart-video-feed-step :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video-feed-step :: (function ((struct financial-chart-video-feed)) mixed))
 (defun financial-chart-video-feed-step (feed)
   "The next frame's delta batch from FEED (a vector, possibly empty)."
-  (cl-check-type feed (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type feed (satisfies financial-chart-video-feed-p))
   (let ((rng (financial-chart-video-feed-rng feed)) out)
     (dotimes (_ (financial-chart-video--below rng 5))
       (setq out (append out (financial-chart-video--event
@@ -204,7 +208,7 @@
   (cl-check-type i (or null number))
   (/ (float i) financial-chart-video-fps))
 
-;; (financial-chart-video-book-frames :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil symbol string) (or nil number (list mixed) (vector mixed) record) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video-book-frames :: (function (&rest mixed) mixed))
 (cl-defun financial-chart-video-book-frames (template frames sink &key (seed 20261007) (backend 'svg)
                                                       width height (levels financial-chart-video-levels))
   "Draw FRAMES frames of the seeded feed on a live TEMPLATE book view.
@@ -251,18 +255,19 @@ LEVELS are drawn per side."
 (defun financial-chart-video--bars (n)
   "N seeded daily bars from 2026-01-05, each with its intrabar close path."
   (cl-check-type n (or null number))
-  (let ((rng (list 20261007)) (close 100.0) (day (eas-time-ms 2026 1 5)) bars)
+  (let ((rng (cons 20261007 nil)) (close (vector 100.0)) (day (eas-time-ms 2026 1 5)) bars)
     (dotimes (i n)
       (let* ((drift (* 0.8 (sin (/ i 11.0))))
-             (open close)
-             (next (/ (fround (* (+ open drift (* 2.6 (- (financial-chart-video--rand rng) 0.5))) 100)) 100))
-             (high (/ (fround (* (+ (max open next) (* 1.1 (financial-chart-video--rand rng))) 100)) 100))
-             (low (/ (fround (* (- (min open next) (* 1.1 (financial-chart-video--rand rng))) 100)) 100)))
+             (open (aref close 0))
+             (next (/ (fround (* (+ open drift (* 2.6 (- (financial-chart-video--rand rng) 0.5))) 100.0)) 100))
+             (high (/ (fround (* (+ (max open next) (* 1.1 (financial-chart-video--rand rng))) 100.0)) 100))
+             (low (/ (fround (* (- (min open next) (* 1.1 (financial-chart-video--rand rng))) 100.0)) 100)))
         (push (list :time (format-time-string "%Y-%m-%d" (/ day 1000) t)
                     :open open :high high :low low :close next
-                    :volume (+ 700000 (round (* 900000 (financial-chart-video--rand rng)))))
+                    :volume (+ 700000 (round (* 900000.0 (financial-chart-video--rand rng)))))
               bars)
-        (setq day (+ day (* 86400000 (if (= (mod i 5) 4) 3 1))) close next)))
+        (setq day (+ day (* 86400000 (if (= (mod i 5) 4) 3 1))))
+        (aset close 0 next)))
     (nreverse bars)))
 
 ;; (financial-chart-video--forming :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -298,7 +303,7 @@ LEVELS are drawn per side."
                            (:indicator "macd" :output "macd-histogram" :above "#26a69a" :below "#ef5350")]
                   :rules [0])]))
 
-;; (financial-chart-video-candle-frames :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video-candle-frames :: (function (&rest mixed) mixed))
 (cl-defun financial-chart-video-candle-frames (frames sink &key (backend 'svg) width height
                                                       (frames-per-bar 15) (window 60) (history 60))
   "Draw FRAMES frames of bars streaming into a composed candle chart.
@@ -357,7 +362,7 @@ frame index and the drawing from `financial-chart-compose-render'."
   (replace-regexp-in-string
    "[<>&]" (lambda (m) (pcase m ("<" "&lt;") (">" "&gt;") (_ "&amp;"))) s t t))
 
-;; (financial-chart-video-text-svg :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-video-text-svg :: (function (&rest mixed) mixed))
 (cl-defun financial-chart-video-text-svg (text &key cols rows width height (font "Source Code Pro"))
   "TEXT (a propertized text rendering) as a WIDTH x HEIGHT SVG terminal.
 The text grid is COLS by ROWS cells; each face run is placed at its
@@ -408,8 +413,9 @@ cell, coloured by its face, on a dark background."
   (lambda (i drawing &rest _)
     (let ((coding-system-for-write 'utf-8))
       (write-region (if text-size
-                        (financial-chart-video-text-svg drawing :cols (nth 0 text-size) :rows (nth 1 text-size)
-                                                        :width (nth 2 text-size) :height (nth 3 text-size))
+                        (apply 'financial-chart-video-text-svg
+                               (list drawing :cols (nth 0 text-size) :rows (nth 1 text-size)
+                                     :width (nth 2 text-size) :height (nth 3 text-size)))
                       drawing)
                     nil (expand-file-name (format "%05d.svg" i) dir) nil 'silent))))
 
@@ -426,21 +432,24 @@ cell, coloured by its face, on a dark background."
   (let ((frames (* financial-chart-video-fps financial-chart-video-seconds)))
     (pcase clip
       ((or "ladder" "depth-live")
-       (financial-chart-video-book-frames clip frames (financial-chart-video--writer dir)
-                                          :width 1280 :height 720))
+       (apply 'financial-chart-video-book-frames
+              (list clip frames (financial-chart-video--writer dir) :width 1280 :height 720)))
       ("book-pair"
-       (financial-chart-video-book-frames "ladder" frames (financial-chart-video--writer (expand-file-name "left" dir))
-                                          :width 640 :height 720)
-       (financial-chart-video-book-frames "depth-live" frames (financial-chart-video--writer (expand-file-name "right" dir))
-                                          :width 640 :height 720))
+       (apply 'financial-chart-video-book-frames
+              (list "ladder" frames (financial-chart-video--writer (expand-file-name "left" dir)) :width 640 :height 720))
+       (apply 'financial-chart-video-book-frames
+              (list "depth-live" frames (financial-chart-video--writer (expand-file-name "right" dir)) :width 640 :height 720)))
       ("book-text"
-       (financial-chart-video-book-frames "ladder" frames (financial-chart-video--writer dir '(128 45 1280 720))
-                                          :backend 'text :width 128 :height 45 :levels 18))
+       (apply 'financial-chart-video-book-frames
+              (list "ladder" frames (financial-chart-video--writer dir '(128 45 1280 720))
+                    :backend 'text :width 128 :height 45 :levels 18)))
       ("candles"
-       (financial-chart-video-candle-frames frames (financial-chart-video--writer dir) :width 1280 :height 720))
+       (apply 'financial-chart-video-candle-frames
+              (list frames (financial-chart-video--writer dir) :width 1280 :height 720)))
       ("candles-text"
-       (financial-chart-video-candle-frames frames (financial-chart-video--writer dir '(128 45 1280 720))
-                                            :backend 'text :width 128 :height 45))
+       (apply 'financial-chart-video-candle-frames
+              (list frames (financial-chart-video--writer dir '(128 45 1280 720))
+                    :backend 'text :width 128 :height 45)))
       (_ (error "Unknown clip %S; clips: %s" clip (string-join financial-chart-video-clips ", "))))))
 
 ;; (financial-chart-video-main :: (function () mixed))

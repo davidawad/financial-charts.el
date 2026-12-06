@@ -92,12 +92,15 @@ at the open HORIZON bars later; events too near the end are dropped."
   (cl-check-type horizon (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type costs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((n (length bars)))
-    (cl-loop for e in events
-             for dir = (pcase (plist-get e :direction) ("bullish" 1) ("bearish" -1) (_ nil))
-             for entry = (1+ (plist-get e :confirmed_index))
-             for exit = (+ entry horizon)
-             when (and dir (< exit n))
-             collect (cons entry (- (* dir (financial-chart-evaluate--ret bars entry exit)) (* 2 costs))))))
+    (let (entries)
+      (dolist (e events)
+        (let* ((dir (pcase (plist-get e :direction) ("bullish" 1) ("bearish" -1) (_ nil)))
+               (entry (1+ (plist-get e :confirmed_index)))
+               (exit (+ entry horizon)))
+          (when (and dir (< exit n))
+            (push (cons entry (- (* dir (financial-chart-evaluate--ret bars entry exit)) (* 2 costs)))
+                  entries))))
+      (nreverse entries))))
 
 ;; (financial-chart-evaluate--ret :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--ret (bars entry exit)
@@ -121,28 +124,40 @@ at the open HORIZON bars later; events too near the end are dropped."
   (let ((n (length xs)))
     (if (< n 2) 1e-12
       (let ((m (financial-chart-evaluate--mean xs)))
-        (max 1e-12 (sqrt (/ (cl-loop for x in xs sum (expt (- x m) 2)) (1- n))))))))
+        (max 1e-12
+             (sqrt (/ (apply #'+ (mapcar (lambda (x) (expt (- x m) 2)) xs))
+                      (1- n))))))))
 
-;; (financial-chart-evaluate--draw-means :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-evaluate--draw-means :: (function ((list mixed) (list mixed) int number int (function (int) int)) mixed))
 (defun financial-chart-evaluate--draw-means (sets dirs horizon costs draws rng)
   "DRAWS means of random entries: for each bars set of SETS (BARS . FROM . TO),
 as many entries between FROM and TO as its DIRS (a list of signs per
 set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
-  (cl-check-type sets (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type dirs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type horizon (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type costs (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type rng (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-loop repeat draws
-           collect (financial-chart-evaluate--mean
-                    (cl-loop for (bars from . to) in sets for ds in dirs
-                             append (cl-loop for d in ds
-                                             for lo = (max 1 from) for hi = (- to horizon 1)
-                                             when (> hi lo)
-                                             collect (let ((entry (+ lo (funcall rng (- hi lo)))))
-                                                       (- (* d (financial-chart-evaluate--ret bars entry (+ entry horizon)))
-                                                          (* 2 costs))))))))
+  (cl-check-type sets list)
+  (cl-check-type dirs list)
+  (cl-check-type horizon integer)
+  (cl-check-type costs number)
+  (cl-check-type draws integer)
+  (cl-check-type rng function)
+  (let (means)
+    (dotimes (_draw draws (nreverse means))
+      (let ((index 0) returns)
+        (mapc
+         (lambda (set)
+          (let* ((bars (car set))
+                 (from (cadr set))
+                 (to (cddr set))
+                 (ds (nth index dirs)))
+            (setq index (1+ index))
+            (let ((lo (max 1 from)) (hi (- to horizon 1)))
+              (when (> hi lo)
+                (dolist (d ds)
+                  (let ((entry (+ lo (apply rng (list (- hi lo))))))
+                    (push (- (* d (financial-chart-evaluate--ret bars entry (+ entry horizon)))
+                             (* 2 costs))
+                          returns)))))))
+         sets)
+        (push (financial-chart-evaluate--mean (nreverse returns)) means)))))
 
 ;; (financial-chart-evaluate--rng :: (function ((or nil int)) mixed))
 (defun financial-chart-evaluate--rng (seed)
@@ -173,10 +188,13 @@ set), at HORIZON net of COSTS.  RNG is a function of N giving 0..N-1."
   (let ((n (length bars)))
     (cond ((floatp in-sample-end) (floor (* in-sample-end n)))
           ((stringp in-sample-end)
-           (or (cl-loop for i from 0 below n
-                        when (not (string< (format "%s" (financial-chart-detector--time bars i)) in-sample-end))
-                        return i)
-               n))
+           (let ((i 0))
+             (catch 'found
+               (while (< i n)
+                 (unless (string< (format "%s" (financial-chart-detector--time bars i)) in-sample-end)
+                   (throw 'found i))
+                 (setq i (1+ i)))
+               n)))
           (t (floor (* 0.7 n))))))
 
 ;; (financial-chart-evaluate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil int) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -434,11 +452,14 @@ Return a new list of bars."
                         (lambda (a b) (financial-chart-evaluate--before-p (plist-get b :time) (plist-get a :time))))))
     ;; Newest first: each factor applies to the (already adjusted) bars before it.
     (dolist (a actions)
-      (let* ((at (or (cl-loop for i from 0 below n
-                              unless (financial-chart-evaluate--before-p (or (plist-get (aref v i) :time) i)
-                                                                          (plist-get a :time))
-                              return i)
-                     n))
+      (let* ((at (let ((i 0))
+                   (catch 'found
+                     (while (< i n)
+                       (unless (financial-chart-evaluate--before-p (or (plist-get (aref v i) :time) i)
+                                                                   (plist-get a :time))
+                         (throw 'found i))
+                       (setq i (1+ i)))
+                     n)))
              (split (plist-get a :split)) (dividend (plist-get a :dividend))
              (price-factor (cond (split (/ 1.0 split))
                                  ((and dividend (> at 0))
@@ -450,37 +471,43 @@ Return a new list of bars."
                   (list (format "Action %S is neither a split nor a dividend" a) :code "INVALID_ACTION" :path "/actions")))
         (dotimes (i at)
           (let ((b (aref v i)))
-            (dolist (k '(:open :high :low :close))
+            (mapc (lambda (k)
               (when (numberp (plist-get b k)) (setq b (plist-put b k (* price-factor (plist-get b k))))))
+                  '(:open :high :low :close))
             (when (numberp (plist-get b :volume)) (setq b (plist-put b :volume (* volume-factor (plist-get b :volume)))))
             (aset v i b)))))
     (append v nil)))
 
-;; (financial-chart-stationary-bootstrap-indices :: (function ((or nil number) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-stationary-bootstrap-indices :: (function (int number int (function (int) int)) mixed))
 (defun financial-chart-stationary-bootstrap-indices (n mean-block draws rng)
   "DRAWS index lists of length N from the stationary bootstrap.
 Politis, D. and Romano, J. 1994, \"The Stationary Bootstrap\", JASA 89:
 each index follows the previous one (wrapping at N) with probability
 1 - 1/MEAN-BLOCK and restarts at a uniform index otherwise.  RNG is a
 function of K giving 0..K-1."
-  (cl-check-type n (or null number))
-  (cl-check-type mean-block (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-check-type rng (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((p (/ 1.0 (max 1.0 mean-block))) (scale 1000000))
-    (cl-loop repeat draws
-             collect (let ((i (funcall rng n)))
-                       (cons i (cl-loop repeat (1- n)
-                                        collect (setq i (if (< (funcall rng scale) (* p scale))
-                                                            (funcall rng n)
-                                                          (% (1+ i) n)))))))))
+  (cl-check-type n integer)
+  (cl-check-type mean-block number)
+  (cl-check-type draws integer)
+  (cl-check-type rng function)
+  (let ((p (/ 1.0 (max 1.0 mean-block))) (scale 1000000) result)
+    (dotimes (_draw draws (nreverse result))
+      (let ((i (apply rng (list n))) (indices (make-vector n nil)))
+        (aset indices 0 i)
+        (dotimes (index (1- n))
+          (setq i (if (< (apply rng (list scale)) (* p scale))
+                      (apply rng (list n))
+                    (% (1+ i) n)))
+          (aset indices (1+ index) i))
+        (push (append indices nil) result)))))
 
 ;; (financial-chart-evaluate--means :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--means (f draws)
   "Mean of series F (a vector) under each index list of DRAWS."
   (cl-check-type f (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type draws (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (mapcar (lambda (idx) (/ (cl-loop for i in idx sum (aref f i)) (float (length idx)))) draws))
+  (mapcar (lambda (idx) (/ (apply #'+ (mapcar (lambda (i) (aref f i)) idx))
+                           (float (length idx))))
+          draws))
 
 ;; (financial-chart-reality-check :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-reality-check (series draws)
@@ -499,9 +526,15 @@ each model against the family's null, a single-step correction."
          (means (mapcar (lambda (f) (financial-chart-evaluate--mean (append f nil))) series))
          (v (apply #'max (mapcar (lambda (m) (* (sqrt n) m)) means)))
          (boot (mapcar (lambda (f) (financial-chart-evaluate--means f draws)) series))
-         (vstar (cl-loop for d from 0 below (length draws)
-                         collect (apply #'max (cl-loop for b in boot for m in means
-                                                       collect (* (sqrt n) (- (nth d b) m)))))))
+         (vstar (let (values)
+                  (let ((d 0))
+                    (while (< d (length draws))
+                    (let ((bs (copy-sequence boot)) (ms (copy-sequence means)) model-values)
+                      (while (and bs ms)
+                        (push (* (sqrt n) (- (nth d (pop bs)) (pop ms))) model-values))
+                        (push (apply #'max (nreverse model-values)) values))
+                      (setq d (1+ d)))
+                    (nreverse values)))))
     (list :p (/ (cl-count-if (lambda (x) (>= x v)) vstar) (float (length draws))) :stat v
           ;; Each model against the same max-statistic null (single step).
           :model-p (mapcar (lambda (m) (/ (cl-count-if (lambda (x) (>= x (* (sqrt n) m))) vstar)
@@ -526,21 +559,36 @@ p-value is the share of draws with T* >= T.  Return (:p P :stat T
          (loglog (max 0.0 (log (max 1.0 (log (max 1.0 (float n)))))))
          (means (mapcar (lambda (f) (financial-chart-evaluate--mean (append f nil))) series))
          (boot (mapcar (lambda (f) (financial-chart-evaluate--means f draws)) series))
-         (omegas (cl-loop for b in boot
-                          collect (let* ((xs (mapcar (lambda (m) (* (sqrt n) m)) b))
-                                         (mu (financial-chart-evaluate--mean xs)))
-                                    (max 1e-12 (sqrt (financial-chart-evaluate--mean
-                                                      (mapcar (lambda (x) (expt (- x mu) 2)) xs)))))))
-         (tstat (max 0.0 (apply #'max (cl-loop for m in means for w in omegas collect (/ (* (sqrt n) m) w)))))
-         (g (cl-loop for m in means for w in omegas
-                     collect (if (>= m (- (sqrt (* (/ (* w w) n) 2 loglog)))) m 0.0)))
-         (tstar (cl-loop for d from 0 below (length draws)
-                         collect (max 0.0 (apply #'max (cl-loop for b in boot for gk in g for w in omegas
-                                                                collect (/ (* (sqrt n) (- (nth d b) gk)) w)))))))
+         (omegas
+          (mapcar
+           (lambda (b)
+             (let* ((xs (mapcar (lambda (m) (* (sqrt n) m)) b))
+                    (mu (financial-chart-evaluate--mean xs)))
+               (max 1e-12
+                    (sqrt
+                     (financial-chart-evaluate--mean
+                      (mapcar (lambda (x) (expt (- x mu) 2)) xs))))))
+           boot))
+         (tstat (max 0.0 (apply #'max (cl-mapcar (lambda (m w) (/ (* (sqrt n) m) w)) means omegas))))
+         (g (cl-mapcar (lambda (m w)
+                         (if (>= m (- (sqrt (* (/ (* w w) n) 2 loglog)))) m 0.0))
+                       means omegas))
+         (tstar (let ((d 0) values)
+                  (while (< d (length draws))
+                    (push (max 0.0
+                               (apply #'max
+                                      (cl-mapcar (lambda (b gk w)
+                                                   (/ (* (sqrt n) (- (nth d b) gk)) w))
+                                                 boot g omegas)))
+                          values)
+                    (setq d (1+ d)))
+                  (nreverse values))))
     (list :p (/ (cl-count-if (lambda (x) (>= x tstat)) tstar) (float (length draws))) :stat tstat
-          :model-p (cl-loop for m in means for w in omegas
-                            collect (let ((tk (max 0.0 (/ (* (sqrt n) m) w))))
-                                      (/ (cl-count-if (lambda (x) (>= x tk)) tstar) (float (length draws))))))))
+          :model-p (cl-mapcar (lambda (m w)
+                                (let ((tk (max 0.0 (/ (* (sqrt n) m) w))))
+                                  (/ (cl-count-if (lambda (x) (>= x tk)) tstar)
+                                     (float (length draws)))))
+                              means omegas))))
 
 ;; (financial-chart-evaluate--period-series :: (function ((or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-evaluate--period-series (events bars from horizon costs)
@@ -560,15 +608,21 @@ closes; 0 when flat (the benchmark is cash)."
       (let ((dir (pcase (plist-get e :direction) ("bullish" 1) ("bearish" -1)))
             (entry (1+ (plist-get e :confirmed_index))))
         (when (and dir (>= entry from) (< (+ entry horizon) n))
-          (cl-loop for tt from entry below (+ entry horizon)
-                   for k = (- tt from)
-                   do (cl-incf (aref sum k) (* dir (financial-chart-evaluate--ret bars tt (1+ tt))))
-                   do (cl-incf (aref count k)))
-          (cl-incf (aref cost (- entry from)) costs)
-          (cl-incf (aref cost (- (+ entry horizon -1) from)) costs))))
-    (cl-loop for k from 0 below len
-             vconcat (list (if (zerop (aref count k)) 0.0
-                             (/ (- (aref sum k) (aref cost k)) (aref count k)))))))
+          (dotimes (offset horizon)
+            (let* ((tt (+ entry offset)) (k (- tt from)))
+              (aset sum k (+ (aref sum k) (* dir (financial-chart-evaluate--ret bars tt (1+ tt)))))
+              (aset count k (1+ (aref count k)))))
+          (let ((open-index (- entry from))
+                (close-index (- (+ entry horizon -1) from)))
+            (aset cost open-index (+ (aref cost open-index) costs))
+            (aset cost close-index (+ (aref cost close-index) costs))))))
+    (let ((result (make-vector len 0.0)))
+      (let ((k 0))
+        (while (< k len)
+        (aset result k (if (zerop (aref count k)) 0.0
+                           (/ (- (aref sum k) (aref cost k)) (aref count k))))
+          (setq k (1+ k)))
+        result))))
 
 (provide 'financial-chart-evaluate)
 ;;; financial-chart-evaluate.el ends here

@@ -1,6 +1,7 @@
 ;;; elisp-elsa-compat.el --- Elsa fixes: lexical-binding, when-let*, gensyms, workers -*- lexical-binding: t -*-
 
-;; Part of swe-project-plugin-pack-elisp (dot-j74ah, dot-dkb1c).
+;; Part of swe-project-plugin-pack-elisp (dot-j74ah, dot-dkb1c; the gensym through
+;; and/or fixes below were ported from financial-chart-el, dot-aso2l, dot-75yga).
 ;;
 ;; Elsa 20250717 reads every analysed file (including dependencies such as
 ;; cl-generic.el) into a temp buffer and calls `emacs-lisp-mode', which leaves
@@ -49,7 +50,26 @@
 ;; of value, as a `cl-check-type' of (or null number ... function)
 ;; declares, to mixed), and a
 ;; macro's own gensym variables, which no one can annotate, are not
-;; checked.
+;; checked.  A value Elsa's own check accepts (against the variable's
+;; latest type) is still accepted: herdr-core's (push (split-window (car
+;; windows) ...) windows), with WINDOWS annotated (list mixed), was
+;; Elsa-clean before and is again (dot-37dcq).
+;;
+;; Elsa analyses a pcase `(let PAT EXP)' pattern (debug.el has one) as a
+;; `let' whose bindings name no variable, and `elsa-scope-add-var' had no
+;; method for nil: the worker died with cl-no-applicable-method
+;; (herdr-core's tests, dot-37dcq).  Such a binding now adds nothing.
+;; Likewise a `cl-typecase' clause (null), in ert.el, analysed as a call
+;; of `null' without argument, crashed it; it is now a bool.
+;;
+;; A repository's Elsa extension may declare types for its own files
+;; with (elsa-in-file "FILE.el").  Elsa clears a file's declarations
+;; before analysing it, matching the name as given: dependencies come
+;; with absolute names and kept them, but the file named on the command
+;; line lost them.  It is now analysed under its absolute name too.  And
+;; each worker starts a fresh global state, dropping what the extensions
+;; declared when the worker loaded them; it now inherits those
+;; declarations (thoth.el, dot-37dcq).
 ;;
 ;; With several overloads possible for an argument, Elsa kept only the
 ;; narrowest, even when the argument's type (mixed, or a sum) did not
@@ -81,6 +101,14 @@
 ;; in the loop body ("Argument 1 accepts type `number' but received
 ;; `nil'").  Such an assignment now merges into the scope as maybe
 ;; assigned, as one in a branch of `if' does.
+;;
+;; Elsa 20250717 makes its bool type a singleton and stores each
+;; predicate's `(is TYPE)' refinement on it, so the last predicate loaded
+;; (`frame-configuration-p') decided what every predicate narrows to:
+;; after (consp l), L was a frame-configuration ("Argument 1 accepts type
+;; `(or (cons mixed mixed) nil)' but received `frame-configuration'").
+;; That shared refinement is now cleared after each `require' (from
+;; financial-chart-el's Elsa extension, dot-aso2l).
 ;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
@@ -401,10 +429,22 @@ to mixed; another sum widens each of its types."
       (elsa-type-sum-all (mapcar #'elisp-elsa-compat--widen (oref type types))))
      (t type))))
 
+(defun elisp-elsa-compat--elsa-accepts-p (var val)
+  "Non-nil when Elsa's own `setq' check accepts VAL for the variable VAR.
+That check uses VAR's latest type: a constant widened to its type, nil
+to mixed."
+  (when-let* ((type (and var (elsa-get-type var))))
+    (elsa-type-accept (cond
+                       ((elsa-const-type-p type) (oref type type))
+                       ((elsa-type-nil-p type) (elsa-type-mixed))
+                       (t type))
+                      val)))
+
 (defun elisp-elsa-compat--analyse-setq (form scope state)
   "Analyse the `setq' FORM in SCOPE and STATE.
-As Elsa's own, except that each value is checked against the type its
-variable was bound with, and gensym variables are not checked."
+As Elsa's own, except that each value is also checked against the type
+its variable was bound with (either check accepting it suffices), and
+gensym variables are not checked."
   (let* ((args (elsa-cdr form))
          (assignments (-partition 2 args)))
     (-each assignments
@@ -433,7 +473,8 @@ variable was bound with, and gensym variables are not checked."
                     "Assignment to read-only variable %s"
                     (symbol-name name)))
               (let ((var-type (elisp-elsa-compat--widen type)))
-                (unless (elsa-type-accept var-type val)
+                (unless (or (elsa-type-accept var-type val)
+                            (elisp-elsa-compat--elsa-accepts-p var val))
                   (elsa-state-add-message state
                     (elsa-make-error place
                       (elsa-with-temp-explainer explainer
@@ -450,6 +491,54 @@ variable was bound with, and gensym variables are not checked."
           (list (elsa-variable :name (elsa-get-name (car (-last-item assignments)))
                                :type (elsa-type-make-non-nullable
                                       (elsa-get-type (cadr (-last-item assignments)))))))))
+
+;;;; Bindings that name no variable
+
+(cl-defmethod elsa-scope-add-var ((_this elsa-scope) (_variable null))
+  "Add nothing: the binding Elsa analysed named no variable.
+Elsa analyses a pcase pattern (let `(,a . ,b) EXP) as a `let'."
+  nil)
+
+(defun elisp-elsa-compat--argless-not (orig form scope state)
+  "Call ORIG, Elsa's `not' or `null' analyser, on FORM SCOPE STATE.
+A `cl-typecase' clause (null) is analysed as a call without argument,
+which crashed Elsa (wrong-type-argument eieio-object nil, ert.el); it
+is checked as a call and typed bool."
+  (if (cdr (oref form sequence))
+      (funcall orig form scope state)
+    (elsa--analyse-function-call form scope state)
+    (oset form type (elsa-make-type bool))))
+
+;;;; Extension declarations survive the analysis of their own file
+
+(defun elisp-elsa-compat--absolute-file (args)
+  "ARGS of `elsa-process-file' with its FILE made absolute.
+Elsa clears the declarations made in FILE, compared by name, before
+analysing it; dependencies already come with absolute names."
+  (cons (expand-file-name (car args)) (cdr args)))
+
+(defvar elisp-elsa-compat--extension-state nil
+  "In a worker, the global state its Elsa extensions declared into.
+The worker replaces it with a fresh one before its first analysis.")
+
+(defun elisp-elsa-compat--inherit-declarations (global-state &rest _)
+  "Copy into GLOBAL-STATE what the extensions declared, once per worker.
+Runs before `elsa--autoload-types', which a worker calls first for each
+dependency it analyses."
+  (let ((from elisp-elsa-compat--extension-state))
+    (when (and from (not (eq from global-state)))
+      (setq elisp-elsa-compat--extension-state nil)
+      (dolist (slot '(defuns defvars defstructs defclasses))
+        (let ((to (eieio-oref global-state slot)))
+          (maphash (lambda (name def) (unless (gethash name to) (puthash name def to)))
+                   (eieio-oref from slot)))))))
+
+(defun elisp-elsa-compat--clear-predicates (&rest _)
+  "Clear the `(is TYPE)' refinement Elsa stores on its one bool type.
+Every predicate shares it, so it holds only the last one loaded."
+  (let ((bool (elsa-type-bool)))
+    (when (slot-boundp bool 'predicates)
+      (slot-makeunbound bool 'predicates))))
 
 (defconst elisp-elsa-compat-backtrace-max 4000
   "Characters of a worker's backtrace kept in its error report.")
@@ -483,6 +572,11 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)
   (defalias 'elsa--analyse:setq #'elisp-elsa-compat--analyse-setq)
   (defalias 'elsa--analyse:declare-function #'elisp-elsa-compat--analyse-declare-function)
+  (advice-add 'elsa--analyse:require :after #'elisp-elsa-compat--clear-predicates)
+  (advice-add 'elsa--analyse:not :around #'elisp-elsa-compat--argless-not)
+  (advice-add 'elsa--analyse:null :around #'elisp-elsa-compat--argless-not)
+  (advice-add 'elsa-process-file :filter-args #'elisp-elsa-compat--absolute-file)
+  (advice-add 'elsa--autoload-types :before #'elisp-elsa-compat--inherit-declarations)
   (advice-add 'elsa--worker-debugger :around #'elisp-elsa-compat--bounded-debugger))
 
 (defun elisp-elsa-compat--wrap-worker (worker)
@@ -499,6 +593,7 @@ repository's Elsafile may register some that dependency analysis needs)."
        (require 'elsa)
        (load ,file nil t)
        (dolist (f ',extensions) (require f nil t))
+       (setq elisp-elsa-compat--extension-state elsa-global-state)
        (funcall ,worker))))
 
 (defvar elisp-elsa-compat-workers

@@ -35,6 +35,7 @@ coverage: deps-3d
 	UNDERCOVER_FORCE=1 $(EMACS) -Q --batch $(PACKAGE_LOAD_PATHS) -L test $(LOAD_PATHS) -L $(GRAPHICS_DIR)/lisp \
 	  --eval '(require (quote undercover))' \
 	  --eval '(undercover "src/*.el" "src/**/*.el" (:exclude "src/*-test.el" "src/**/*-test.el" "../eas-el/src/*.el" "../eas-el/src/**/*.el") (:report-format (quote text)) (:report-file "coverage/undercover.txt") (:send-report nil))' \
+	  --eval '(add-hook (quote kill-emacs-hook) (lambda () (with-temp-file "coverage/lcov.info" (insert (undercover-lcov--create-report)))))' \
 	  $(foreach t,$(COVERAGE_TESTS),-l $(t)) --eval '(ert-run-tests-batch-and-exit (quote $(COVERAGE_ERT_SELECTOR)))'
 	awk 'NF && $$1 != "==" { n++; if ($$4 != "100%") { print; bad=1 } } END { if (n == 0 || bad) exit 1 }' coverage/undercover.txt
 

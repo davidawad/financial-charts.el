@@ -1,4 +1,4 @@
-;;; elisp-elsa-compat.el --- Elsa fixes: lexical-binding, when-let*, workers -*- lexical-binding: t -*-
+;;; elisp-elsa-compat.el --- Elsa fixes: lexical-binding, when-let*, gensyms, workers -*- lexical-binding: t -*-
 
 ;; Part of swe-project-plugin-pack-elisp (dot-j74ah, dot-dkb1c).
 ;;
@@ -20,6 +20,24 @@
 ;; aborted the whole file; it is now an Elsa error on that definition.
 ;; A call matching none of a function's overloads on its second or later
 ;; argument crashed Elsa (it lost track of overload indices); fixed too.
+;;
+;; Elsa prints each macro expansion with %S and reads it back, so the
+;; uninterned symbols a macro makes (`cl-loop's several `--cl-var--')
+;; came back as one interned symbol: one loop's list variable shadowed
+;; another's counter or limit, and Elsa reported assignments to them
+;; ("Variable --cl-var-- expects ...") that the code never makes.  Each
+;; uninterned symbol of an expansion is now interned under a name of its
+;; own (NAME-elsa-gensym-N) before printing.
+;;
+;; A function called through a variable inside a macro (`(funcall f x)'
+;; in a `cl-loop' clause) has the position marker `(elsa--form POS f)' as
+;; its head, and Elsa checked the call's arguments against `elsa--form''s
+;; own arity ("Function `elsa--form' expects at least 2 arguments").
+;; The head is now the marked form.
+;;
+;; `declare-function' has no edebug spec, so Elsa analysed it as a call
+;; and reported its function name and arglist as free variables.  It is
+;; now a declaration returning nil.
 ;;
 ;; Fixes above apply in the main process and in every Elsa worker (each
 ;; worker loads this file).
@@ -107,6 +125,66 @@ index was a list and a call matching no overload crashed sorting them
              (mapcar (lambda (o) (if (consp (cdr o)) (cons (car o) (cadr o)) o))
                      (plist-get result :overloads))))
 
+;;;; Macro expansions, funcall heads, declare-function
+
+(defvar elisp-elsa-compat--expanding nil
+  "Non-nil while Elsa macroexpands a form (`elsa--macroexpand-form').")
+
+(defun elisp-elsa-compat--intern-gensyms (tree)
+  "TREE with each uninterned symbol interned under a name of its own.
+Every occurrence of one uninterned symbol becomes the same interned
+symbol NAME-elsa-gensym-N, so printed and read back, distinct gensyms
+stay distinct."
+  (let ((names (make-hash-table :test #'eq))
+        (n 0))
+    (cl-labels
+        ((sym (s)
+           (or (gethash s names)
+               (puthash s (intern (format "%s-elsa-gensym-%d" (symbol-name s)
+                                          (cl-incf n)))
+                        names)))
+         (walk (x)
+           (cond
+            ((and (symbolp x) x (not (eq (intern-soft (symbol-name x)) x))) (sym x))
+            ((consp x)
+             (let ((head (list nil)))
+               (let ((tail head))
+                 (while (consp x)
+                   (setcdr tail (list (walk (car x))))
+                   (setq tail (cdr tail) x (cdr x)))
+                 (setcdr tail (walk x)))
+               (cdr head)))
+            ((and (vectorp x) (not (stringp x)))
+             (vconcat (mapcar #'walk x)))
+            (t x))))
+      (walk tree))))
+
+(defun elisp-elsa-compat--macroexpand-form (orig &rest args)
+  "Call ORIG, `elsa--macroexpand-form', with ARGS, gensyms interned."
+  (let ((elisp-elsa-compat--expanding t))
+    (apply orig args)))
+
+(defun elisp-elsa-compat--expanded (orig &rest args)
+  "Call ORIG, `macroexpand-all', with ARGS; intern gensyms while Elsa expands.
+Only the outermost call's result is changed: a macro that expands
+forms itself still sees its own uninterned symbols."
+  (if elisp-elsa-compat--expanding
+      (let ((elisp-elsa-compat--expanding nil))
+        (elisp-elsa-compat--intern-gensyms (apply orig args)))
+    (apply orig args)))
+
+(defun elisp-elsa-compat--unmarked-head (orig form spec head &rest args)
+  "Call ORIG with FORM SPEC, HEAD without `elsa--form' markers, and ARGS."
+  (while (and (cl-typep head 'elsa-form-list)
+              (eq (elsa-get-name head) 'elsa--form)
+              (elsa-nth 2 head))
+    (setq head (elsa-nth 2 head)))
+  (apply orig form spec head args))
+
+(defun elisp-elsa-compat--analyse-declare-function (form _scope _state)
+  "Analyse the `declare-function' FORM: a declaration, evaluating to nil."
+  (oset form type (elsa-type-nil)))
+
 (defconst elisp-elsa-compat-backtrace-max 4000
   "Characters of a worker's backtrace kept in its error report.")
 
@@ -128,6 +206,10 @@ Its report is cut to `elisp-elsa-compat-backtrace-max' characters."
   (defalias 'elsa--analyse:when-let* #'elisp-elsa-compat--analyse-when-let*)
   (advice-add 'elsa--analyse-defun-like-form :around #'elisp-elsa-compat--check-annotation)
   (advice-add 'elsa--check-argument-for-index :filter-return #'elisp-elsa-compat--overload-pairs)
+  (advice-add 'elsa--macroexpand-form :around #'elisp-elsa-compat--macroexpand-form)
+  (advice-add 'macroexpand-all :around #'elisp-elsa-compat--expanded)
+  (advice-add 'elsa--analyse-function-like-invocation :around #'elisp-elsa-compat--unmarked-head)
+  (defalias 'elsa--analyse:declare-function #'elisp-elsa-compat--analyse-declare-function)
   (advice-add 'elsa--worker-debugger :around #'elisp-elsa-compat--bounded-debugger))
 
 (defun elisp-elsa-compat--wrap-worker (worker)

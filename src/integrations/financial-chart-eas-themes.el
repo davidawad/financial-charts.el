@@ -129,18 +129,23 @@ SEEN holds the names being resolved, to refuse a cycle."
                                                (1value (mapconcat (lambda (key) (substring (symbol-name key) 1))
                                                                   financial-chart-theme-keys ", ")))))))
     (let ((palette (plist-get theme :palette)))
-      (when (and palette (not (and (sequencep palette) (not (stringp palette))
-                                   (seq-every-p #'stringp palette))))
+      (when (and palette
+                 (or (stringp palette)
+                     (not (sequencep palette))
+                     (not (seq-every-p (1value #'stringp) palette))))
         (1value (financial-chart-series-fail (concat path "/palette") "INVALID_THEME"
                                              "A theme's palette is an array of colours, got %S" palette))))
     (let ((base (plist-get theme :base)))
-      (append (apply #'append
-                     (mapcar (lambda (pair)
-                               (let ((k (car pair)) (v (cadr pair)))
-                                 (unless (memq k '(:base :doc))
-                                   (list k (if (eq k :palette) (append v nil) v)))))
-                             (seq-partition theme 2)))
-              (and base (financial-chart-theme--object base (concat path "/base") seen)))))
+      (let ((overrides
+             (apply (1value #'append)
+                    (mapcar (lambda (pair)
+                              (let ((k (car pair)) (v (cadr pair)))
+                                (unless (memq k '(:base :doc))
+                                  (list k (if (eq k :palette) (append v nil) v)))))
+                            (seq-partition theme 2)))))
+        (if base
+            (append overrides (financial-chart-theme--object base (concat path "/base") seen))
+          overrides))))
    (t (1value (financial-chart-series-fail path "INVALID_THEME"
                                            "A theme is a name (%s) or an object, got %S"
                                            (1value (mapconcat #'identity (financial-chart-theme-names) ", "))
@@ -241,7 +246,7 @@ colour and the halo, for the duration of FN."
 (defun financial-chart-theme-describe ()
   "The shipped themes as JSON-ready data."
   (vconcat (mapcar (lambda (e) (append (list :name (car e))
-                                       (apply #'append
+                                       (apply (1value #'append)
                                               (mapcar (lambda (pair)
                                                         (let ((k (car pair)) (v (cadr pair)))
                                                           (list k (if (consp v) (vconcat v) v))))

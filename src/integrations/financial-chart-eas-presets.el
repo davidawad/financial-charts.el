@@ -82,9 +82,9 @@ A NAME.json here shadows the package's preset of that name."
   (sort (delete-dups
          (cl-loop for dir in (financial-chart-presets--directories)
                   when (file-directory-p dir)
-                  append (mapcar #'file-name-sans-extension
+                  append (mapcar (1value #'file-name-sans-extension)
                                  (directory-files dir nil "\\`[^.].*\\.json\\'"))))
-        #'string<))
+        (1value #'string<)))
 
 ;; (financial-chart-preset-file :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-preset-file (name)
@@ -336,9 +336,9 @@ Each is preset/v1 naming its file, has a \"doc\" and expands."
            append
            (delq nil
                  (list (unless (equal (and (financial-chart-presets--object-p p) (plist-get p :preset/v1)) name)
-                         (cons name "\"preset/v1\" does not name the file"))
+                         (cons name (1value "\"preset/v1\" does not name the file")))
                        (unless (and (financial-chart-presets--object-p p) (stringp (plist-get p :doc)))
-                         (cons name "no \"doc\""))
+                         (cons name (1value "no \"doc\"")))
                        (condition-case err
                            (progn (financial-chart-presets-apply (list :preset name)) nil)
                          (financial-chart-invalid-chart (cons name (cadr err))))))))

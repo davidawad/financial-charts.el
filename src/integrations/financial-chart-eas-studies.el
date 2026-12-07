@@ -48,15 +48,22 @@
   (cl-check-type i (or null number))
   (nth (mod i (length financial-chart-palette)) financial-chart-palette))
 
+;; (financial-chart-studies--rgb :: (function ((or string vector)) mixed))
+(defun financial-chart-studies--rgb (hex)
+  "The RGB components of HEX, a string or vector color."
+  (cl-check-type hex (or string vector))
+  (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5)))
+
 ;; (financial-chart-studies--mix :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--mix (from to f)
   "The colour F of the way from hex FROM to hex TO."
   (cl-check-type from (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type to (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type f (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (cl-flet ((rgb (hex) (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5))))
-    (apply #'format "#%02x%02x%02x"
-           (cl-mapcar (lambda (a b) (round (+ a (* f (- b a))))) (rgb from) (rgb to)))))
+  (apply #'format "#%02x%02x%02x"
+         (cl-mapcar (lambda (a b) (round (+ a (* f (- b a)))))
+                    (financial-chart-studies--rgb from)
+                    (financial-chart-studies--rgb to))))
 
 ;; (financial-chart-studies--line :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-studies--line (ctx output suffix &rest props)

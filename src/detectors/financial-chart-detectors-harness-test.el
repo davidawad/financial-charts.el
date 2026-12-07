@@ -337,6 +337,15 @@ PARAMS-OF gives a detector's parameters."
                      (wrong-type-argument err))))
       (should (equal failure '(wrong-type-argument number-or-marker-p nil))))))
 
+(ert-deftest financial-chart-harness-volume-profile-assigns-flat-bars-and-flat-ranges ()
+  (let* ((bars [(:high 2 :low 2 :volume 5)])
+         (bins (financial-chart-setups--profile-bins bars 0 0 2 1.0 3.0))
+         (profile (financial-chart-setups-volume-profile bars 0 0 4 0.7)))
+    (should (equal bins [0.0 5.0]))
+    (should (= (plist-get profile :lo) 2))
+    (should (> (plist-get profile :hi) (plist-get profile :lo)))
+    (should (= (apply #'+ (append (plist-get profile :bins) nil)) 5.0))))
+
 (ert-deftest financial-chart-harness-three-methods-checks-both-range-edges ()
   "The middle-bar range checks accept a close inside either first-bar edge."
   (let ((rising

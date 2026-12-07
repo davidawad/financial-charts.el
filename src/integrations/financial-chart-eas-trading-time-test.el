@@ -93,6 +93,21 @@
     (should (equal (mapcar #'cdr (financial-chart-trading-ticks times))
                    '("15:00" "15:30" "16:00" "16:30" "17:00")))))
 
+(ert-deftest financial-chart-trading-intraday-labels-distinguish-days-and-times ()
+  (let ((day1 (+ (eas-time-parse "2026-03-02") (* 15 3600000)))
+        (day2 (+ (eas-time-parse "2026-03-03") (* 15 3600000))))
+    (should (equal (financial-chart-trading--label day1 (- day1 3600000) "hour") "15:00"))
+    (should (equal (financial-chart-trading--label day2 day1 "hour") "Mar 3")))
+  (let ((same-year (eas-time-parse "2026-03-04"))
+        (new-year (eas-time-parse "2027-01-04")))
+    (should (equal (financial-chart-trading--label (eas-time-parse "2026-03-05") same-year "day") "Mar 5"))
+    (should (equal (financial-chart-trading--label new-year same-year "day") "2027"))))
+
+(ert-deftest financial-chart-trading-invalid-x-value-prefers-scale-and-falls-back-to-x ()
+  (should (equal (financial-chart-trading--invalid-x-value "log" :bad-scale) "log"))
+  (should (eq (financial-chart-trading--invalid-x-value nil :bad-x) :bad-x))
+  (should-not (financial-chart-trading--invalid-x-value nil nil)))
+
 (ert-deftest financial-chart-trading-axis-labels-only-its-ticks ()
   (should (equal (financial-chart-trading-axis '((3 . "Apr") (9 . "May")))
                  '(:values [3 9] :labelExpr "datum.value == 3 ? 'Apr' : datum.value == 9 ? 'May' : ''"))))

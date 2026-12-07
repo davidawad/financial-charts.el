@@ -141,6 +141,16 @@
                  "INVALID_PARAM"))
   (should (equal (financial-chart-detect "cross.ma" (financial-chart-presets-test--closes '(1 2 3)) nil) nil)))
 
+(ert-deftest financial-chart-eas-setups-window-helpers-filter-and-validate ()
+  (let ((events '((:index 2) (:index 7) (:index 9))))
+    (should (equal (financial-chart-eas-setups--since events nil 10) events))
+    (should (equal (financial-chart-eas-setups--since events 3 10)
+                   '((:index 7) (:index 9)))))
+  (should (= (financial-chart-eas-setups--profile-start 10 3 "/x") 7))
+  (should (= (financial-chart-eas-setups--profile-start 10 nil "/x") 0))
+  (should-error (financial-chart-eas-setups--profile-start 10 1 "/x")
+                :type 'financial-chart-invalid-chart))
+
 (ert-deftest financial-chart-presets-ma-cross-annotation-marks-the-crossing-bars ()
   (let* ((closes '(10 10 10 10 10 12 14 16 14 10 6))
          (spec (financial-chart-compose

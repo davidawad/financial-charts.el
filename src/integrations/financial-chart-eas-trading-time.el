@@ -37,6 +37,13 @@
 (require 'seq)
 (require 'subr-x)
 (require 'financial-chart-eas-series)
+
+;; (financial-chart-trading--invalid-x-value :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-trading--invalid-x-value (scale x)
+  "The invalid SCALE value to mention for X."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (or scale x))
 (require 'financial-chart-eas-shift)
 
 ;; (financial-chart-trading-max-ticks :: mixed)
@@ -64,7 +71,7 @@ defaults to trading and MAX-TICKS to `financial-chart-trading-max-ticks'."
     (unless (member scale financial-chart-trading-scales)
       (financial-chart-series-fail (if object "/x/scale" "/x") "INVALID_X"
                                    "x is \"trading\" (bar slots, no gaps) or \"calendar\" (dates to scale), or {\"scale\", \"ticks\"}; got %S"
-                                   (or scale x)))
+                                   (financial-chart-trading--invalid-x-value scale x)))
     (unless (and (integerp ticks) (> ticks 0))
       (financial-chart-series-fail "/x/ticks" "INVALID_X" "x ticks is a positive count, got %S" ticks))
     (cons scale ticks)))

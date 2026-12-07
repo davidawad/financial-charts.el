@@ -251,7 +251,11 @@ PARAMS-OF gives a detector's parameters."
     (should (equal (financial-chart-detector-params 'fixture '(:enabled :false))
                    '(:enabled nil :window 14)))
     (should (equal (financial-chart-detector-params 'fixture '(:enabled :null))
-                   '(:enabled nil :window 14)))))
+                   '(:enabled nil :window 14))))
+  (let ((financial-chart-detector-registry '((bare . (:params nil)))))
+    (let ((err (should-error (financial-chart-detector-params 'bare '(:unknown 1))
+                             :type 'financial-chart-invalid-detection)))
+      (should (string-match-p "parameters: none" (cadr err))))))
 
 (ert-deftest financial-chart-harness-detector-description-normalizes-metadata ()
   "Detector descriptions omit executable functions and normalize symbols and sequences."

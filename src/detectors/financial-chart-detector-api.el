@@ -164,10 +164,10 @@ METADATA keys:
   (cl-check-type path (or null string))
   (or (and (or (symbolp name) (stringp name)) (financial-chart-detector name))
       (let ((close (financial-chart-detector--did-you-mean name (financial-chart-detector-names))))
-        (financial-chart-detection-fail path "UNKNOWN_DETECTOR" "Unknown detector %S%s" name
+        (1value (financial-chart-detection-fail path "UNKNOWN_DETECTOR" "Unknown detector %S%s" name
                                         (if close (format "; did you mean %s?" (string-join close ", "))
                                           (format "; detectors: %s"
-                                                  (string-join (financial-chart-detector-names) ", ")))))))
+                                                          (string-join (financial-chart-detector-names) ", "))))))))
 
 ;;; Parameters
 
@@ -181,16 +181,16 @@ METADATA keys:
         (fail (lambda (what) (financial-chart-detection-fail path "INVALID_PARAM" "%s is %s, got %S"
                                                              (plist-get spec :name) what value))))
     (pcase type
-      ('integer (unless (integerp value) (funcall fail "an integer")))
-      ('number (unless (numberp value) (funcall fail "a number")))
-      ('boolean (unless (memq value '(t nil :false)) (funcall fail "true or false")))
-      ('string (unless (stringp value) (funcall fail "a string")))
+      ('integer (unless (integerp value) (1value (funcall fail "an integer"))))
+      ('number (unless (numberp value) (1value (funcall fail "a number"))))
+      ('boolean (unless (memq value '(t nil :false)) (1value (funcall fail "true or false"))))
+      ('string (unless (stringp value) (1value (funcall fail "a string"))))
       ('choice (unless (member value (plist-get spec :choices))
-                 (funcall fail (format "one of %s" (string-join (plist-get spec :choices) ", ")))))
+                 (1value (funcall fail (format "one of %s" (string-join (plist-get spec :choices) ", "))))))
       ('numbers (unless (and (or (vectorp value) (listp value)) (seq-every-p #'numberp value))
-                  (funcall fail "an array of numbers"))))
-    (when (and (numberp value) min (< value min)) (funcall fail (format "at least %s" min)))
-    (when (and (numberp value) max (> value max)) (funcall fail (format "at most %s" max)))
+                  (1value (funcall fail "an array of numbers")))))
+    (when (and (numberp value) min (< value min)) (1value (funcall fail (format "at least %s" min))))
+    (when (and (numberp value) max (> value max)) (1value (funcall fail (format "at most %s" max))))
     (if (eq value :false) nil value)))
 
 ;; (financial-chart-detector-params :: (function ((or nil string symbol) (or nil (list mixed) hash-table (vector mixed) string symbol) (or nil string)) mixed))

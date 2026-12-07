@@ -72,7 +72,7 @@
                    (plist-get (alist-get 'series financial-chart-shapes) :doc)))
     (let (template-results)
       (cl-letf (((symbol-function 'eas-template-names)
-                 (lambda () (list (plist-get line :template))))
+                 (lambda () (list (plist-get line :template)))))
         (push (plist-get (financial-chart-describe-kind 'line) :template-defined)
               template-results))
       (cl-letf (((symbol-function 'eas-template-names)
@@ -578,7 +578,7 @@
     (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn ignore
                                                       :refresh-interval "ten")))
     (should (equal (financial-chart-plot-toggle-refresh)
-                   "No live refresh function and positive interval configured")))
+                   "No live refresh function and positive interval configured"))))
 
 (ert-deftest financial-chart-plot-test-demo-renders-every-kind ()
   (let ((noninteractive nil) shown

@@ -36,6 +36,25 @@
     (should (gethash "delete" ops))
     (should (gethash "update" ops))))
 
+(ert-deftest financial-chart-video-snapshot-and-feed-step-top-up-both-sides ()
+  (let* ((bids (make-hash-table))
+         (asks (make-hash-table))
+         (feed (financial-chart-video-feed--make :rng (list 17) :bids bids :asks asks))
+         deltas)
+    (dotimes (i (1- financial-chart-video--depth))
+      (puthash (- 9998 i) (1+ i) bids)
+      (puthash (+ 10002 i) (1+ i) asks))
+    (let ((snapshot (financial-chart-video-feed-snapshot feed)))
+      (should (= (length (plist-get snapshot :bids)) (1- financial-chart-video--depth)))
+      (should (= (length (plist-get snapshot :asks)) (1- financial-chart-video--depth))))
+    (cl-letf (((symbol-function 'financial-chart-video--event) (lambda (_feed _side) nil)))
+      (setq deltas (financial-chart-video-feed-step feed)))
+    (should (= (hash-table-count bids) financial-chart-video--depth))
+    (should (= (hash-table-count asks) financial-chart-video--depth))
+    (should (= (length deltas) 2))
+    (should (equal (mapcar (lambda (d) (plist-get d :side)) (append deltas nil))
+                   '("bid" "ask")))))
+
 (ert-deftest financial-chart-video-text-svg-keeps-colors-and-escapes ()
   (let ((svg (financial-chart-video-text-svg
               (concat (propertize "a<b" 'face '(:foreground "#26a69a")) " &\n"
@@ -68,6 +87,13 @@
     (should (= (length frames) 4))
     (should (cl-every (lambda (f) (stringp (cdr f))) frames))
     (should-not (equal (cdr (nth 0 frames)) (cdr (nth 3 frames))))))
+
+(ert-deftest financial-chart-video-candle-forming-visits-high-before-close ()
+  (let* ((bar '(:time "2026-01-01" :open 100 :high 110 :low 90 :close 104 :volume 1000))
+         (forming (financial-chart-video--forming bar 0.8)))
+    (should (= (plist-get forming :high) 110))
+    (should (< (plist-get forming :close) 110))
+    (should (= (plist-get forming :low) 90))))
 
 (ert-deftest financial-chart-video-feed-events-cover-book-changes ()
   (let ((seen (make-hash-table :test 'equal))
@@ -149,7 +175,10 @@
   (let ((attrs (financial-chart-video--face-attrs '(:background "black" :weight bold))))
     (should-not (nth 0 attrs))
     (should (equal (nth 1 attrs) "black"))
-    (should (nth 2 attrs))))
+    (should (nth 2 attrs)))
+  (should (equal (financial-chart-video--face-attrs
+                  '(eas-title (:foreground "green" :background "black" :weight semi-bold)))
+                 '("green" "black" t))))
 
 (provide 'financial-chart-video-test)
 ;;; financial-chart-video-test.el ends here

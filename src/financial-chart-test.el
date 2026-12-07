@@ -421,7 +421,10 @@ remediation) for a broken one."
          (rows (financial-chart--compute-series
                 bars (vector (list :fn (lambda (_bars) [1]))))))
     (should (equal (plist-get (car rows) :label) "Indicator"))
-    (should (equal (plist-get (car rows) :series) '(1))))
+    (should (equal (plist-get (car rows) :series) '(1)))
+    (should (equal (plist-get (car (financial-chart--compute-series
+                                    bars [(:fn financial-chart-sma)])) :label)
+                   "financial-chart-sma")))
   (should-error (financial-chart-ema (financial-chart-test--bars 2) 0)
                 :type 'wrong-type-argument)
   (let ((financial-chart-preset-directories nil)
@@ -449,7 +452,12 @@ remediation) for a broken one."
     (should (eq (plist-get (financial-chart--describe-member '(:indicator "not-live")) :catalog-live)
                 :false))
     (should (eq (plist-get (financial-chart--describe-member '(:name "unknown")) :kind)
-                'unknown))))
+                'unknown)))
+  (let ((financial-chart-indicator-cohorts
+         '((broken :doc "d" :members ((:fn financial-chart-no-such-indicator))))))
+    (should (= (plist-get (cdr (assq 'broken (financial-chart-list-cohorts))) :unresolvable) 1))
+    (should-error (financial-chart-describe-cohort 'missing)
+                  :type 'financial-chart-unresolvable-cohort)))
 
 ;;; `financial-chart--invalid' call sites (fc-jyr)
 

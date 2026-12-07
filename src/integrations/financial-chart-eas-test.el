@@ -5,6 +5,13 @@
 (require 'ert)
 (require 'financial-chart)
 
+(ert-deftest financial-chart-eas-adapter-macro-accepts-unquoted-shapes ()
+  (let ((form (macroexpand
+               '(financial-chart-eas--adapter bars "test adapter" (identity input-data)))))
+    (should (eq (car form) 'eas-register-adapter))
+    (should (equal (cadr form) "bars"))
+    (should (equal (plist-get (cddr form) :doc) "test adapter"))))
+
 (ert-deftest financial-chart-eas-lowers-every-shape ()
   (dolist (case '(("series" ((1 40.0) 41.0) [(:x 1 :y 40.0) (:x 1 :y 41.0)])
                   ("payoff" ((90 50) (100 -100)) [(:price 90 :pnl 50) (:price 100 :pnl -100)])

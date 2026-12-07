@@ -330,7 +330,12 @@ PARAMS-OF gives a detector's parameters."
     (should (= (financial-chart-candle--range-of bars 0 'hl) 5))
     (should (= (financial-chart-candle--range-of bars 0 'shadows) 3))
     (should (equal sma (list nil nil 4.0 (/ 11.0 3) 6.0)))
-    (should (equal ema '(nil nil 4.0 3.5 6.25)))))
+    (should (equal ema '(nil nil 4.0 3.5 6.25)))
+    (let ((failure (condition-case err
+                       (financial-chart-setups--average
+                        (vector '(:close 4)) "ema" 0)
+                     (wrong-type-argument err))))
+      (should (equal failure '(wrong-type-argument number-or-marker-p nil))))))
 
 (ert-deftest financial-chart-harness-detector-api-validates-and-normalizes-edges ()
   (should (= (financial-chart-detector--check-param '(:type integer :min 1 :max 4) 2 "/p") 2))

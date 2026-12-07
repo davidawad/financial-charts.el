@@ -65,6 +65,7 @@
              index "nonpositive_start" "the first price must be positive to establish a high-water mark"))
           (setq peak value))
         (let ((high-water peak))
+          (cl-check-type high-water number)
           (when (> value high-water)
             (setq peak value
                   high-water value))

@@ -725,7 +725,8 @@ Ys), so that row is the slice's Nth plotted point."
 ;; (financial-chart-plot--render :: (function () mixed))
 (defun financial-chart-plot--render ()
   "Render this plot buffer's current data and visible series slice."
-  (pcase-let* ((`(,kind ,data ,props) financial-chart-plot--spec)
+  (1value
+   (pcase-let* ((`(,kind ,data ,props) financial-chart-plot--spec)
                (`(,visible-data . ,base-index) (financial-chart-plot--visible-data kind data))
                (render-props (financial-chart-plot--fit-props props))
                (requested (financial-chart-plot--resolve-backend (plist-get props :backend)))
@@ -753,7 +754,7 @@ Ys), so that row is the slice's Nth plotted point."
        ((eq backend 'svg)
         (insert-image (create-image out 'svg t :ascent 'center) "[chart]"))
        (t (insert out)))
-       (goto-char (point-min))))))
+       (goto-char (point-min)))))))
 
 ;; (financial-chart-plot-refresh :: (function () mixed))
 (defun financial-chart-plot-refresh ()

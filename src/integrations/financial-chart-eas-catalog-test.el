@@ -315,5 +315,20 @@
                    '(:study "custom") 'price bars '("up" . "down") "/price/studies/0")
                   :type 'financial-chart-invalid-chart)))
 
+(ert-deftest financial-chart-catalog-supplied-values-reject-wrong-length ()
+  (let ((bars [(:close 1) (:close 2)]))
+    (let ((err (should-error
+                (financial-chart-catalog--validate-supplied-values
+                 '(:value [1]) '("value") bars "/study")
+                :type 'financial-chart-invalid-chart)))
+      (should (equal (list (plist-get (cddr err) :code)
+                           (plist-get (cddr err) :path))
+                     '("LENGTH_MISMATCH" "/study/values/value")))))
+
+(ert-deftest financial-chart-catalog-expand-passes-through-non-plist-pane ()
+  (let* ((bars (vconcat (financial-chart-catalog-test--bars)))
+         (chart (financial-chart-catalog-expand '(:panes ["opaque"]) bars)))
+    (should (equal (plist-get chart :panes) ["opaque"]))))
+
 (provide 'financial-chart-eas-catalog-test)
 ;;; financial-chart-eas-catalog-test.el ends here

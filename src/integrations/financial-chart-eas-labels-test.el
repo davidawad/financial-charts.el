@@ -226,5 +226,15 @@
     (should (= (plist-get scale :width) financial-chart-label-assumed-width))
     (should (> (plist-get scale :y1) (plist-get scale :y0)))))
 
+(ert-deftest financial-chart-labels-rule-obstacle-and-dimension-fallbacks ()
+  (let ((scale '(:x0 0 :x1 100 :y0 0.0 :y1 100.0 :width 800 :height 200)))
+    (should-not (financial-chart-labels--rule-obstacle
+                 scale '(:time 10 :y 20 :label "level")))
+    (should (equal (financial-chart-labels--rule-obstacle
+                    scale '(:time 10 :y 20 :time2 30 :y2 40))
+                   '(80.0 160.0 240.0 120.0)))
+    (should (= (financial-chart-labels--dimension 640 800) 640))
+    (should (= (financial-chart-labels--dimension "auto" 800) 800))))
+
 (provide 'financial-chart-eas-labels-test)
 ;;; financial-chart-eas-labels-test.el ends here

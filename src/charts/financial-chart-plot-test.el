@@ -91,6 +91,94 @@
                           (financial-chart-plot 'area '(1 2 3) :backend 'svg :pixel-width 320)))
   (should-error (financial-chart-plot 'pie '(1 2)) :type 'financial-chart-unknown-kind))
 
+(ert-deftest financial-chart-plot-test-svg-capabilities-and-empty-data ()
+  (cl-letf (((symbol-function 'display-images-p) (lambda (&rest _) t))
+            ((symbol-function 'image-type-available-p) (lambda (type) (eq type 'svg))))
+    (should (equal (financial-chart--backend-decision nil)
+                   '(svg . "auto: this frame displays SVG images"))))
+  (should-not (financial-chart-plot 'area nil :backend 'text))
+  (should-not (financial-chart-plot 'area [] :backend 'text))
+  (should (equal "" (financial-chart-plot 'sparkline nil :backend 'text)))
+  (should (equal "not an svg"
+                 (financial-chart--svg-provenance "not an svg" 'area '(1 2) nil))))
+
+(ert-deftest financial-chart-plot-test-fit-props-and-empty-visible-window ()
+  (with-temp-buffer
+    (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'fake-window))
+              ((symbol-function 'window-body-width)
+               (lambda (_window &optional pixelwise) (if pixelwise 900 90)))
+              ((symbol-function 'window-body-height) (lambda (&rest _) 20)))
+      (let ((props (financial-chart-plot--fit-props '(:width 33))))
+        (should (= 33 (plist-get props :width)))
+        (should (= 14 (plist-get props :height)))
+        (should (= 900 (plist-get props :pixel-width)))))
+    (should (equal '(0 . 0) (financial-chart-plot--visible-window 0)))))
+
+(ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
+  (with-temp-buffer
+    (financial-chart-plot-mode)
+    (setq financial-chart-plot--last-inspected-point "previous tip")
+    (financial-chart-plot--inspect-point)
+    (should-not financial-chart-plot--last-inspected-point))
+  (let (inserted)
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'image-type-available-p) (lambda (type) (eq type 'svg)))
+                ((symbol-function 'create-image)
+                 (lambda (data type &rest _) (list :data data :type type)))
+                ((symbol-function 'insert-image)
+                 (lambda (image &optional alt)
+                   (setq inserted image)
+                   (insert (or alt "")))))
+        (financial-chart-plot-insert 'area '(1 2 3) :backend 'svg)
+        (should (equal "[chart]" (buffer-string)))
+        (should (eq (plist-get inserted :type) 'svg))))))
+
+(ert-deftest financial-chart-plot-test-view-falls-back-to-text-without-svg-support ()
+  (cl-letf (((symbol-function 'image-type-available-p) (lambda (_) nil)))
+    (let ((buffer (financial-chart-plot-view
+                   'area '(1 2 3) :backend 'svg :buffer "*financial-chart-no-svg-view*")))
+      (unwind-protect
+          (with-current-buffer buffer
+            (should (string-prefix-p "(this Emacs cannot display SVG" (buffer-string))))
+        (kill-buffer buffer)))))
+
+(ert-deftest financial-chart-plot-test-view-presents-svg-in-batch ()
+  (let ((noninteractive nil)
+        shown image)
+    (cl-letf (((symbol-function 'image-type-available-p) (lambda (type) (eq type 'svg)))
+              ((symbol-function 'create-image)
+               (lambda (data type &rest _) (list :data data :type type)))
+              ((symbol-function 'insert-image)
+               (lambda (object &optional alt)
+                 (setq image object)
+                 (insert (or alt ""))))
+              ((symbol-function 'pop-to-buffer)
+               (lambda (buffer &rest _) (setq shown buffer))))
+      (let ((buffer (financial-chart-plot-view
+                     'area '(1 2 3) :backend 'svg :buffer "*financial-chart-svg-view*")))
+        (unwind-protect
+            (progn
+              (should (eq shown buffer))
+              (should (eq (plist-get image :type) 'svg))
+              (with-current-buffer buffer (should (string-match-p "\\[chart\\]" (buffer-string)))))
+          (kill-buffer buffer))))))
+
+(ert-deftest financial-chart-plot-test-empty-view-and-non-series-controls ()
+  (let ((buffer (financial-chart-plot-view
+                 'area nil :backend 'text :buffer "*financial-chart-empty-view*")))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should (string-match-p (regexp-quote financial-chart-empty-text) (buffer-string))))
+      (kill-buffer buffer)))
+  (with-temp-buffer
+    (setq financial-chart-plot--spec '(payoff ((90 1) (100 -1)) nil))
+    (financial-chart-plot-zoom-in)
+    (should-not financial-chart-plot--zoom-window)
+    (financial-chart-plot-zoom-reset)
+    (should-not financial-chart-plot--zoom-window)
+    (financial-chart-plot-toggle-refresh)
+    (should-not financial-chart-plot--refresh-enabled)))
+
 (ert-deftest financial-chart-plot-test-svg-is-well-formed ()
   (when (fboundp 'libxml-parse-xml-region)
     (dolist (kind '(area payoff bars ohlc))
@@ -106,6 +194,13 @@
     (should (equal (plist-get bindings :y_title) "$"))
     (should (equal (plist-get bindings :scale) "log"))
     (should (equal (plist-get bindings :title) "t")))
+  (should (equal (plist-get (financial-chart-eas-bindings 'area '(1 2)
+                                                     '(:title "title" :description "detail"))
+                            :description)
+                 "detail"))
+  (should (equal "symbol-value" (financial-chart-eas--json-value 'symbol-value)))
+  (should (eq :keyword (financial-chart-eas--json-value :keyword)))
+  (should (eq t (financial-chart-eas--json-value t)))
   (should (equal (plist-get (financial-chart-eas-bindings 'multi '(("A" . (1 2))) '(:normalize 100))
                             :normalize)
                  100))
@@ -138,6 +233,8 @@
                          (financial-chart-plot 'ohlc bars :backend 'text :height 12 :width 60)))
           (should (equal (financial-chart-render-svg bars "TSM")
                          (financial-chart-plot 'ohlc bars :backend 'svg :title "TSM")))
+          (should (string-match-p "font-family=\"Hack\""
+                                  (financial-chart-render-svg bars "TSM" "Hack")))
           (should (equal (financial-chart-export-svg bars file "TSM") file))
           (should (string-match-p "<title>TSM</title>"
                                   (with-temp-buffer (insert-file-contents file) (buffer-string)))))
@@ -148,6 +245,21 @@
             (should (eq (car financial-chart-plot--spec) 'ohlc))
             (should (string-prefix-p "TSM\n\n" (buffer-string))))
         (kill-buffer buf)))))
+
+(ert-deftest financial-chart-plot-test-view-defaults-and-doctor-error-row ()
+  (let* ((bars (financial-chart-plot-test--example 'ohlc))
+         (buffer (financial-chart-view bars)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should (eq (car financial-chart-plot--spec) 'ohlc))
+          (should (null (plist-get (nth 2 financial-chart-plot--spec) :title))))
+      (kill-buffer buffer)))
+  (let* ((financial-chart-kinds '((unknown :shape series :template "missing" :doc "broken")))
+         (rows (financial-chart-plot-doctor-checks))
+         (render-row (car rows)))
+    (should (eq (plist-get render-row :status) 'fail))
+    (should (stringp (plist-get render-row :detail)))
+    (should (stringp (plist-get render-row :remediation)))))
 
 (ert-deftest financial-chart-plot-test-export-png-uses-the-converter ()
   (let* ((bars (financial-chart-plot-test--example 'ohlc))
@@ -249,8 +361,15 @@
           (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) nil)))
             (financial-chart-plot--timer-refresh buffer))
           (should (= calls 0))
-          (should (equal (financial-chart-plot-refresh-data) fresh))
+          (setq financial-chart-plot--refresh-enabled t)
+          (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'visible-window))
+                    ((symbol-function 'window-body-width) (lambda (&rest _) 80))
+                    ((symbol-function 'window-body-height) (lambda (&rest _) 24)))
+            (financial-chart-plot--timer-refresh buffer))
           (should (= calls 1))
+          (should (equal (nth 1 financial-chart-plot--spec) fresh))
+          (should (equal (financial-chart-plot-refresh-data) fresh))
+          (should (= calls 2))
           (should (equal (nth 1 financial-chart-plot--spec) fresh))
           (financial-chart-plot-toggle-refresh)
           (should-not financial-chart-plot--refresh-enabled)
@@ -268,11 +387,16 @@
                 :type 'financial-chart-error))
 
 (ert-deftest financial-chart-plot-test-demo-renders-every-kind ()
-  (let ((buf (financial-chart-demo)))
+  (let ((noninteractive nil) shown
+        (buf nil))
+    (cl-letf (((symbol-function 'pop-to-buffer) (lambda (buffer &rest _) (setq shown buffer))))
+      (setq buf (financial-chart-demo)))
     (unwind-protect
-        (with-current-buffer buf
-          (dolist (k '("area" "line" "payoff" "bars" "sparkline"))
-            (should (string-match-p k (buffer-string)))))
+        (progn
+          (should (eq shown buf))
+          (with-current-buffer buf
+            (dolist (k '("area" "line" "payoff" "bars" "sparkline"))
+              (should (string-match-p k (buffer-string))))))
       (kill-buffer buf))))
 
 (ert-deftest financial-chart-plot-test-doctor-checks-pass ()

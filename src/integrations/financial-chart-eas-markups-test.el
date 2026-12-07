@@ -344,6 +344,11 @@ CHART adds top-level keys."
   (should (equal (financial-chart-summarize--state "rsi" [50] nil) "neutral"))
   (should (equal (financial-chart-summarize--state "adx" [25] nil) "trending")))
 
+(ert-deftest financial-chart-summarize-fibonacci-params-keep-only-known-keys ()
+  (should (equal (financial-chart-summarize--fib-params '(:window 20 :levels [0.5 0.618] :ignored t))
+                 '(:window 20 :levels [0.5 0.618])))
+  (should-not (financial-chart-summarize--fib-params '(:ignored t))))
+
 (ert-deftest financial-chart-summarize-text-describes-level-and-error-fallbacks ()
   (should (string-match-p "between support"
                           (financial-chart-summarize--text

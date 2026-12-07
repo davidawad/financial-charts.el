@@ -317,6 +317,8 @@
 
 (ert-deftest financial-chart-catalog-supplied-values-reject-wrong-length ()
   (let ((bars [(:close 1) (:close 2)]))
+    (should-not (financial-chart-catalog--validate-supplied-values
+                 '(:value [1 2]) '("value") bars "/study"))
     (let ((err (should-error
                 (financial-chart-catalog--validate-supplied-values
                  '(:value [1]) '("value") bars "/study")
@@ -327,8 +329,14 @@
 
 (ert-deftest financial-chart-catalog-expand-passes-through-non-plist-pane ()
   (let* ((bars (vconcat (financial-chart-catalog-test--bars)))
-         (chart (financial-chart-catalog-expand '(:panes ["opaque"]) bars)))
+         (chart (financial-chart-catalog-expand '(:panes ("opaque")) bars)))
     (should (equal (plist-get chart :panes) ["opaque"]))))
+
+(ert-deftest financial-chart-catalog-names-and-missing-example-vary ()
+  (should-not (equal (financial-chart-catalog--names 'price)
+                     (financial-chart-catalog--names 'pane)))
+  (should-error (financial-chart-catalog-example "missing-coverage-example")
+                :type 'financial-chart-invalid-chart))
 
 (provide 'financial-chart-eas-catalog-test)
 ;;; financial-chart-eas-catalog-test.el ends here

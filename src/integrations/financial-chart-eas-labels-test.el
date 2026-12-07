@@ -236,5 +236,22 @@
     (should (= (financial-chart-labels--dimension 640 800) 640))
     (should (= (financial-chart-labels--dimension "auto" 800) 800))))
 
+(ert-deftest financial-chart-labels-text-layer-p-checks-each-channel ()
+  (should-not (financial-chart-labels--text-layer-p
+               '(:mark (:type "text") :data (:values ((:x 1)))
+                 :encoding (:x (:field "x") :y (:field "y")))))
+  (should-not (financial-chart-labels--text-layer-p
+               '(:mark (:type "text") :data (:values [])
+                 :encoding (:x (:field "x") :y (:field "other")))))
+  (should-not (financial-chart-labels--text-layer-p
+               '(:mark (:type "text") :data (:values [])
+                 :encoding (:y (:field "y")))))
+  (should (financial-chart-labels--text-layer-p
+           '(:mark (:type "text") :data (:values [])
+             :encoding (:x (:field "x") :y (:field "y")))))
+  (should-not (financial-chart-labels--text-layer-p
+               '(:mark (:type "rule") :data (:values [])
+                 :encoding (:x (:field "x") :y (:field "y"))))))
+
 (provide 'financial-chart-eas-labels-test)
 ;;; financial-chart-eas-labels-test.el ends here

@@ -83,7 +83,8 @@
   (should (financial-chart-matrix--sequence-p '(1 2)))
   (should (financial-chart-matrix--sequence-p [1 2]))
   (should-not (financial-chart-matrix--sequence-p "12"))
-  (should-not (financial-chart-matrix--sequence-p '(1 . 2))))
+  (should-not (financial-chart-matrix--sequence-p '(1 . 2)))
+  (should-not (financial-chart-matrix--sequence-p 17)))
 
 (ert-deftest financial-chart-matrix-test-json-round-trip-and-values ()
   (let* ((data '(:labels ("A" "B") :column-labels ("low" "high")

@@ -22,6 +22,7 @@
 
 (ert-deftest financial-chart-shift-values-and-future-positions ()
   (should (equal (financial-chart-shift-values [1 2 3] 2 5) [nil nil 1 2 3]))
+  (should (equal (financial-chart-shift-values [1 2 3] 2 3) [nil nil 1]))
   (should (equal (financial-chart-shift-values [1 2 3] -1 3) [2 3 nil]))
   (should (equal (financial-chart-shift-values [1 nil 3] 0 3) [1 nil 3]))
   (should (equal (financial-chart-shift-xs '(:xs [0 1])) [0 1]))
@@ -90,6 +91,12 @@
                   48)))
     (should (= (length (plist-get (financial-chart-shift-context ctx series) :xs-ext)) (+ 48 26)))
     (should (= (length (plist-get (financial-chart-shift-context ctx (list (car series))) :xs-ext)) 48))))
+
+(ert-deftest financial-chart-shift-draw-xs-excludes-only-the-tag-gutter ()
+  (let ((financial-chart-shift-gutter 2))
+    (should (equal (financial-chart-shift-draw-xs '(:xs [0 1])) [0 1]))
+    (should (equal (financial-chart-shift-draw-xs '(:xs [0 1] :xs-ext [0 1 2 3]))
+                   [0 1]))))
 
 (ert-deftest financial-chart-shift-must-be-whole-bars ()
   (dolist (shift '(1.5 "2" 501))

@@ -738,7 +738,8 @@ Ys), so that row is the slice's Nth plotted point."
       (message nil))
     (setq financial-chart-plot--last-inspected-point nil)
     (set 'financial-chart-plot--base-index base-index)
-    (let ((inhibit-read-only t))
+    (1value
+     (let ((inhibit-read-only t))
       (1value (erase-buffer))
       (1value
        (when-let* ((title (plist-get props :title)))
@@ -752,7 +753,7 @@ Ys), so that row is the slice's Nth plotted point."
        ((eq backend 'svg)
         (insert-image (create-image out 'svg t :ascent 'center) "[chart]"))
        (t (insert out)))
-      (1value (goto-char (point-min))))))
+       (goto-char (point-min))))))
 
 ;; (financial-chart-plot-refresh :: (function () mixed))
 (defun financial-chart-plot-refresh ()

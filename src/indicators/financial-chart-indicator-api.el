@@ -49,7 +49,7 @@ Re-registering NAME replaces its earlier entry.  Return the entry."
   (mapcar #'financial-chart--indicator-public-entry
           (reverse financial-chart-indicator-registry)))
 
-;; (financial-chart--indicator-public-entry :: (function ((or nil (list mixed))) (or nil (list mixed))))
+;; (financial-chart--indicator-public-entry :: (function ((or nil (list mixed))) mixed))
 (defun financial-chart--indicator-public-entry (entry)
   "Return public metadata for registered indicator ENTRY."
   (cl-check-type entry (or null list))

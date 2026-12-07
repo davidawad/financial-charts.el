@@ -17,30 +17,30 @@
 (defun financial-chart-greeks--validate (data)
   "Signal unless DATA is a list of dollar-Greek rows by expiry and strike."
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
-  (unless (proper-list-p data)
-    (financial-chart--invalid nil nil "not_a_list" "Greeks data must be a list of row plists"))
+  (1value (unless (proper-list-p data)
+    (financial-chart--invalid nil nil "not_a_list" "Greeks data must be a list of row plists")))
   (cl-loop for row in data for i from 0
-           do (unless (and (proper-list-p row) (cl-evenp (length row))
+           do (1value (unless (and (proper-list-p row) (cl-evenp (length row))
                            (keywordp (car row)))
                 (financial-chart--invalid i nil "not_a_plist"
-                                          "each Greeks row must be a plist"))
+                                          "each Greeks row must be a plist")))
            do (dolist (field '(:expiry :strike :delta :gamma :vega :theta))
-                (unless (plist-member row field)
+                (1value (unless (plist-member row field)
                   (financial-chart--invalid i (substring (symbol-name field) 1)
-                                            "missing_field" "required field %s is missing" field)))
-           do (unless (and (stringp (plist-get row :expiry))
+                                            "missing_field" "required field %s is missing" field))))
+           do (1value (unless (and (stringp (plist-get row :expiry))
                            (not (string-empty-p (plist-get row :expiry))))
                 (financial-chart--invalid i "expiry" "invalid_expiry"
-                                          "expiry must be a non-empty date or label string"))
-           do (unless (and (financial-chart--finite-p (plist-get row :strike))
+                                          "expiry must be a non-empty date or label string")))
+           do (1value (unless (and (financial-chart--finite-p (plist-get row :strike))
                            (> (plist-get row :strike) 0))
                 (financial-chart--invalid i "strike" "not_positive"
-                                          "strike must be a positive finite number"))
-           do (dolist (field '(:delta :gamma :vega :theta))
-                (unless (financial-chart--finite-p (plist-get row field))
+                                          "strike must be a positive finite number")))
+           do (1value (dolist (field '(:delta :gamma :vega :theta))
+                (1value (unless (financial-chart--finite-p (plist-get row field))
                   (financial-chart--invalid i (substring (symbol-name field) 1)
                                             "not_a_number"
-                                            "%s must be a finite dollar exposure" field))))
+                                            "%s must be a finite dollar exposure" field))))))
   t)
 
 ;; (financial-chart-greeks--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

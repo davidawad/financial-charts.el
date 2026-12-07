@@ -55,6 +55,8 @@
                 :type 'financial-chart-invalid-data)
   (should-error (financial-chart-greeks--validate '((:expiry "x" :strike 1)))
                 :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-greeks--validate '(:expiry . "x"))
+                :type 'financial-chart-invalid-data)
   (should (financial-chart-greeks--validate nil)))
 
 (provide 'financial-chart-greeks-test)

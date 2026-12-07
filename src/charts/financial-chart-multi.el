@@ -48,23 +48,23 @@
   "Signal unless DATA is a list of (LABEL . SERIES) entries."
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (and (listp data) (integerp (proper-list-p data)))
-    (financial-chart--invalid nil nil "not_a_list" "multi-series data must be a proper list"))
+    (1value (financial-chart--invalid nil nil "not_a_list" "multi-series data must be a proper list")))
   (cl-loop for entry in data
            for index from 0
            do (unless (and (consp entry)
                            (or (stringp (car entry)) (symbolp (car entry)))
                            (or (listp (cdr entry)) (vectorp (cdr entry))))
-                (financial-chart--invalid index "label" "invalid_label"
-                                          "expected (LABEL . SERIES), with a string or symbol LABEL; got %S"
-                                          entry))
+                (1value (financial-chart--invalid index "label" "invalid_label"
+                                                  "expected (LABEL . SERIES), with a string or symbol LABEL; got %S"
+                                                  entry)))
            do (condition-case err
                   (financial-chart--validate-series (cdr entry))
                 (financial-chart-invalid-data
                  (let ((inner (financial-chart-error-data err)))
-                   (financial-chart--invalid
+                   (noreturn (financial-chart--invalid
                     index (format "series[%s].%s" (plist-get inner :index) (plist-get inner :field))
                     (plist-get inner :code) "series %S is invalid: %s"
-                    (car entry) (plist-get inner :message))))))
+                    (car entry) (plist-get inner :message)))))))
   t)
 
 ;; (financial-chart-multi--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))

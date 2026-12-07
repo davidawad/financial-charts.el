@@ -93,5 +93,13 @@
   (should (equal (financial-chart-multi--values '(("A" . ((1 2) (2 4)))) '(:normalize 10))
                  '(10.0 20.0))))
 
+(ert-deftest financial-chart-multi-test-rejects-dotted-input-and-serializes-scalar-points ()
+  (should-error (financial-chart-multi--validate '(("A" . ((1 2))) . invalid))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-multi--validate '(("A" . (1 "bad"))))
+                :type 'financial-chart-invalid-data)
+  (should (equal (financial-chart-multi--to-json '(("A" . (7))))
+                 [["A" [7]]])))
+
 (provide 'financial-chart-multi-test)
 ;;; financial-chart-multi-test.el ends here

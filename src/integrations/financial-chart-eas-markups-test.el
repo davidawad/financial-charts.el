@@ -421,6 +421,27 @@ CHART adds top-level keys."
                (cl-loop for (k v) on entry by #'cddr unless (memq k '(:fn :generation)) append (list k v))))
       (financial-chart-detect "swing.pivot" bars)
       (should-not financial-chart-detect--last-cached)))
+  (let* ((answer (financial-chart-check-chart
+                  (list :bars (vconcat (financial-chart-markups-test--bars))
+                        :price '(:annotations [(:type "unknown-a")
+                                               (:type "unknown-b")
+                                               (:type "zigzag" :deviation -1)
+                                               (:type "zigzag" :atr -1)
+                                               (:type "support-resistance" :atr -1)]))))
+         (problems (plist-get (plist-get answer :data) :problems)))
+    (should (eq (plist-get answer :ok) :false))
+    (should (= (length problems) 5))
+    (should (equal (mapcar (lambda (problem) (plist-get problem :code))
+                           (append problems nil))
+                   '("UNKNOWN_ANNOTATION" "UNKNOWN_ANNOTATION" "INVALID_ANNOTATION"
+                     "INVALID_ANNOTATION" "INVALID_ANNOTATION"))))
+  (let* ((answer (financial-chart-check-chart
+                  (list :bars (vconcat (financial-chart-markups-test--bars))
+                        :price '(:annotations [(:type "zigzag" :deviation 5)
+                                               (:type "fib-extension" :levels [1.0 1.618])]))))
+         (problems (plist-get (plist-get answer :data) :problems)))
+    (should (eq (plist-get answer :ok) t))
+    (should (equal problems [])))
   ;; check: bars, presets, annotations, before computing.
   (should (eq (plist-get (financial-chart-check-chart (financial-chart-catalog-example "preset-swing-trader")) :ok) t))
   (let* ((bars (vconcat (financial-chart-markups-test--bars)))

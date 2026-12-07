@@ -141,7 +141,9 @@
                (props (financial-chart-plot--fit-props nil)))
           (should (= 47 (plist-get props :width)))
           (should (= 14 (plist-get props :height)))
-          (should (= 900 (plist-get props :pixel-width))))
+          (should (= 900 (plist-get props :pixel-width)))
+          (should (= 777 (plist-get (financial-chart-plot--fit-props '(:pixel-width 777))
+                                    :pixel-width)))
         (setq window-width 120)
         (let ((props (financial-chart-plot--fit-props nil)))
           (should (= 110 (plist-get props :width)))
@@ -322,7 +324,14 @@
          (render-row (car rows)))
     (should (eq (plist-get render-row :status) 'fail))
     (should (stringp (plist-get render-row :detail)))
-    (should (stringp (plist-get render-row :remediation)))))
+    (should (stringp (plist-get render-row :remediation)))
+    (let* ((financial-chart-kinds
+            '((unknown :shape series :template "missing-a" :doc "broken-a")
+              (other-unknown :shape series :template "missing-b" :doc "broken-b")))
+           (errors (mapcar (lambda (row) (plist-get row :detail))
+                           (financial-chart-plot-doctor-checks))))
+      (should (= (length errors) 2))
+      (should-not (equal (car errors) (cadr errors)))))
 
 (ert-deftest financial-chart-plot-test-export-png-uses-the-converter ()
   (let* ((bars (financial-chart-plot-test--example 'ohlc))
@@ -495,6 +504,17 @@
   (should-error (financial-chart-plot-view 'area '(1 2) :refresh-fn #'identity)
                 :type 'financial-chart-error))
 
+(ert-deftest financial-chart-plot-test-toggle-refresh-rejects-each-invalid-combination ()
+  (with-temp-buffer
+    (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn not-a-function
+                                                      :refresh-interval 10)))
+    (should-not (financial-chart-plot-toggle-refresh))
+    (should-not financial-chart-plot--refresh-enabled)
+    (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn ignore
+                                                      :refresh-interval 0)))
+    (should-not (financial-chart-plot-toggle-refresh))
+    (should-not financial-chart-plot--refresh-enabled)))
+
 (ert-deftest financial-chart-plot-test-demo-renders-every-kind ()
   (let ((noninteractive nil) shown
         (buf nil))
@@ -564,6 +584,14 @@
                                    :type 'financial-chart-error)))
             (should (equal (plist-get (cddr err) :code) "png_converter_failed"))
             (should-not (file-exists-p svg-file))))))))
+
+(ert-deftest financial-chart-plot-test-png-error-status-is-reported ()
+  (dolist (status '(3 9))
+    (cl-letf (((symbol-function 'call-process) (lambda (&rest _) status)))
+      (let ((err (should-error (financial-chart--run-png-converter
+                                'convert "chart.svg" "chart.png" nil nil)
+                               :type 'financial-chart-error)))
+        (should (string-match-p (number-to-string status) (error-message-string err)))))))
 
 (ert-deftest financial-chart-plot-test-png-rsvg-arguments-vary-by-request ()
   (let (calls)

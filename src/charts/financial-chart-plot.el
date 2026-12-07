@@ -769,9 +769,9 @@ for a real timer."
          (refresh-fn (plist-get props :refresh-fn)))
     (when (functionp refresh-fn)
       (let ((data (funcall refresh-fn)))
-        (apply #'financial-chart-validate kind data props)
+        (1value (apply #'financial-chart-validate kind data props))
         (setf (nth 1 financial-chart-plot--spec) data)
-        (financial-chart-plot--render)
+        (1value (financial-chart-plot--render))
         data))))
 
 ;; (financial-chart-plot-toggle-refresh :: (function () mixed))
@@ -824,7 +824,7 @@ for a real timer."
 (defun financial-chart-plot-zoom-out ()
   "Widen the visible series range around point or the latest data."
   (interactive)
-  (financial-chart-plot--zoom 1))
+  (1value (financial-chart-plot--zoom 1)))
 
 ;; (financial-chart-plot-zoom-reset :: (function () mixed))
 (defun financial-chart-plot-zoom-reset ()
@@ -833,7 +833,7 @@ for a real timer."
   (if (financial-chart-plot--series-view-p)
       (progn
         (set 'financial-chart-plot--zoom-window nil)
-        (financial-chart-plot--render))
+        (1value (financial-chart-plot--render)))
     (message "Zoom is available for series charts")))
 
 ;; (financial-chart-plot-toggle-backend :: (function () mixed))
@@ -844,7 +844,7 @@ for a real timer."
          (now (financial-chart-plot--resolve-backend (plist-get props :backend))))
     (setf (nth 2 financial-chart-plot--spec)
           (plist-put (copy-sequence props) :backend (if (eq now 'svg) 'text 'svg)))
-    (financial-chart-plot-refresh)))
+    (1value (financial-chart-plot-refresh))))
 
 ;;;###autoload
 ;; (financial-chart-plot-view :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -860,21 +860,22 @@ A configured timer starts automatically and refreshes while visible."
   (let ((refresh-fn (plist-get props :refresh-fn))
         (refresh-interval (plist-get props :refresh-interval)))
     (when (or refresh-fn refresh-interval)
-      (unless (and (functionp refresh-fn) (numberp refresh-interval) (> refresh-interval 0))
+      (1value
+       (unless (and (functionp refresh-fn) (numberp refresh-interval) (> refresh-interval 0))
         (signal 'financial-chart-error
                 (list ":refresh-fn and a positive :refresh-interval must be supplied together"
-                      :code "invalid_refresh"))))
+                      :code "invalid_refresh")))))
     (let ((buf (get-buffer-create (or (plist-get props :buffer) "*financial-chart*"))))
       (with-current-buffer buf
         (financial-chart-plot--stop-refresh)
-        (financial-chart-plot-mode)
+        (1value (financial-chart-plot-mode))
         (setq financial-chart-plot--spec
               (list kind data (financial-chart-plot--plist-drop props :buffer)))
         (set 'financial-chart-plot--zoom-window nil)
         (setq financial-chart-plot--last-inspected-point nil))
       (unless noninteractive (pop-to-buffer buf))
       (with-current-buffer buf
-        (financial-chart-plot-refresh)
+        (1value (financial-chart-plot-refresh))
         (financial-chart-plot--start-refresh))
       buf)))
 

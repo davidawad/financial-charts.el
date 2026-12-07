@@ -643,11 +643,13 @@ Return the buffer, named *valuation: METHOD*."
          (stadium (financial-chart-valuation--stadium
                    (plist-get (eas-view-bindings view) :data))))
     (unless method
-      (eas-signal "INVALID_INPUT" "The clicked datum is not a method; click a bar" :action "valuation-drill"))
+      (noreturn (eas-signal "INVALID_INPUT" "The clicked datum is not a method; click a bar"
+                            :action "valuation-drill")))
     (let ((buffer (condition-case err
                       (financial-chart-valuation-drill stadium method (not noninteractive))
                     (financial-chart-error
-                     (eas-signal "INVALID_INPUT" (format "%s" (cadr err)) :action "valuation-drill")))))
+                     (noreturn (eas-signal "INVALID_INPUT" (format "%s" (cadr err))
+                                           :action "valuation-drill"))))))
       (format "trace %s" (buffer-name buffer)))))
 
 (eas-register-action
@@ -663,10 +665,12 @@ Return the buffer, named *valuation: METHOD*."
   (condition-case err
       (eas-data-make (vconcat (financial-chart-valuation-rows data)))
     (financial-chart-error
-     (let ((props (cddr err)))
-       (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
-                   :index (or (plist-get props :index) :null) :field (or (plist-get props :field) :null)
-                   :shape "valuation-stadium" :reason (plist-get props :code))))))
+     (noreturn
+      (let ((props (cddr err)))
+        (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
+                    :index (or (plist-get props :index) :null)
+                    :field (or (plist-get props :field) :null)
+                    :shape "valuation-stadium" :reason (plist-get props :code)))))))
 
 (eas-register-adapter
  "valuation-stadium"

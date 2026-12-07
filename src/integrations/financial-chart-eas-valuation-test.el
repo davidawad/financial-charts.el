@@ -18,6 +18,12 @@
 (require 'eas-action)
 (require 'eas-action-drill)
 
+(defun financial-chart-valuation-test--eas-error (thunk)
+  "Return the error condition THUNK signals under `eas-error'."
+  (condition-case err
+      (progn (funcall thunk) nil)
+    (eas-error err)))
+
 (defconst financial-chart-valuation-test--root
   (expand-file-name "../.." (file-name-directory (or load-file-name buffer-file-name)))
   "The package root.")
@@ -100,6 +106,10 @@
 
 (ert-deftest financial-chart-valuation-adapter-signals-eas-errors ()
   (let ((bad (plist-put (copy-tree (financial-chart-valuation-test--fixture "cds") t) :contract "x")))
+    (let ((err (financial-chart-valuation-test--eas-error
+                (lambda () (financial-chart-valuation--lower bad)))))
+      (should (eq (car err) 'eas-shape-invalid))
+      (should (equal (plist-get (cddr err) :code) "SHAPE_INVALID")))
     (let ((err (eas-test-should-code "SHAPE_INVALID" (eas-resolve "valuation-stadium" (list :data bad)))))
       (should (equal (plist-get err :field) "contract"))
       (should (equal (plist-get err :shape) "valuation-stadium")))
@@ -269,8 +279,11 @@
                              :id "valuation-error-test")))
     (unwind-protect
         (progn
-          (should-error (financial-chart-valuation--drill-action '(:row (:band "marker")) view))
-          (should-error (financial-chart-valuation--drill-action '(:row (:method "eq.nope")) view)))
+          (dolist (target '((:row (:band "marker")) (:row (:method "eq.nope"))))
+            (let ((err (financial-chart-valuation-test--eas-error
+                        (lambda () (financial-chart-valuation--drill-action target view)))))
+              (should (eq (car err) 'eas-invalid-input))
+              (should (equal (plist-get (cddr err) :code) "INVALID_INPUT")))))
       (eas-view-close view))))
 
 (ert-deftest financial-chart-valuation-click-opens-the-drill-down ()

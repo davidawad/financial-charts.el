@@ -5,6 +5,12 @@
 (require 'ert)
 (require 'financial-chart)
 
+(defun financial-chart-eas-test--eas-error (thunk)
+  "Return the error condition THUNK signals under `eas-error'."
+  (condition-case err
+      (progn (funcall thunk) nil)
+    (eas-error err)))
+
 (ert-deftest financial-chart-eas-adapter-macro-accepts-unquoted-shapes ()
   (let ((form (macroexpand
                '(financial-chart-eas--adapter bars "test adapter" (identity input-data)))))
@@ -52,6 +58,11 @@
                     40)))
     (should (cl-some (lambda (k) (string-prefix-p ":macd_" (symbol-name k)))
                      (cl-loop for (k _) on row by #'cddr collect k))))
+  (let* ((bars (plist-get (alist-get 'ohlc financial-chart-shapes) :example))
+         (rows (eas-data-rows (eas-data-from "bar/v1" bars)))
+         (selected (financial-chart-eas--indicator
+                    rows '(:name "macd" :single t :output "macd-signal"))))
+    (should (numberp (plist-get (nth 40 selected) (eas-key "macd")))))
   (should (equal (plist-get (eas-data-check "plist" []) :code) nil))
   (let ((err (should-error (eas-transform-run [(:x-eas:transform "indicator" :name "nope")]
                                                 [(:open 1 :high 1 :low 1 :close 1)])
@@ -78,6 +89,34 @@
     (should (equal (plist-get (eas-error-plist missing-output) :code) "INVALID_INPUT"))
     (should (equal (plist-get (eas-error-plist wrong-values) :code) "INVALID_INPUT"))
     (should (equal (plist-get (eas-error-plist bad-profile) :code) "INVALID_INPUT"))))
+
+(ert-deftest financial-chart-eas-values-and-volume-profile-transform-data ()
+  (let* ((rows [(:open 10 :high 12 :low 8 :close 11 :volume 10)
+                (:open 12 :high 14 :low 10 :close 13 :volume 20)])
+         (values (financial-chart-eas--values rows '(:values [1 nil] :as "overlay")))
+         (profile (financial-chart-eas--volume-profile rows '(:bins 2))))
+    (should (equal (mapcar (lambda (row) (plist-get row :overlay)) (append values nil))
+                   '(1 :null)))
+    (should (= (length profile) 2))
+    (should (= (apply #'+ (mapcar (lambda (row) (plist-get row :volume)) profile)) 30))
+    (should (= (cl-count t profile :key (lambda (row) (plist-get row :poc))) 1)))
+  (let ((outputs '((:name "macd" :values [1]) (:name "macd-signal" :values [2]))))
+    (should (eq (car outputs) (financial-chart-eas--pick-output outputs nil 'macd)))
+    (should (eq (cadr outputs) (financial-chart-eas--pick-output outputs "macd-signal" 'macd)))))
+
+(ert-deftest financial-chart-eas-validates-every-shape-example-and-errors-as-eas-data ()
+  (dolist (entry financial-chart-shapes)
+    (let ((validator (plist-get (cdr entry) :validator))
+          (example (plist-get (cdr entry) :example)))
+      (when validator
+        (let ((result (financial-chart-eas--validate (car entry) example)))
+          (should (or (eq result t) (null result) (equal result example)))))))
+  (should (null (financial-chart-eas--validate 'series nil)))
+  (should (null (financial-chart-eas--validate 'not-a-financial-chart-shape nil)))
+  (let ((err (financial-chart-eas-test--eas-error
+              (lambda () (financial-chart-eas--validate 'series "invalid")))))
+    (should (eq (car err) 'eas-shape-invalid))
+    (should (equal (plist-get (cddr err) :code) "SHAPE_INVALID"))))
 
 (ert-deftest financial-chart-eas-describe-lists-the-indicator-schema ()
   (let ((transforms (plist-get (eas-describe 'transforms) :transforms)))

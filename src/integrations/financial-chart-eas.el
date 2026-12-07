@@ -66,10 +66,11 @@
     (condition-case err
         (when (and data validator) (funcall validator data))
       (financial-chart-error
-       (let ((props (cddr err)))
-         (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
-                       :index (plist-get props :index) :field (plist-get props :field)
-                       :shape (symbol-name shape)))))))
+       (noreturn
+        (let ((props (cddr err)))
+          (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
+                      :index (plist-get props :index) :field (plist-get props :field)
+                      :shape (symbol-name shape))))))))
 
 ;; (financial-chart-eas--series-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--series-rows (series &rest extra)
@@ -184,10 +185,11 @@
       (car outputs)
     (or (cl-find output outputs :key (lambda (o) (format "%s" (plist-get o :name)))
                  :test #'equal)
-        (eas-signal "INVALID_INPUT"
-                    (format "Indicator %s has no output %s; outputs: %s" name output
-                            (mapconcat (lambda (o) (format "%s" (plist-get o :name))) outputs ", "))
-                    :transform "indicator" :indicator (symbol-name name) :field output))))
+        (noreturn
+         (eas-signal "INVALID_INPUT"
+                     (format "Indicator %s has no output %s; outputs: %s" name output
+                             (mapconcat (lambda (o) (format "%s" (plist-get o :name))) outputs ", "))
+                     :transform "indicator" :indicator (symbol-name name) :field output)))))
 
 ;; (financial-chart-eas--indicator :: (function ((or nil number (list mixed) (vector mixed)) (or nil (list mixed) hash-table (vector mixed) string symbol)) mixed))
 (defun financial-chart-eas--indicator (rows params)
@@ -201,8 +203,8 @@
                      (apply #'financial-chart-indicator-evaluate name bars
                             (append (plist-get params :params) nil))
                    (financial-chart-error
-                    (eas-signal "INVALID_INPUT" (format "Indicator %s: %s" name (cadr err))
-                                  :transform "indicator" :indicator (plist-get params :name)))))
+                    (noreturn (eas-signal "INVALID_INPUT" (format "Indicator %s: %s" name (cadr err))
+                                          :transform "indicator" :indicator (plist-get params :name))))))
          (outputs (if (and (consp result) (keywordp (car result))) (list result) result))
          (outputs (if (eas-true-p (plist-get params :single))
                       (list (financial-chart-eas--pick-output outputs (plist-get params :output)
@@ -240,10 +242,11 @@
   (let ((values (plist-get params :values))
         (key (eas-key (plist-get params :as))))
     (unless (= (length values) (length rows))
-      (eas-signal "INVALID_INPUT"
-                    (format "values has %d entries for %d rows; give one per row (null for none)"
-                            (length values) (length rows))
-                    :transform "values" :field (plist-get params :as)))
+      (noreturn
+       (eas-signal "INVALID_INPUT"
+                   (format "values has %d entries for %d rows; give one per row (null for none)"
+                           (length values) (length rows))
+                   :transform "values" :field (plist-get params :as))))
     (seq-map-indexed (lambda (row i) (append row (list key (or (aref values i) :null)))) rows)))
 
 (eas-register-transform
@@ -265,8 +268,8 @@ level with the most volume."
   (let ((profile (condition-case err
                      (financial-chart-volume-profile (append rows nil) (plist-get params :bins))
                    (financial-chart-error
-                    (eas-signal "INVALID_INPUT" (format "volume-profile: %s" (cadr err))
-                                  :transform "volume-profile" :field "bins")))))
+                    (noreturn (eas-signal "INVALID_INPUT" (format "volume-profile: %s" (cadr err))
+                                          :transform "volume-profile" :field "bins"))))))
     (when profile
       (let ((volumes (plist-get profile :volumes))
             (base (plist-get profile :low))

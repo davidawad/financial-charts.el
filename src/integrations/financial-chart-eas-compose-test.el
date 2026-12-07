@@ -450,6 +450,32 @@
     ;; Every failure is a financial-chart-error.
     (should-error (financial-chart-compose '(:bars [])) :type 'financial-chart-error)))
 
+(ert-deftest financial-chart-compose-series-layers-and-read-errors ()
+  (let* ((ctx '(:up "up" :down "down"))
+         (legend '(nil . nil))
+         (hist (financial-chart-compose--series-layer
+                ctx '(:id "h" :column "h" :label "Histogram" :style "histogram" :above "green") legend))
+         (area (financial-chart-compose--series-layer
+                ctx '(:id "a" :column "a" :label "Area" :style "area") legend))
+         (dots (financial-chart-compose--series-layer
+                ctx '(:id "d" :column "d" :label "Dots" :style "dots") legend))
+         (step (financial-chart-compose--series-layer
+                ctx '(:id "s" :column "s" :label "Step" :style "step") legend)))
+    (should (equal (plist-get hist :mark) '(:type "bar" :opacity 0.8)))
+    (should (equal (plist-get (plist-get hist :encoding) :color)
+                   '(:condition (:test "datum.h >= 0" :value "green") :value "down")))
+    (should (equal (plist-get area :mark) '(:type "area" :opacity 0.3)))
+    (should (equal (plist-get dots :mark) '(:type "point" :filled t :size 12)))
+    (should (equal (plist-get (plist-get (plist-get step :encoding) :x) :field) "time")))
+  (should-error (financial-chart-compose-read :bad) :type 'financial-chart-invalid-chart)
+  (should-error (financial-chart-compose-read "/no/such/financial-chart.json")
+                :type 'financial-chart-invalid-chart))
+
+(ert-deftest financial-chart-compose-bars-reject-null-volume ()
+  (financial-chart-compose-test--fails "INVALID_BAR" "/bars/0"
+    (financial-chart-compose--bars
+     '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5 :volume :null)]))))
+
 (defun financial-chart-compose-test--wave (n)
   "N synthetic daily bars, a deterministic wave with volume."
   (cl-loop for i from 0 below n

@@ -87,11 +87,9 @@ else bar indices."
          (signal 'financial-chart-invalid-chart
                  (list (cadr err) :code (if time "INVALID_TIME" "INVALID_BAR") :index index
                        :path (format "/bars/%s%s" (or index "") (if time "/time" "")))))))
-    (let* ((bars (mapcar (lambda (b) (if (eq (plist-get b :volume) :null)
-                                         (plist-put (copy-sequence b) :volume nil)
-                                       b))
-                         bars))
-           (times (mapcar (lambda (b) (financial-chart-series-get b :time)) bars)))
+    ;; `financial-chart-validate' rejects :null for an optional volume, so
+    ;; no validated row can take a separate normalization branch here.
+    (let* ((times (mapcar (lambda (b) (financial-chart-series-get b :time)) bars)))
       (cond
        ((cl-every #'null times)
         (list bars (number-sequence 0 (1- (length bars))) "quantitative"))

@@ -298,6 +298,28 @@ PARAMS-OF gives a detector's parameters."
                             :field (nth 1 expected) :problem (nth 2 expected))
                       problems)))))
 
+(ert-deftest financial-chart-harness-check-bars-verb-envelopes-valid-and-invalid-results ()
+  (let* ((valid [(:time 1 :open 1 :high 2 :low 0 :close 1 :volume 3)])
+         (ok (financial-chart-check-bars-verb valid))
+         (bad (financial-chart-check-bars-verb
+               [(:time 1 :open 1 :high 0 :low 2 :close 1 :volume -1)])))
+    (should (eq (plist-get ok :ok) t))
+    (should (= (plist-get (plist-get ok :data) :n) 1))
+    (should (= (length (plist-get (plist-get ok :data) :bars-id)) 16))
+    (should (eq (plist-get bad :ok) :false))
+    (should (equal (plist-get bad :reason) "INVALID_BAR"))
+    (should (string-match-p "/bars/0/" (plist-get (plist-get bad :evidence) :path)))
+    (should (> (length (plist-get (plist-get bad :data) :problems)) 0)))
+  (let ((empty (financial-chart-check-bars-verb [])))
+    (should (eq (plist-get empty :ok) t))
+    (should (eq (plist-get (plist-get empty :data) :bars-id) :null))
+    (should (eq (plist-get (plist-get empty :data) :first) :null))
+    (should (eq (plist-get (plist-get empty :data) :last) :null)))
+  (should-not
+   (financial-chart-check-bars
+    '((:time "2026-01-01" :open 1 :high 2 :low 0 :close 1 :volume 1)
+      (:time "2026-01-02" :open 1 :high 2 :low 0 :close 1 :volume 1)))))
+
 (ert-deftest financial-chart-harness-detector-lint-locates-invalid-metadata ()
   "The detector linter reports each missing or malformed metadata field."
   (let* ((financial-chart-detector-registry

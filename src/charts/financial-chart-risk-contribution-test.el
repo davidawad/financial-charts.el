@@ -88,5 +88,14 @@
                                financial-chart-risk-contribution-test--data '(:by name))
                               :x_title))))
 
+(ert-deftest financial-chart-risk-contribution-validation-accumulates-distinct-totals ()
+  (let ((one '(:portfolio-vol 0.08
+               :contributions ((:name "A" :class "equity" :factor "market" :contribution 0.08))))
+        (two '(:portfolio-vol 0.14
+               :contributions ((:name "A" :class "equity" :factor "market" :contribution 0.08)
+                               (:name "B" :class "rates" :factor "duration" :contribution 0.06)))))
+    (should (financial-chart-risk-contribution--validate one))
+    (should (financial-chart-risk-contribution--validate two))))
+
 (provide 'financial-chart-risk-contribution-test)
 ;;; financial-chart-risk-contribution-test.el ends here

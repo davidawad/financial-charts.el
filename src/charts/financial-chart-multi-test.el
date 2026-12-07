@@ -100,6 +100,11 @@
                 :type 'financial-chart-invalid-data)
   (should-error (financial-chart-multi--validate '(("A" . (1 "bad"))))
                 :type 'financial-chart-invalid-data)
+  (let ((err (should-error (financial-chart-multi--validate
+                            '(("A" . (1 "bad"))))
+                           :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :field) "series[1].nil"))
+    (should (equal (plist-get (cddr err) :code) "invalid_point")))
   (should (equal (financial-chart-multi--to-json '(("A" . (7))))
                  [["A" [7]]])))
 

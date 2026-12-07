@@ -57,6 +57,13 @@
                 :type 'financial-chart-invalid-data)
   (should-error (financial-chart-greeks--validate '(:expiry . "x"))
                 :type 'financial-chart-invalid-data)
+  (dolist (field '(:delta :gamma :vega :theta))
+    (let* ((row (copy-sequence (car financial-chart-greeks-test--rows)))
+           (_ (setf (plist-get row field) "invalid"))
+           (err (should-error (financial-chart-greeks--validate (list row))
+                              :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :field)
+                     (substring (symbol-name field) 1)))))
   (should (financial-chart-greeks--validate nil)))
 
 (provide 'financial-chart-greeks-test)

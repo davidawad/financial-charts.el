@@ -476,6 +476,37 @@
     (financial-chart-compose--bars
      '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5 :volume :null)]))))
 
+(ert-deftest financial-chart-compose-valid-times-fill-defaults-and-empty-scene-size ()
+  (let* ((bars (financial-chart-compose-test--bars))
+         (resolved (financial-chart-compose--bars
+                    '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5 :time "2026-03-02")]))))
+    (should (equal (nth 2 resolved) "temporal"))
+    (should (numberp (car (nth 1 resolved))))
+    (should (= (financial-chart-compose--text-group
+                '(:size (:cell [8 16]) :views []) (list :bars bars))
+               1)))
+  (should-error (financial-chart-compose-example "missing-style")
+                :type 'financial-chart-invalid-chart)
+  (let* ((bars (financial-chart-compose-test--bars))
+         (spec (financial-chart-compose
+                (list :bars bars
+                      :price '(:series ["sma"] :fills [(:between ["sma" 100])]))))
+         (fill (financial-chart-compose-test--layer spec 0 "price-fill-0-band")))
+    (should (equal (plist-get (plist-get fill :mark) :color)
+                   financial-chart-catalog-zone-color))))
+
+(ert-deftest financial-chart-compose-failure-and-cli-report-unstructured-error ()
+  (let ((failure (financial-chart-compose-failure '(error 23))))
+    (should (eq (plist-get failure :ok) :false))
+    (should (equal (plist-get failure :reason) "error"))
+    (should (stringp (plist-get failure :message))))
+  (let ((status nil)
+        (command-line-args-left '("/no/such/chart.json")))
+    (cl-letf (((symbol-function 'kill-emacs) (lambda (code) (setq status code)))
+              ((symbol-function 'message) (lambda (&rest _args) nil)))
+      (financial-chart-compose-main))
+    (should (equal status 1))))
+
 (defun financial-chart-compose-test--wave (n)
   "N synthetic daily bars, a deterministic wave with volume."
   (cl-loop for i from 0 below n

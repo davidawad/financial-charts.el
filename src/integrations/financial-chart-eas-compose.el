@@ -93,12 +93,8 @@ else bar indices."
       (cond
        ((cl-every #'null times)
         (list bars (number-sequence 0 (1- (length bars))) "quantitative"))
-       (t (let ((xs (cl-loop for time in times for i from 0
-                             collect (or (and time (eas-time-parse time))
-                                         (financial-chart-series-fail
-                                          (format "/bars/%d/time" i) "INVALID_TIME"
-                                          "Bar %d time %S is not epoch ms or an ISO date; give every bar one, or none"
-                                          i time)))))
+       (t (let ((xs (cl-loop for time in times
+                             collect (eas-time-parse time))))
             ;; Indicators see epoch ms (calendar pivots bucket by it).
             (list (cl-mapcar (lambda (b x) (plist-put (copy-sequence b) :time x)) bars xs)
                   xs "temporal")))))))

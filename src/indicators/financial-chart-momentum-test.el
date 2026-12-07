@@ -70,5 +70,18 @@
     (dolist (name '(momentum roc cci macd))
       (should (memq name names)))))
 
+(ert-deftest financial-chart-momentum-period-errors-name-the-invalid-input ()
+  (let ((first (should-error (financial-chart--momentum-period 0 "slow")
+                             :type 'financial-chart-invalid-indicator))
+        (second (should-error (financial-chart--momentum-period -1 'signal)
+                              :type 'financial-chart-invalid-indicator))
+        (third (should-error (financial-chart--momentum-period "three" 'text)
+                             :type 'financial-chart-invalid-indicator)))
+    (should (string-match-p "slow" (cadr first)))
+    (should (string-match-p "signal" (cadr second)))
+    (should-not (equal (cddr first) (cddr second)))
+    (should (string-match-p "text" (cadr third))))
+  (should (= (financial-chart--momentum-period 3 "short") 3)))
+
 (provide 'financial-chart-momentum-test)
 ;;; financial-chart-momentum-test.el ends here

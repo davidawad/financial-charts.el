@@ -22,6 +22,29 @@
   (plist-get (alist-get (plist-get (financial-chart--kind kind) :shape) financial-chart-shapes)
              :example))
 
+(ert-deftest financial-chart-plot-test-generated-examples-and-kind-registration ()
+  (should (equal (financial-chart--example-series 100 3 [1 -2])
+                 '((1 101.0) (2 99.0) (3 100.0))))
+  (should (= (length (financial-chart--example-series 100)) 48))
+  (should-not (financial-chart--example-series 100 0))
+  (should (= (length (financial-chart--example-payoff)) 21))
+  (let ((bars (financial-chart--example-ohlc)))
+    (should (= (length bars) 48))
+    (should (eq t (financial-chart-validate 'ohlc bars))))
+  (let ((shapes (financial-chart--shape-registry)))
+    (should (equal (mapcar #'car shapes) '(series payoff labeled ohlc)))
+    (should (seq-every-p (lambda (shape) (plist-get (cdr shape) :example)) shapes)))
+  (let ((financial-chart-kinds (copy-tree financial-chart-kinds)))
+    (should (eq (financial-chart-register-kind 'test-coverage
+                                               :shape 'series :template "line"
+                                               :doc "temporary test kind")
+                'test-coverage))
+    (should (equal (plist-get (financial-chart--kind 'test-coverage) :template) "line"))
+    (should-error (financial-chart-register-kind 'test-bad :shape 'absent :template "line")
+                  :type 'financial-chart-error)
+    (should-error (financial-chart-register-kind 'test-missing :shape 'series)
+                  :type 'financial-chart-error)))
+
 ;; --- pure helpers ---------------------------------------------------------------
 
 (ert-deftest financial-chart-plot-test-series-values-accepts-every-shape ()

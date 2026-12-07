@@ -23,6 +23,9 @@
 (ert-deftest financial-chart-shift-values-and-future-positions ()
   (should (equal (financial-chart-shift-values [1 2 3] 2 5) [nil nil 1 2 3]))
   (should (equal (financial-chart-shift-values [1 2 3] -1 3) [2 3 nil]))
+  (should (equal (financial-chart-shift-values [1 nil 3] 0 3) [1 nil 3]))
+  (should (equal (financial-chart-shift-xs '(:xs [0 1])) [0 1]))
+  (should (equal (financial-chart-shift-xs '(:xs-ext [3 4] :xs [0 1])) [3 4]))
   (should (equal (financial-chart-shift-future-xs [0 1 2] "quantitative" 3) '(3 4 5)))
   ;; Daily weekday bars continue on weekdays: Thu, Fri, then Mon, Tue.
   (let* ((day 86400000)

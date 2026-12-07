@@ -812,7 +812,7 @@ for a real timer."
       (when (> end length)
         (setq end length start (max 0 (- end new-span))))
       (setq financial-chart-plot--zoom-window (cons start end))
-      (financial-chart-plot--render))))
+      (1value (financial-chart-plot--render)))))
 
 ;; (financial-chart-plot-zoom-in :: (function () mixed))
 (defun financial-chart-plot-zoom-in ()

@@ -62,6 +62,8 @@
                   '((unregistered-template :shape series :template "missing-template"
                                            :doc "temporary kind"))))
          (missing (financial-chart-describe-kind 'unregistered-template)))
+    (should (eq (plist-get line :shape) 'series))
+    (should (eq (plist-get payoff :shape) 'payoff))
     (should (eq (plist-get line :template-defined) t))
     (should (eq (plist-get payoff :template-defined) t))
     (should-not (plist-get missing :template-defined))
@@ -164,6 +166,17 @@
     (should (= (financial-chart-plot--index-at-point) 9))
     (goto-char 2)
     (should-not (financial-chart-plot--index-at-point))))
+
+(ert-deftest financial-chart-plot-test-index-at-point-tracks-replaced-series-data ()
+  (with-temp-buffer
+    (insert "x")
+    (put-text-property 1 2 'eas-datum 0)
+    (setq financial-chart-plot--base-index 4)
+    (setq financial-chart-plot--spec '(area ((0 10)) nil))
+    (should (= (financial-chart-plot--index-at-point) 4))
+    (setq financial-chart-plot--spec '(area ((0 10) (1 20) (2 30)) nil)
+          financial-chart-plot--base-index 9)
+    (should (= (financial-chart-plot--index-at-point) 9))))
 
 (ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
   (with-temp-buffer
@@ -486,6 +499,26 @@
           (should (equal (nth 1 financial-chart-plot--spec) '((0 10) (1 20))))
           (should (equal (financial-chart-plot-refresh-data) '((0 15) (1 25) (2 35))))
           (should (equal (nth 1 financial-chart-plot--spec) '((0 15) (1 25) (2 35)))))
+      (when (buffer-live-p buffer) (kill-buffer buffer)))))
+
+(ert-deftest financial-chart-plot-test-timer-refresh-returns-current-snapshot ()
+  (let ((snapshots '(((0 10)) ((0 10) (1 20))))
+        buffer first second)
+    (setq buffer (financial-chart-plot-view
+                  'area '((0 1)) :backend 'text :width 30 :height 6
+                  :buffer "*financial-chart-timer-snapshots*"
+                  :refresh-interval 3600 :refresh-fn (lambda () (pop snapshots))))
+    (unwind-protect
+        (with-current-buffer buffer
+          (setq financial-chart-plot--refresh-enabled t)
+          (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'visible-window))
+                    ((symbol-function 'window-body-width) (lambda (&rest _) 80))
+                    ((symbol-function 'window-body-height) (lambda (&rest _) 24)))
+            (setq first (financial-chart-plot--timer-refresh buffer)
+                  second (financial-chart-plot--timer-refresh buffer)))
+          (should (equal first '((0 10))))
+          (should (equal second '((0 10) (1 20))))
+          (should-not (equal first second)))
       (when (buffer-live-p buffer) (kill-buffer buffer)))))
 
 (ert-deftest financial-chart-plot-test-dead-refresh-buffer-is-ignored-and-check-status-varies ()

@@ -115,7 +115,7 @@ from source, so releases bump one place.")
 (defun financial-chart--vec (list)
   "LIST as a vector, so `json-encode' emits an array, never an object."
   (cl-check-type list (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (apply #'vector list))
+  (apply (1value #'vector) list))
 
 ;;;###autoload
 ;; (financial-chart-describe :: (function () mixed))
@@ -150,7 +150,7 @@ entry points.  Lists are vectors, so the result round-trips `json-encode'."
                        (mapcar (lambda (g)
                                  (list :verb (symbol-name (car g))
                                        :functions (financial-chart--vec
-                                                   (mapcar #'symbol-name (cdr g)))))
+                                                   (mapcar (1value #'symbol-name) (cdr g)))))
                                financial-chart-entry-points))))
 
 ;;;###autoload
@@ -173,17 +173,19 @@ No network."
   "Show `financial-chart-doctor-checks' in a buffer; return the rows."
   (interactive)
   (let ((rows (financial-chart-doctor-checks)))
-    (with-current-buffer (get-buffer-create "*financial-chart doctor*")
-      (let ((inhibit-read-only t))
-        (erase-buffer)
-        (insert (format "financial-chart %s\n\n" financial-chart-version))
-        (dolist (r rows)
-          (insert (format "%-5s %s -- %s\n" (upcase (symbol-name (plist-get r :status)))
-                          (plist-get r :name) (plist-get r :detail)))
-          (when (plist-get r :remediation)
-            (insert (format "      fix: %s\n" (plist-get r :remediation))))))
-      (special-mode)
-      (unless noninteractive (pop-to-buffer (current-buffer))))
+    (1value
+     (with-current-buffer (get-buffer-create "*financial-chart doctor*")
+       (let ((inhibit-read-only t))
+         (erase-buffer)
+         (insert (format "financial-chart %s\n\n" financial-chart-version))
+         (dolist (r rows)
+           (insert (format "%-5s %s -- %s\n" (upcase (symbol-name (plist-get r :status)))
+                           (plist-get r :name) (plist-get r :detail)))
+           (when (plist-get r :remediation)
+             (insert (format "      fix: %s\n" (plist-get r :remediation))))))
+       (special-mode)
+       (unless noninteractive (pop-to-buffer (current-buffer)))
+       nil))
     rows))
 
 ;; The 3D variants load on first use; graphics.el, which draws them, is

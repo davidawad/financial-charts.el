@@ -162,6 +162,30 @@ standard value, so tests don't leak customizations across each other."
                         (lambda (c) (string-prefix-p "kind " (plist-get c :name)))
                         checks))))))
 
+(ert-deftest financial-chart-doctor-checks-appends-each-check-group-in-order ()
+  (let ((plot '((:name plot-a)))
+        (parity '((:name parity-a)))
+        (cohort '((:name cohort-a)))
+        (markups '((:name markups-a))))
+    (cl-letf (((symbol-function 'financial-chart-plot-doctor-checks)
+               (lambda () plot))
+              ((symbol-function 'financial-chart-eas-parity-doctor-checks)
+               (lambda () parity))
+              ((symbol-function 'financial-chart-cohort-doctor-checks)
+               (lambda () cohort))
+              ((symbol-function 'financial-chart-markups-doctor-checks)
+               (lambda () markups)))
+      (should (equal (financial-chart-doctor-checks)
+                     '((:name plot-a) (:name parity-a)
+                       (:name cohort-a) (:name markups-a))))
+      (setq plot '((:name plot-b))
+            parity '((:name parity-b))
+            cohort '((:name cohort-b))
+            markups '((:name markups-b)))
+      (should (equal (financial-chart-doctor-checks)
+                     '((:name plot-b) (:name parity-b)
+                       (:name cohort-b) (:name markups-b)))))))
+
 (ert-deftest financial-chart-vec-preserves-empty-and-populated-lists ()
   (should (equal (financial-chart--vec nil) []))
   (should (equal (financial-chart--vec '(close 10)) [close 10])))
@@ -177,6 +201,24 @@ standard value, so tests don't leak customizations across each other."
         (should (equal rows
                        (with-current-buffer displayed-buffer
                          (financial-chart-doctor-checks))))))))
+
+(ert-deftest financial-chart-doctor-renders-changing-rows-and-remediation ()
+  (let ((noninteractive nil)
+        (rows '((:name "first" :status pass :detail "ready")))
+        displayed-buffer)
+    (cl-letf (((symbol-function 'financial-chart-doctor-checks)
+               (lambda () rows))
+              ((symbol-function 'pop-to-buffer)
+               (lambda (buffer &rest _args)
+                 (setq displayed-buffer buffer))))
+      (should (equal (financial-chart-doctor) rows))
+      (with-current-buffer displayed-buffer
+        (should (string-match-p "PASS  first -- ready" (buffer-string))))
+      (setq rows '((:name "second" :status fail :detail "missing" :remediation "install it")))
+      (should (equal (financial-chart-doctor) rows))
+      (with-current-buffer displayed-buffer
+        (should (string-match-p "FAIL  second -- missing" (buffer-string)))
+        (should (string-match-p "fix: install it" (buffer-string)))))))
 
 ;; -- built-in indicator functions --
 

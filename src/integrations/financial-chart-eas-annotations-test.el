@@ -225,6 +225,7 @@
                   :type 'financial-chart-invalid-chart))
   (let ((time-ctx '(:x-type "temporal" :xs [0 86400000])))
     (should (= (financial-chart-annotation--x time-ctx "1970-01-02" "/at") 86400000))
+    (should (= (financial-chart-annotation--x time-ctx 86400000 "/at") 86400000))
     (should (equal (financial-chart-annotation--when '(:x-type "temporal" :xs [86400000]) 0)
                    "1970-01-02")))
   (should (= (financial-chart-annotation--number '(:type "level" :y 3) :y "/a") 3))
@@ -236,13 +237,32 @@
     (should (equal (plist-get encoding :x) (financial-chart-annotation--x-enc '(:x-type "temporal") "when")))
     (should (equal (plist-get encoding :x2) '(:field "end")))
     (should (equal (plist-get encoding :y2) '(:field "top")))
-    (should (equal (plist-get encoding :color) "red")))
+    (should (equal (plist-get encoding :color) "red"))
+    (should (= (plist-get (financial-chart-annotation--encoding nil '(:y 12)) :y) 12)))
   (let ((err (should-error
               (financial-chart-annotation--marker
                '(:bars [(:low 0 :high 2)] :xs [0] :x-type "index" :up "green" :down "red")
                '(:type "buy" :at []) "empty" "/price/annotations/0")
               :type 'financial-chart-invalid-chart)))
     (should (equal (plist-get (cddr err) :code) "INVALID_ANNOTATION"))))
+
+(ert-deftest financial-chart-annotation-custom-handler-and-labelled-trendline-render ()
+  (let* ((financial-chart-annotation-handlers
+          (cons (cons "test-custom"
+                      (lambda (_ctx _annotation name _path)
+                        (list (list :name name :mark '(:type "rule")))))
+                financial-chart-annotation-handlers))
+         (financial-chart-annotation-types (cons "test-custom" financial-chart-annotation-types))
+         (custom (financial-chart-compose
+                  (financial-chart-annotation-test--chart [(:type "test-custom")]))))
+    (should (cl-find-if (lambda (layer) (equal (plist-get layer :mark) '(:type "rule")))
+                        (append (plist-get (aref (plist-get custom :vconcat) 0) :layer) nil))))
+  (let* ((spec (financial-chart-compose
+                (financial-chart-annotation-test--chart
+                 [(:type "trendline" :from ["2026-03-02" 105] :to ["2026-06-19" 100] :label "Trend")])))
+         (layers (append (plist-get (aref (plist-get spec :vconcat) 0) :layer) nil)))
+    (should (cl-find-if (lambda (layer) (string-suffix-p "-label" (plist-get layer :name)))
+                        layers))))
 
 (provide 'financial-chart-eas-annotations-test)
 ;;; financial-chart-eas-annotations-test.el ends here

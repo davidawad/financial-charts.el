@@ -118,7 +118,7 @@ Default: the newest record in `financial-chart-evidence-directory'.")
            append (seq-filter (lambda (a) (equal (financial-chart-series-get a :type) type))
                               (append (financial-chart-series-get pane :annotations) nil))))
 
-;; (financial-chart-summarize--fib-params :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function)) (or nil (list mixed))))
+;; (financial-chart-summarize--fib-params :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) (or nil (list mixed))))
 (defun financial-chart-summarize--fib-params (annotation)
   "The detector parameters from Fibonacci ANNOTATION."
   (cl-check-type annotation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -135,8 +135,8 @@ Default: the newest record in `financial-chart-evidence-directory'.")
   (cl-check-type x (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (and (numberp x) (/ (fround (* (float x) 100)) 100.0)))
 
-(eval-when-compile (defvar financial-chart-live-view-chart)
-  (defvar eas-views))
+(eval-when-compile (defvar financial-chart-live-view-chart))
+(defvar eas-views)
 (declare-function financial-chart-live-view-chart "financial-chart-eas-live")
 
 ;; (financial-chart-summarize--source :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

@@ -95,6 +95,27 @@
 ;; given "values": {PART: [one value or null per bar], ...}; PART is what
 ;; follows the study id in a series id ("upper" of bollinger.upper), or
 ;; "value" for a one-line study such as rsi.
+;; (financial-chart-catalog--validate-supplied-values :: (function ((or list vector) list (or list vector) string) mixed))
+(defun financial-chart-catalog--validate-supplied-values (values parts bars path)
+  "Check each supplied PART in VALUES has one value per BAR at PATH."
+  (cl-check-type values (or list vector))
+  (cl-check-type parts list)
+  (cl-check-type bars (or list vector))
+  (cl-check-type path string)
+  (let ((rest (append values nil)))
+    (while rest
+      (let* ((key (pop rest))
+             (vs (pop rest))
+             (name (substring (symbol-name key) 1))
+             (at (format "%s/values/%s" path name)))
+        (unless (member name parts)
+          (financial-chart-series-fail at "INVALID_STUDY" "This study has no series %S; its parts: %s"
+                                       name (string-join parts ", ")))
+        (unless (and (or (vectorp vs) (consp vs)) (= (length vs) (length bars)))
+          (financial-chart-series-fail at "LENGTH_MISMATCH"
+                                       "%s has %s values for %d bars; give one per bar (null for none)"
+                                       name (if (sequencep vs) (length vs) "no") (length bars)))))))
+
 ;; (financial-chart-catalog--supplied :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--supplied (fragment values id bars path)
   "FRAGMENT with its series replaced by VALUES, the study's \"values\".
@@ -107,16 +128,7 @@ ID is the study id; BARS the chart's bars; PATH locates the study."
   (let* ((part (lambda (s) (let ((sid (plist-get s :id)))
                              (if (equal sid id) "value" (string-remove-prefix (concat id ".") sid)))))
          (parts (mapcar part (plist-get fragment :series))))
-    (cl-loop for (key vs) on values by #'cddr
-             for name = (substring (symbol-name key) 1)
-             for at = (format "%s/values/%s" path name)
-             do (unless (member name parts)
-                  (financial-chart-series-fail at "INVALID_STUDY" "This study has no series %S; its parts: %s"
-                                               name (string-join parts ", ")))
-             do (unless (and (or (vectorp vs) (consp vs)) (= (length vs) (length bars)))
-                  (financial-chart-series-fail at "LENGTH_MISMATCH"
-                                               "%s has %s values for %d bars; give one per bar (null for none)"
-                                               name (if (sequencep vs) (length vs) "no") (length bars))))
+    (financial-chart-catalog--validate-supplied-values values parts bars path)
     (plist-put (copy-sequence fragment) :series
                (mapcar (lambda (s)
                          (let ((vs (plist-get values (intern (concat ":" (funcall part s))))))

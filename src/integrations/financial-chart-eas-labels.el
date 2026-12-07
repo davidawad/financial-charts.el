@@ -153,6 +153,24 @@ pixels."
                                                       (q (financial-chart-labels--px scale (aref xs i) b)))
                                                   (list (car p) (cdr p) (car q) (cdr q))))))))
 
+;; (financial-chart-labels--rule-obstacle :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-labels--rule-obstacle (scale row)
+  "The pixel rectangle of ROW on SCALE, or nil when it has no second point."
+  (cl-check-type scale (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type row (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (let ((p (financial-chart-labels--px scale (plist-get row :time) (plist-get row :y)))
+        (q (financial-chart-labels--px scale (or (plist-get row :time2) (plist-get row :time))
+                                       (or (plist-get row :y2) (plist-get row :y)))))
+    (when (numberp (plist-get row :time2))
+      (list (car p) (cdr p) (car q) (cdr q)))))
+
+;; (financial-chart-labels--dimension :: (function ((or nil number string) number) number))
+(defun financial-chart-labels--dimension (value fallback)
+  "VALUE when it is numeric, otherwise FALLBACK."
+  (cl-check-type value (or null number string))
+  (cl-check-type fallback number)
+  (if (numberp value) value fallback))
+
 ;; (financial-chart-labels-layer-obstacles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-layer-obstacles (scale layers)
   "Obstacles drawn by LAYERS under SCALE: rule rows (levels, trend lines)
@@ -169,11 +187,8 @@ Return (:segments :markers) in pixels, for `financial-chart-labels-declutter'."
                    for x = (plist-get r :time) for y = (plist-get r :y)
                    when (and (numberp x) (numberp y))
                    do (pcase type
-                        ("rule" (let ((p (financial-chart-labels--px scale x y))
-                                      (q (financial-chart-labels--px scale (or (plist-get r :time2) x)
-                                                                     (or (plist-get r :y2) y))))
-                                  (when (numberp (plist-get r :time2))
-                                    (push (list (car p) (cdr p) (car q) (cdr q)) segments))))
+                        ("rule" (let ((obstacle (financial-chart-labels--rule-obstacle scale r)))
+                                  (when obstacle (push obstacle segments))))
                         ("point" (let ((p (financial-chart-labels--px scale x y)))
                                    (push (list (- (car p) 5) (- (cdr p) 5) (+ (car p) 5) (+ (cdr p) 5)) markers))))))))
     (list :segments segments :markers markers)))
@@ -475,7 +490,7 @@ X-LAST is the last bar's x, where a margin for price tags begins."
                  (* mag (cl-find-if (lambda (m) (>= (* m mag) raw)) '(1 2 5 10))))))
     (list :x0 (seq-min xs) :x1 (seq-max xs) :x-last (or x-last (seq-max xs))
           :y0 (* step (ffloor (/ lo step))) :y1 (* step (fceiling (/ hi step)))
-          :width (if (numberp width) width financial-chart-label-assumed-width)
+          :width (financial-chart-labels--dimension width financial-chart-label-assumed-width)
           :height (or height 200))))
 
 (provide 'financial-chart-eas-labels)

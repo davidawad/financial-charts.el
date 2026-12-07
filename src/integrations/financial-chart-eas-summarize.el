@@ -118,6 +118,17 @@ Default: the newest record in `financial-chart-evidence-directory'.")
            append (seq-filter (lambda (a) (equal (financial-chart-series-get a :type) type))
                               (append (financial-chart-series-get pane :annotations) nil))))
 
+;; (financial-chart-summarize--fib-params :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function)) list))
+(defun financial-chart-summarize--fib-params (annotation)
+  "The detector parameters from Fibonacci ANNOTATION."
+  (cl-check-type annotation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (let ((keys '(:window :levels)) result)
+    (while keys
+      (let ((key (pop keys)))
+        (when (plist-member annotation key)
+          (setq result (append result (list key (plist-get annotation key)))))))
+    result))
+
 ;; (financial-chart-summarize--round :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-summarize--round (x)
   "X to 2 decimals."
@@ -175,8 +186,7 @@ events (8).  Pure for a description."
          (fib (when fib-a
                 (let* ((e (car (last (financial-chart-detect
                                       "fib.retracement" v
-                                      (cl-loop for k in '(:window :levels) when (plist-member fib-a k)
-                                               append (list k (plist-get fib-a k)))))))
+                                      (financial-chart-summarize--fib-params fib-a)))))
                        (g (plist-get e :geometry))
                        (nearest (car (sort (append (plist-get g :levels) nil)
                                            (lambda (a b) (< (abs (- (plist-get a :y) close))

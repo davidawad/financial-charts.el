@@ -342,7 +342,15 @@
                        (financial-chart-catalog--names 'pane)))
     (should (equal (financial-chart-catalog--names 'unknown) "")))
   (should-error (financial-chart-catalog-example "missing-coverage-example")
-                :type 'financial-chart-invalid-chart))
+                :type 'financial-chart-invalid-chart)
+  (should-error (financial-chart-catalog-example "missing-second-example")
+                :type 'financial-chart-invalid-chart)
+  (let ((example (financial-chart-catalog-example "fibonacci")))
+    (should (vectorp (plist-get example :bars)))
+    (should (plist-get example :price)))
+  (let ((example (financial-chart-catalog-example "ichimoku")))
+    (should (vectorp (plist-get example :bars)))
+    (should (member "ichimoku" (append (plist-get (plist-get example :price) :studies) nil)))))
 
 (provide 'financial-chart-eas-catalog-test)
 ;;; financial-chart-eas-catalog-test.el ends here

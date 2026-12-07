@@ -68,6 +68,12 @@
 
 ;;; Bars
 
+;; (financial-chart-compose--times-indexed-p :: (function ((or nil list)) mixed))
+(defun financial-chart-compose--times-indexed-p (times)
+  "Non-nil when TIMES has no timestamps and bars should use integer slots."
+  (cl-check-type times (or null list))
+  (not (seq-some #'identity times)))
+
 ;; (financial-chart-compose--bars :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--bars (chart)
   "CHART's bars as a validated list of plists, and their x positions.
@@ -78,20 +84,21 @@ else bar indices."
     (unless bars
       (financial-chart-series-fail "/bars" "NO_BARS"
                                    "A chart needs \"bars\": [{open, high, low, close[, volume, time]}, ...]"))
-    (condition-case err
-        (financial-chart-validate 'ohlc bars)
-      (financial-chart-invalid-data
-       (let* ((index (plist-get (cddr err) :index))
-              ;; A bad or missing time is the DSL's own INVALID_TIME.
-              (time (equal (format "%s" (plist-get (cddr err) :field)) "time")))
-         (signal 'financial-chart-invalid-chart
-                 (list (cadr err) :code (if time "INVALID_TIME" "INVALID_BAR") :index index
-                       :path (format "/bars/%s%s" (or index "") (if time "/time" "")))))))
+    (1value
+     (condition-case err
+         (financial-chart-validate 'ohlc bars)
+       (financial-chart-invalid-data
+        (let* ((index (plist-get (cddr err) :index))
+               ;; A bad or missing time is the DSL's own INVALID_TIME.
+               (time (equal (format "%s" (plist-get (cddr err) :field)) "time")))
+          (signal 'financial-chart-invalid-chart
+                  (list (cadr err) :code (if time "INVALID_TIME" "INVALID_BAR") :index index
+                        :path (format "/bars/%s%s" (or index "") (if time "/time" ""))))))))
     ;; `financial-chart-validate' rejects :null for an optional volume, so
     ;; no validated row can take a separate normalization branch here.
     (let* ((times (mapcar (lambda (b) (financial-chart-series-get b :time)) bars)))
       (cond
-       ((cl-every #'null times)
+       ((financial-chart-compose--times-indexed-p times)
         (list bars (number-sequence 0 (1- (length bars))) "quantitative"))
        (t (let ((xs (cl-loop for time in times
                              collect (eas-time-parse time))))
@@ -210,6 +217,13 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
 
 ;;; Panes
 
+;; (financial-chart-compose--two-tone-histogram-p :: (function ((or nil list hash-table record)) mixed))
+(defun financial-chart-compose--two-tone-histogram-p (series)
+  "Non-nil when SERIES' directional histogram has its own two-tone colour."
+  (cl-check-type series (or null list hash-table record))
+  (and (equal (plist-get series :style) "histogram")
+       (or (plist-get series :above) (plist-get series :below))))
+
 ;; (financial-chart-compose--pane :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--pane (ctx pane spec)
   "PANE's vconcat entry in CTX.
@@ -219,9 +233,7 @@ SPEC is (:name :height :base BASE-LAYERS :series SERIES :fills FILLS
   (cl-check-type pane (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type spec (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((series (plist-get spec :series))
-         (legend-series (cl-remove-if (lambda (s) (and (equal (plist-get s :style) "histogram")
-                                                       (or (plist-get s :above) (plist-get s :below))))
-                                      series))
+         (legend-series (cl-remove-if #'financial-chart-compose--two-tone-histogram-p series))
          (legend (cons (mapcar (lambda (s) (plist-get s :label)) legend-series)
                        (mapcar (lambda (s) (plist-get s :color)) legend-series)))
          (hit (format "%s-hit" (plist-get spec :name)))
@@ -669,11 +681,13 @@ STYLE may also be \"calendar\": the candles example on calendar time."
   "ERR (a condition) as {ok: false, reason, message, path?, index?}."
   (cl-check-type err (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((props (and (stringp (cadr err)) (cddr err))))
-    (append (list :ok :false
-                  :reason (or (plist-get props :code) (symbol-name (car err)))
-                  :message (if (stringp (cadr err)) (cadr err) (error-message-string err)))
-            (when-let* ((path (plist-get props :path))) (list :path path))
-            (when-let* ((index (plist-get props :index))) (list :index index)))))
+    (append (list (1value :ok) (1value :false)
+                  (1value :reason) (or (plist-get props :code) (symbol-name (car err)))
+                  (1value :message) (if (stringp (cadr err)) (cadr err) (error-message-string err)))
+            (let ((path (plist-get props :path)))
+              (when path (list (1value :path) path)))
+            (let ((index (plist-get props :index)))
+              (when index (list (1value :index) index))))))
 
 ;; (financial-chart-compose-main :: (function () mixed))
 (defun financial-chart-compose-main ()
@@ -696,7 +710,7 @@ Prints the eas spec as JSON, or with --backend text|svg the drawing
                     (financial-chart-compose-render file :backend backend :width width :height height))
                  (eas-json-pretty (financial-chart-compose file))))
       (error (message "%s" (eas-json-encode (financial-chart-compose-failure err)))
-             (kill-emacs 1)))
+             (noreturn (kill-emacs 1))))
     (terpri)))
 
 (require 'financial-chart-eas-summarize)

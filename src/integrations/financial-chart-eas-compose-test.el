@@ -139,13 +139,54 @@
                        (:open 1.5 :high 2.5 :low 1 :close 2)]
                 :up "green" :down "red" :price-color "blue"))
          (pane (financial-chart-compose--pane
-                ctx nil '(:name "direct" :height 30 :base nil :series nil :fills nil
-                          :path "/panes/0"))))
+                ctx nil '(:name "direct" :height 30
+                          :base ((:mark (:type "text")
+                                  :data (:values [(:time 0 :y 1 :label "direct label")])
+                                  :encoding (:x (:field "time") :y (:field "y"))))
+                          :series nil :fills nil
+                          :path "/price")))
+         (series-pane (financial-chart-compose--pane
+                       ctx nil '(:name "series" :height 30
+                                 :base ((:mark (:type "text")
+                                         :data (:values [(:time 1 :y 2 :label "series label")])
+                                         :encoding (:x (:field "time") :y (:field "y"))))
+                                 :series ((:id "h" :column "h" :label "Histogram"
+                                           :values [1 2] :style "histogram" :above "green")
+                                          (:id "line" :column "line" :label "Line"
+                                           :values [1 2] :style "line"))
+                                 :fills nil :domain [0 3] :path "/panes/0"))))
     (should (equal (plist-get pane :name) "direct"))
     (should (= (plist-get pane :width) 80))
     (should (= (plist-get pane :height) 30))
     (should (seq-find (lambda (layer) (equal (plist-get layer :name) "direct-hit"))
-                      (append (plist-get pane :layer) nil)))))
+                      (append (plist-get pane :layer) nil)))
+    (should (equal (plist-get series-pane :name) "series"))
+    (should (seq-find (lambda (layer) (equal (plist-get layer :name) "series-h"))
+                      (append (plist-get series-pane :layer) nil)))
+    (should (seq-find (lambda (layer) (equal (plist-get layer :name) "series-line"))
+                      (append (plist-get series-pane :layer) nil)))))
+
+(ert-deftest financial-chart-compose-two-tone-histograms-stay-out-of-the-colour-legend ()
+  (should (financial-chart-compose--two-tone-histogram-p
+           '(:style "histogram" :above "green")))
+  (should (financial-chart-compose--two-tone-histogram-p
+           '(:style "histogram" :below "red")))
+  (should-not (financial-chart-compose--two-tone-histogram-p '(:style "histogram")))
+  (should-not (financial-chart-compose--two-tone-histogram-p '(:style "line" :above "green"))))
+
+(ert-deftest financial-chart-compose-bars-uses-time-or-index-positions ()
+  (should (financial-chart-compose--times-indexed-p '(nil nil)))
+  (should-not (financial-chart-compose--times-indexed-p '("2026-01-02" "2026-01-03")))
+  (let* ((timed '((:open 1 :high 2 :low 0.5 :close 1.5 :time "2026-01-02")
+                  (:open 1.5 :high 2.5 :low 1 :close 2 :time "2026-01-03")))
+         (untimed '((:open 1 :high 2 :low 0.5 :close 1.5)
+                    (:open 1.5 :high 2.5 :low 1 :close 2)))
+         (time-result (financial-chart-compose--bars (list :bars timed)))
+         (index-result (financial-chart-compose--bars (list :bars untimed))))
+    (should (equal (nth 2 time-result) "temporal"))
+    (should (= (length (nth 1 time-result)) 2))
+    (should (equal (nth 2 index-result) "quantitative"))
+    (should (equal (nth 1 index-result) '(0 1)))))
 
 (ert-deftest financial-chart-compose-readout-includes-price-and-indicator-values ()
   (let* ((ctx '(:up "green" :down "red" :times [1000 2000]))
@@ -165,6 +206,43 @@
            (components (mapcar (lambda (c) (plist-get c :component))
                                (append (plist-get with-markup :children) nil))))
       (should (equal components '("text" "ohlc-readout" "indicator-values" "markup-events"))))))
+
+(ert-deftest financial-chart-compose-carries-live-annotation-markups ()
+  (let* ((chart (financial-chart-catalog-example "preset-swing-trader"))
+         (spec (financial-chart-compose chart))
+         (x-eas (plist-get spec :x-eas))
+         (markups (plist-get x-eas :markups))
+         (readout (plist-get x-eas :readout))
+         (components (mapcar (lambda (child) (plist-get child :component))
+                             (append (plist-get readout :children) nil))))
+    (should (> (length markups) 0))
+    (should (member "markup-events" components))
+    (should (seq-find (lambda (event) (plist-get event :id)) (append markups nil)))))
+
+(ert-deftest financial-chart-compose-tags-retry-with-margin-and-applies-theme-config ()
+  (let ((calls nil)
+        (financial-chart-shift-gutter 0))
+    (cl-letf (((symbol-function 'financial-chart-compose--tags-p) (lambda (_) t))
+              ((symbol-function 'financial-chart-compose--once)
+               (lambda (_) (push financial-chart-shift-gutter calls)
+                 (list :gutter financial-chart-shift-gutter))))
+      (let ((spec (financial-chart-compose (list :bars (financial-chart-compose-test--bars)))))
+        (should (= (plist-get spec :gutter) 6))
+        (should (equal (nreverse calls) '(0 6))))))
+  (let* ((spec (financial-chart-compose
+                (list :bars (financial-chart-compose-test--bars)
+                      :theme '(:background "#000000" :foreground "#ffffff"))))
+         (config (plist-get spec :config)))
+    (should (equal (plist-get config :background) "#000000"))
+    (should (equal (plist-get (plist-get config :title) :color) "#ffffff"))))
+
+(ert-deftest financial-chart-compose-y-domain-updates-only-quantitative-layers ()
+  (let* ((layers '((:name "quantitative" :encoding (:y (:type "quantitative")))
+                   (:name "nominal" :encoding (:y (:type "nominal")))))
+         (result (financial-chart-compose--y-domain layers [0 10])))
+    (should (equal (plist-get (plist-get (plist-get (car result) :encoding) :y) :scale)
+                   '(:domain [0 10])))
+    (should (equal (cadr result) (cadr layers)))))
 
 (ert-deftest financial-chart-compose-overlays-carry-the-indicator-numbers ()
   (let* ((bars (financial-chart-compose-test--bars))
@@ -476,6 +554,8 @@
     (financial-chart-compose-test--fails "INVALID_TIME" "/bars/1/time"
       (financial-chart-compose '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5 :time "2026-01-02")
                                         (:open 1 :high 2 :low 0.5 :close 1.5)])))
+    (financial-chart-compose-test--fails "INVALID_TIME" "/bars/0/time"
+      (financial-chart-compose '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5 :time "not-a-time")])))
     (let ((err (financial-chart-compose-test--fails "INVALID_BAR" "/bars/1"
                  (financial-chart-compose '(:bars [(:open 1 :high 2 :low 0.5 :close 1.5)
                                                    (:open 1 :high 2 :low 0.5)])))))
@@ -586,11 +666,24 @@
     (should (eq (plist-get failure :ok) :false))
     (should (equal (plist-get failure :reason) "error"))
     (should (stringp (plist-get failure :message))))
+  (let ((failure (financial-chart-compose-failure
+                  '(financial-chart-invalid-chart "another message"
+                    :code "OTHER" :path "/other"))))
+    (should (equal (plist-get failure :reason) "OTHER"))
+    (should (equal (plist-get failure :message) "another message"))
+    (should (equal (plist-get failure :path) "/other"))
+    (should-not (plist-member failure :index)))
+  (let ((failure (financial-chart-compose-failure '(wrong-type-argument 42))))
+    (should (equal (plist-get failure :reason) "wrong-type-argument"))
+    (should (equal (plist-get failure :message) "Wrong type argument: 42")))
+  (let ((failure (financial-chart-compose-failure
+                  '(financial-chart-invalid-chart "indexed" :code "INDEXED" :index 7))))
+    (should (equal (plist-get failure :index) 7)))
   (let ((status nil)
         (command-line-args-left '("/no/such/chart.json")))
-    (cl-letf (((symbol-function 'kill-emacs) (lambda (code) (setq status code)))
+    (cl-letf (((symbol-function 'kill-emacs) (lambda (code) (throw 'compose-cli-exit code)))
               ((symbol-function 'message) (lambda (&rest _args) nil)))
-      (financial-chart-compose-main))
+      (setq status (catch 'compose-cli-exit (financial-chart-compose-main))))
     (should (equal status 1))))
 
 (defun financial-chart-compose-test--wave (n)

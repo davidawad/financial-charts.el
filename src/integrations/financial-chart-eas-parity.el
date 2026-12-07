@@ -303,7 +303,17 @@ of the numbers KIND's template plots against financial-chart's own.")
               collect (list (format "overlay %d" i) (delq nil (copy-sequence (plist-get series :series)))
                             (financial-chart-eas--column scene (format "price/%d" (1+ i)) :value))))))
 
-;; (financial-chart-eas-parity :: (function ((or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-eas--parity-check :: (function ((or nil list) string (or nil symbol) (or nil list)) list))
+(defun financial-chart-eas--parity-check (checks name pass properties)
+  "Prepend one parity check named NAME to CHECKS.
+PASS is non-nil for a matching result; PROPERTIES carries its evidence."
+  (cl-check-type checks (or null list))
+  (cl-check-type name string)
+  (cl-check-type pass (or null symbol))
+  (cl-check-type properties (or null list))
+  (cons (append (list :check name :pass (and pass t)) properties) checks))
+
+;; (financial-chart-eas-parity :: (function ((or nil symbol string) (or nil number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function) &rest (or nil number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function)) mixed))
 (defun financial-chart-eas-parity (kind &optional data &rest props)
   "Check that KIND's eas template plots what financial-chart computes.
 DATA defaults to the kind's example.  Returns (:kind :template :pass
@@ -323,20 +333,24 @@ every :parity number matches financial-chart's own computation."
                                               financial-chart-shapes)
                                    :example)))
          checks)
-    (cl-flet ((check (name pass &rest more) (push (append (list :check name :pass (and pass t)) more) checks)))
-      (condition-case err
-          (let* ((resolved (financial-chart-eas-resolve kind data props))
-                 (unsupported (eas-spec-unsupported resolved)))
-            (check "native" (null unsupported)
-                   :detail (mapcar (lambda (f) (plist-get f :path)) unsupported))
-            (let ((scene (financial-chart-eas-scene kind data 'svg props)))
-              (check "renders" (and (stringp (eas-svg-render scene))
-                                    (stringp (eas-text-render
-                                              (financial-chart-eas-scene kind data 'text props)))))
-              (dolist (c (funcall check-fn data props scene))
-                (check (nth 0 c) (financial-chart-eas--same-p (nth 1 c) (nth 2 c))
-                       :expected (nth 1 c) :actual (nth 2 c)))))
-        (error (check "renders" nil :detail (error-message-string err)))))
+    (condition-case err
+        (let* ((resolved (financial-chart-eas-resolve kind data props))
+               (unsupported (eas-spec-unsupported resolved)))
+          (setq checks (financial-chart-eas--parity-check
+                        checks "native" (null unsupported)
+                        (list :detail (mapcar (lambda (f) (plist-get f :path)) unsupported))))
+          (let ((scene (financial-chart-eas-scene kind data 'svg props)))
+            (setq checks (financial-chart-eas--parity-check
+                          checks "renders" (and (stringp (eas-svg-render scene))
+                                                 (stringp (eas-text-render
+                                                           (financial-chart-eas-scene kind data 'text props))))
+                          nil))
+            (dolist (c (funcall check-fn data props scene))
+              (setq checks (financial-chart-eas--parity-check
+                            checks (nth 0 c) (financial-chart-eas--same-p (nth 1 c) (nth 2 c))
+                            (list :expected (nth 1 c) :actual (nth 2 c)))))))
+      (error (setq checks (financial-chart-eas--parity-check
+                           checks "renders" nil (list :detail (error-message-string err))))))
     (setq checks (nreverse checks))
     (list :kind kind :template (plist-get (financial-chart--kind kind) :template)
           :pass (cl-every (lambda (c) (plist-get c :pass)) checks) :checks checks)))

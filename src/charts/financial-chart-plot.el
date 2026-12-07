@@ -647,8 +647,8 @@ one-line note instead of failing."
 \\[financial-chart-plot-toggle-refresh] toggles live refresh; \\
 \\[financial-chart-plot-zoom-in]/\\[financial-chart-plot-zoom-out] zoom the series around point or latest data; \\
 \\[financial-chart-plot-zoom-reset] shows all data.  Point on a text chart shows that datum."
-  (1value (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t))
-  (1value (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t)))
+  (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t)
+  (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t))
 
 ;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) (list mixed)))
 (defun financial-chart-plot--fit-props (props)

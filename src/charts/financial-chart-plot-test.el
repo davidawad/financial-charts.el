@@ -436,6 +436,7 @@
     (setq buffer (financial-chart-plot-view
                   'area '((0 1)) :backend 'text :width 30 :height 6
                   :buffer "*financial-chart-refresh-snapshots*"
+                  :refresh-interval 3600
                   :refresh-fn (lambda () (pop snapshots))))
     (unwind-protect
         (with-current-buffer buffer

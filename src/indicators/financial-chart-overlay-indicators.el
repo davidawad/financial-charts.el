@@ -294,6 +294,7 @@ flips the trend.  Outputs supertrend (the active band), supertrend-up
                   (let* ((mid (/ (+ h l) 2.0))
                          (basic-upper (+ mid (* multiplier a)))
                          (basic-lower (- mid (* multiplier a))))
+                    (cl-check-type prev-close number)
                     (let ((prior-upper (or final-upper basic-upper))
                           (prior-lower (or final-lower basic-lower))
                           (prior-close-upper prev-close)

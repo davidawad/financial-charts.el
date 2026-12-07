@@ -92,8 +92,17 @@
          (bad-param (copy-sequence (cdr base)))
          (bad-variant (copy-sequence (cdr base)))
          (bad-invariance (copy-sequence (cdr base)))
+         (param-lag (copy-sequence (cdr base)))
+         (bad-lag (copy-sequence (cdr base)))
+         (bad-lag-type (copy-sequence (cdr base)))
          (financial-chart-detector-registry
           (list base '(broken . nil) '(broken-again . nil)
+                (cons 'param-lag
+                      (plist-put (plist-put param-lag :lag 'window) :variants nil))
+                (cons 'bad-lag
+                      (plist-put (plist-put bad-lag :lag 'missing) :variants nil))
+                (cons 'bad-lag-type
+                      (plist-put (plist-put bad-lag-type :lag "missing") :variants nil))
                 (cons 'bad-param
                       (plist-put bad-param :params '((:name weird :type unknown))))
                 (cons 'bad-variant
@@ -104,6 +113,9 @@
       (should (member '(bad-param . "parameter weird has no valid :type") problems))
       (should (member '(bad-variant . ":variants (:unknown 1): bad-variant takes no parameter \"unknown\"; parameters: window, bins, value_area") problems))
       (should (member '(bad-invariance . ":variants nil: invariance not a subset of (scale shift)") problems))
+      (should-not (assq 'param-lag problems))
+      (should (member '(bad-lag . ":lag is not an integer, a parameter or variable") problems))
+      (should (member '(bad-lag-type . ":lag is not an integer, a parameter or variable") problems))
       (should (> (length problems) 5)))))
 
 (ert-deftest financial-chart-harness-registry-lint-validates-lag-forms ()

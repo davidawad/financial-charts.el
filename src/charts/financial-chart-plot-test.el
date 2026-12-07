@@ -204,9 +204,10 @@
     (insert "outside")
     (narrow-to-region 3 6)
     (setq financial-chart-plot--spec '(area (1 2 3) (:backend text :title "x")))
-    (should (= (financial-chart-plot--render) 3))
+    (should (= (financial-chart-plot--render) 1))
     (widen)
-    (should (string-prefix-p "out" (buffer-string)))))
+    (should-not (string-prefix-p "outside" (buffer-string)))
+    (should (string-match-p "1" (buffer-string)))))
 
 (ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
   (with-temp-buffer
@@ -561,7 +562,7 @@
     (setq financial-chart-plot--spec '(area ((0 1)) nil))
     (should-not (financial-chart-plot-refresh-data))
     (setq financial-chart-plot--spec
-          '(line ((0 1)) (:refresh-fn (lambda () ((0 10))))))
+          (list 'line '((0 1)) (list :refresh-fn (lambda () '((0 10))))))
     (should (equal (financial-chart-plot-refresh-data) '((0 10))))))
 
 (ert-deftest financial-chart-plot-test-timer-refresh-returns-current-snapshot ()

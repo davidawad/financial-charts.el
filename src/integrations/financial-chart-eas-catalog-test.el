@@ -339,7 +339,8 @@
   (let ((financial-chart-studies '(("price-one" price nil ignore "price")
                                    ("pane-one" pane nil ignore "pane"))))
     (should-not (equal (financial-chart-catalog--names 'price)
-                       (financial-chart-catalog--names 'pane))))
+                       (financial-chart-catalog--names 'pane)))
+    (should (equal (financial-chart-catalog--names 'unknown) "")))
   (should-error (financial-chart-catalog-example "missing-coverage-example")
                 :type 'financial-chart-invalid-chart))
 

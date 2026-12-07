@@ -72,11 +72,11 @@
                    (plist-get (alist-get 'series financial-chart-shapes) :doc)))
     (let (template-results)
       (cl-letf (((symbol-function 'eas-template-names)
-                 (lambda () '("line"))))
+                 (lambda () (list (plist-get line :template))))
         (push (plist-get (financial-chart-describe-kind 'line) :template-defined)
               template-results))
       (cl-letf (((symbol-function 'eas-template-names)
-                 (lambda () '("payoff"))))
+                 (lambda () '("not-the-current-template"))))
         (push (plist-get (financial-chart-describe-kind 'line) :template-defined)
               template-results))
       (should (equal (nreverse template-results) '(t nil))))))
@@ -268,7 +268,8 @@
                  'sparkline nil :backend 'text :buffer "*financial-chart-empty-sparkline*")))
     (unwind-protect
         (with-current-buffer buffer
-          (should-not (buffer-string)))
+          (should (equal (substring-no-properties (buffer-string))
+                         financial-chart-empty-text)))
       (kill-buffer buffer)))
   (with-temp-buffer
     (setq financial-chart-plot--spec '(payoff ((90 1) (100 -1)) nil))
@@ -573,7 +574,11 @@
                                                       :refresh-interval 0)))
     (should (equal (financial-chart-plot-toggle-refresh)
                    "No live refresh function and positive interval configured"))
-    (should-not financial-chart-plot--refresh-enabled)))
+    (should-not financial-chart-plot--refresh-enabled)
+    (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn ignore
+                                                      :refresh-interval "ten")))
+    (should (equal (financial-chart-plot-toggle-refresh)
+                   "No live refresh function and positive interval configured")))
 
 (ert-deftest financial-chart-plot-test-demo-renders-every-kind ()
   (let ((noninteractive nil) shown

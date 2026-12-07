@@ -80,13 +80,13 @@
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (unless (proper-list-p data)
     (financial-chart--invalid nil nil "not_a_list" "labeled data must be a list, got %S" data))
-  (cl-loop for p in data for i from 0
+  (1value (cl-loop for p in data for i from 0
            do (unless (and (consp p) (or (stringp (car p)) (symbolp (car p)) (numberp (car p))))
                 (financial-chart--invalid i "label" "invalid_label"
                                           "expected (LABEL . NUMBER) with a string or symbol LABEL, got %S" p))
            (1value (unless (financial-chart--finite-p (cdr p))
                      (financial-chart--invalid i "value" "not_a_number"
-                                               "expected (LABEL . NUMBER), got %S" p)))))
+                                               "expected (LABEL . NUMBER), got %S" p))))))
 
 ;; (financial-chart--validate-bar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart--validate-bar (bar i)

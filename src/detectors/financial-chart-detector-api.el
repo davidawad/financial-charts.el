@@ -487,12 +487,12 @@ Every entry needs :kind, a :definition citing its source (a year or
 TradingView), a :lag, typed :params, an explicit :invariance and an
 :example file under ROOT (default `financial-chart-root')."
   (cl-check-type root (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((root (or root financial-chart-root)))
-    (apply #'append
-           (mapcar (lambda (entry)
-                     (let ((name (car entry)) (e (cdr entry)))
-                       (delq nil
-                             (list
+  (let ((root (if root root financial-chart-root)))
+    (cl-loop for entry in financial-chart-detector-registry
+             append
+             (let ((name (car entry)) (e (cdr entry)))
+               (delq nil
+                     (list
                               (unless (plist-get e :kind) (cons name "no :kind"))
                               (unless (and (stringp (plist-get e :definition))
                                            (string-match-p "\\(?:(?[12][0-9]\\{3\\}\\)\\|TradingView\\|Pine"
@@ -513,10 +513,9 @@ TradingView), a :lag, typed :params, an explicit :invariance and an
                                                        (financial-chart-invalid-detection (cadr err)))
                                                      (unless (cl-subsetp inv '(scale shift)) "invariance not a subset of (scale shift)"))
                                        when bad return (cons name (format ":variants %S: %s" params bad)))
-                              (unless (and (stringp (plist-get e :example))
-                                           (file-readable-p (expand-file-name (plist-get e :example) root)))
-                                (cons name (format ":example %S is not a readable file" (plist-get e :example))))))))
-                   financial-chart-detector-registry))))
+                       (unless (and (stringp (plist-get e :example))
+                                    (file-readable-p (expand-file-name (plist-get e :example) root)))
+                         (cons name (format ":example %S is not a readable file" (plist-get e :example))))))))))
 
 (provide 'financial-chart-detector-api)
 ;;; financial-chart-detector-api.el ends here

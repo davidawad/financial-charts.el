@@ -64,5 +64,23 @@
   (should (equal (financial-chart-frontier--values financial-chart-frontier-test--valid nil)
                  '(4 8 11 6 9 5.5))))
 
+(ert-deftest financial-chart-frontier-rejects-malformed-rows-and-values ()
+  (let ((err (should-error
+              (financial-chart-frontier--validate
+               (list '(:kind :frontier :risk 1 :return 2) '(:kind :frontier :risk)))
+              :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :code) "not_a_plist"))
+    (should (= (plist-get (cddr err) :index) 1)))
+  (dolist (case '(((:kind :frontier :return 2) "missing_field" "risk")
+                  ((:kind :frontier :risk "high" :return 2) "not_a_number" "risk")
+                  ((:kind :method :risk 1 :return 2 :label "") "invalid_label" "label")))
+    (let ((err (should-error (financial-chart-frontier--validate (list (car case)))
+                             :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :code) (cadr case)))
+      (should (equal (plist-get (cddr err) :field) (caddr case)))))
+  (let ((err (should-error (financial-chart-frontier--invalid 0 "risk" "bad" "%s" "bad")
+                           :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :code) "bad"))))
+
 (provide 'financial-chart-frontier-test)
 ;;; financial-chart-frontier-test.el ends here

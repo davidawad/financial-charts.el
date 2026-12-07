@@ -26,9 +26,10 @@
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (signal 'financial-chart-invalid-data
-          (list (format "curve %d: %s" index (apply #'format fmt args))
-                :code code :index index :field field)))
+  (1value
+   (signal 'financial-chart-invalid-data
+           (list (format "curve %d: %s" index (apply #'format fmt args))
+                 :code code :index index :field field))))
 
 ;; (financial-chart-payoff-curves--same-grid-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-payoff-curves--same-grid-p (a b)

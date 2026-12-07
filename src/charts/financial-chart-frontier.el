@@ -22,7 +22,7 @@
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (apply #'financial-chart--invalid index field code fmt args))
+  (1value (apply #'financial-chart--invalid index field code fmt args)))
 
 ;; (financial-chart-frontier--row-keys :: (function ((or nil (list mixed))) mixed))
 (defun financial-chart-frontier--row-keys (row)

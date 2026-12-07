@@ -43,6 +43,14 @@
   (should (equal (financial-chart-payoff-curves--from-json
                   '(("T+0" (90 1) (100 2)) ("T+15" (90 3) (100 4))))
                  '(("T+0" (90 1) (100 2)) ("T+15" (90 3) (100 4)))))
+  (should-not (financial-chart-payoff-curves--validate
+               '(("T+0" . ((90 1) (100 2))) ("T+15" . ((90 3) (100 4))))))
+  (should-error (financial-chart-payoff-curves--validate
+                 '(("T+0" . ((90 1) (100 2))) ("T+15" . ((90 3) (105 4)))))
+                :type 'financial-chart-invalid-data)
+  (should (equal (financial-chart-payoff-curves--values
+                  '(("T+0" . ((90 1) (100 2))) ("T+15" . ((90 3) (100 4)))) nil)
+                 '(1 2 3 4)))
   (should (= (length (financial-chart-payoff-curves--example)) 3)))
 
 (provide 'financial-chart-payoff-test)

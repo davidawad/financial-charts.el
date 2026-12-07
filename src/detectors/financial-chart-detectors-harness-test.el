@@ -378,6 +378,25 @@ PARAMS-OF gives a detector's parameters."
     (should (> (plist-get profile :hi) (plist-get profile :lo)))
     (should (= (apply #'+ (append (plist-get profile :bins) nil)) 5.0))))
 
+(ert-deftest financial-chart-harness-zigzag-confirms-percent-and-atr-pivots ()
+  (let* ((bars [(:high 100 :low 95 :close 99)
+                (:high 110 :low 105 :close 108)
+                (:high 120 :low 115 :close 118)
+                (:high 115 :low 110 :close 112)
+                (:high 105 :low 100 :close 102)
+                (:high 108 :low 107 :close 107)])
+         (percent (financial-chart-swing--zigzag bars 5 nil))
+         (atr (financial-chart-swing--zigzag bars 5 1.0)))
+    (should (equal (mapcar (lambda (event)
+                             (list (plist-get event :index)
+                                   (plist-get event :confirmed)
+                                   (plist-get event :direction)))
+                           percent)
+                   '((0 1 bullish) (2 3 bearish) (4 5 bullish))))
+    (should (= (length atr) 2))
+    (should (equal (mapcar (lambda (event) (plist-get event :direction)) atr)
+                   '(bullish bearish)))))
+
 (ert-deftest financial-chart-harness-three-methods-checks-both-range-edges ()
   "The middle-bar range checks accept a close inside either first-bar edge."
   (let ((rising

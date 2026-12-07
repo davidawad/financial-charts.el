@@ -665,15 +665,14 @@ Return the buffer, named *valuation: METHOD*."
   (condition-case err
       (eas-data-make (vconcat (financial-chart-valuation-rows data)))
     (financial-chart-error
-     (let* ((props (cddr err))
-            (index (or (plist-get props :index) :null))
-            (field (or (plist-get props :field) :null))
-            (reason (plist-get props :code)))
-       (1value
-        (noreturn
-         (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
-                     :index index :field field
-                     :shape "valuation-stadium" :reason reason)))))))
+     (noreturn
+      (let* ((props (cddr err))
+             (index (or (plist-get props :index) :null))
+             (field (or (plist-get props :field) :null))
+             (reason (plist-get props :code)))
+        (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
+                    :index index :field field
+                    :shape "valuation-stadium" :reason reason))))))
 
 (eas-register-adapter
  "valuation-stadium"

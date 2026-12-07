@@ -59,12 +59,13 @@
 
 (defun elisp-branch-coverage--single-value-ranges ()
   "Return source ranges for forms whose value is intentionally single-valued.
-Contract checks return nil on success and `1value' asserts its form always
-returns the same result, so their subforms cannot have two meaningful values."
+Contract checks return nil on success, `1value' asserts its form always
+returns the same result, and `noreturn' asserts it cannot return, so their
+subforms cannot have two meaningful values."
   (save-excursion
     (goto-char (point-min))
     (let (ranges)
-      (while (re-search-forward "(\\(?:cl-check-type\\|cl-assert\\|1value\\)\\_>" nil t)
+      (while (re-search-forward "(\\(?:cl-check-type\\|cl-assert\\|1value\\|noreturn\\)\\_>" nil t)
         (let ((start (match-beginning 0)))
           (goto-char start)
           (forward-sexp 1)

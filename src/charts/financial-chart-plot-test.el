@@ -45,6 +45,15 @@
     (should-error (financial-chart-register-kind 'test-missing :shape 'series)
                   :type 'financial-chart-error)))
 
+(ert-deftest financial-chart-plot-test-register-kind-error-lists-vary-with-registry ()
+  (dolist (shapes '(((first :doc "first")) ((second :doc "second") (third :doc "third"))))
+    (let* ((financial-chart-shapes shapes)
+           (err (should-error (financial-chart-register-kind 'test-unknown
+                                                              :shape 'absent :template "line")
+                              :type 'financial-chart-error)))
+      (should (string-match-p (regexp-quote (mapconcat #'car shapes ", "))
+                              (cadr err)))))
+
 ;; --- pure helpers ---------------------------------------------------------------
 
 (ert-deftest financial-chart-plot-test-series-values-accepts-every-shape ()
@@ -111,6 +120,11 @@
       (let ((props (financial-chart-plot--fit-props '(:width 33))))
         (should (= 33 (plist-get props :width)))
         (should (= 14 (plist-get props :height)))
+        (should (= 900 (plist-get props :pixel-width))))
+      (let ((financial-chart-plot-width 47)
+            (props (financial-chart-plot--fit-props nil)))
+        (should (= 47 (plist-get props :width)))
+        (should (= 14 (plist-get props :height)))
         (should (= 900 (plist-get props :pixel-width)))))
     (should (equal '(0 . 0) (financial-chart-plot--visible-window 0)))))
 
@@ -132,6 +146,20 @@
         (financial-chart-plot-insert 'area '(1 2 3) :backend 'svg)
         (should (equal "[chart]" (buffer-string)))
         (should (eq (plist-get inserted :type) 'svg))))))
+
+(ert-deftest financial-chart-plot-test-inspection-handles-new-repeated-and-cleared-tips ()
+  (with-temp-buffer
+    (insert "chart")
+    (put-text-property (point-min) (point-max) 'help-echo "first point")
+    (goto-char (point-min))
+    (setq financial-chart-plot--last-inspected-point nil)
+    (financial-chart-plot--inspect-point)
+    (should (equal financial-chart-plot--last-inspected-point "first point"))
+    (financial-chart-plot--inspect-point)
+    (should (equal financial-chart-plot--last-inspected-point "first point"))
+    (remove-text-properties (point-min) (point-max) '(help-echo nil))
+    (financial-chart-plot--inspect-point)
+    (should-not financial-chart-plot--last-inspected-point)))
 
 (ert-deftest financial-chart-plot-test-view-falls-back-to-text-without-svg-support ()
   (cl-letf (((symbol-function 'image-type-available-p) (lambda (_) nil)))
@@ -308,7 +336,9 @@
             (should (equal financial-chart-plot--last-inspected-point
                            (get-text-property pos 'help-echo))))
           (financial-chart-plot-toggle-backend)
-          (should (eq (plist-get (nth 2 financial-chart-plot--spec) :backend) 'svg)))
+          (should (eq (plist-get (nth 2 financial-chart-plot--spec) :backend) 'svg))
+          (financial-chart-plot-toggle-backend)
+          (should (eq (plist-get (nth 2 financial-chart-plot--spec) :backend) 'text)))
       (kill-buffer buf))))
 
 (ert-deftest financial-chart-plot-test-zoom-slices-series-and-resets ()
@@ -379,6 +409,16 @@
       (when (buffer-live-p buffer)
         (kill-buffer buffer)))
     (should-not (memq timer timer-list))))
+
+(ert-deftest financial-chart-plot-test-dead-refresh-buffer-is-ignored-and-check-status-varies ()
+  (let ((calls 0)
+        (buffer (generate-new-buffer " *financial-chart-dead-refresh*")))
+    (kill-buffer buffer)
+    (financial-chart-plot--timer-refresh buffer)
+    (should (= calls 0)))
+  (should (equal (plist-get (financial-chart--check 'probe t "ready") :remediation) nil))
+  (should (equal (plist-get (financial-chart--check 'probe nil "broken" "retry") :remediation)
+                 "retry")))
 
 (ert-deftest financial-chart-plot-test-refresh-options-are-paired ()
   (should-error (financial-chart-plot-view 'area '(1 2) :refresh-interval 10)

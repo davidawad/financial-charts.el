@@ -86,24 +86,25 @@ CHANGES is a vector of repeating daily moves, defaulting to
 ;; (financial-chart--example-ohlc :: (function () mixed))
 (defun financial-chart--example-ohlc ()
   "Build 48 deterministic OHLCV bars with daily timestamps."
-  (let ((points (financial-chart--example-series 100.0))
-        (open 99.8)
-        bars)
-    (cl-loop for point in points
-             for close = (float (cadr point))
-             for index from 0
-             for spread = (aref [0.22 0.31 0.18 0.27 0.36 0.2] (% index 6))
-             do (progn
-                  (cl-check-type close number)
-                  (push (list :open open
-                              :high (+ (max open close) spread)
-                              :low (- (min open close) spread)
-                              :close close
-                              :volume (+ 9000 (* 375 (% (* index 7) 24)))
-                              :time (+ 1700000000000 (* index 86400000)))
-                        bars)
-                  (setq open (+ close 0.0))))
-    (nreverse bars)))
+  (1value
+   (let ((points (financial-chart--example-series 100.0))
+         (open 99.8)
+         bars)
+     (cl-loop for point in points
+              for close = (float (cadr point))
+              for index from 0
+              for spread = (aref [0.22 0.31 0.18 0.27 0.36 0.2] (% index 6))
+              do (progn
+                   (cl-check-type close number)
+                   (push (list :open open
+                               :high (+ (max open close) spread)
+                               :low (- (min open close) spread)
+                               :close close
+                               :volume (+ 9000 (* 375 (% (* index 7) 24)))
+                               :time (+ 1700000000000 (* index 86400000)))
+                         bars)
+                   (setq open (+ close 0.0))))
+     (nreverse bars))))
 
 ;; (financial-chart--shape-registry :: (function () (list mixed)))
 (defun financial-chart--shape-registry ()
@@ -171,7 +172,7 @@ entry of `financial-chart-shapes' and :template an eas template."
   (unless (assq (plist-get spec :shape) financial-chart-shapes)
     (signal 'financial-chart-error
             (list (format "unknown shape %S; known: %S" (plist-get spec :shape)
-                          (mapcar #'car financial-chart-shapes))
+                          (mapcar (1value #'car) financial-chart-shapes))
                   :code "unknown_shape")))
   (unless (stringp (plist-get spec :template))
     (signal 'financial-chart-error
@@ -602,7 +603,7 @@ one-line note instead of failing."
 (defun financial-chart-plot--stop-refresh ()
   "Cancel this buffer's live refresh timer."
   (when (timerp financial-chart-plot--refresh-timer)
-    (cancel-timer financial-chart-plot--refresh-timer))
+    (1value (cancel-timer financial-chart-plot--refresh-timer)))
   (setq financial-chart-plot--refresh-timer nil
         financial-chart-plot--refresh-enabled nil))
 
@@ -646,8 +647,8 @@ one-line note instead of failing."
 \\[financial-chart-plot-toggle-refresh] toggles live refresh; \\
 \\[financial-chart-plot-zoom-in]/\\[financial-chart-plot-zoom-out] zoom the series around point or latest data; \\
 \\[financial-chart-plot-zoom-reset] shows all data.  Point on a text chart shows that datum."
-  (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t)
-  (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t))
+  (1value (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t))
+  (1value (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t)))
 
 ;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) (list mixed)))
 (defun financial-chart-plot--fit-props (props)

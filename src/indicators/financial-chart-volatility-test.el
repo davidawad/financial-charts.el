@@ -59,6 +59,10 @@
     (should (equal (plist-get (nth 0 bands) :values)
                    '(nil nil nil 17.0)))))
 
+(ert-deftest financial-chart-volatility-ema-resets-on-each-nonnumeric-value ()
+  (should (equal (financial-chart--volatility-ema '(1 3 nil 5 7 "missing" 9 11) 2)
+                 '(nil 2.0 nil nil 6.0 nil nil 10.0))))
+
 (ert-deftest financial-chart-volatility-builtins-register-with-common-api ()
   (let ((outputs (financial-chart-indicator-evaluate
                   'bollinger-bands financial-chart-volatility-test--bars 2)))
@@ -75,6 +79,10 @@
                 :type 'args-out-of-range)
   (should-error (financial-chart-keltner-channels
                  financial-chart-volatility-test--bars 2 2 -1)
+                :type 'args-out-of-range)
+  (should-error (financial-chart--volatility-check-window -2)
+                :type 'args-out-of-range)
+  (should-error (financial-chart--volatility-check-window "2")
                 :type 'args-out-of-range))
 
 (provide 'financial-chart-volatility-test)

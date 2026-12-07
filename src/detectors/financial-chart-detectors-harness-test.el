@@ -84,7 +84,8 @@
                      ":definition does not cite a source (a year or TradingView)"
                      ":lag is not an integer, a parameter or variable"
                      ":invariance is not a subset of (scale shift)"
-                     ":example nil is not a readable file")))))
+                     ":example nil is not a readable file"))))
+  (should (financial-chart-detector-lint "/missing-detector-examples")))
 
 (ert-deftest financial-chart-harness-events-are-event-v1 ()
   (let ((bars (financial-chart-harness-test--bars 800)))

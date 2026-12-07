@@ -647,8 +647,8 @@ one-line note instead of failing."
 \\[financial-chart-plot-toggle-refresh] toggles live refresh; \\
 \\[financial-chart-plot-zoom-in]/\\[financial-chart-plot-zoom-out] zoom the series around point or latest data; \\
 \\[financial-chart-plot-zoom-reset] shows all data.  Point on a text chart shows that datum."
-  (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t)
-  (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t))
+  (1value (add-hook 'post-command-hook #'financial-chart-plot--inspect-point nil t))
+  (1value (add-hook 'kill-buffer-hook #'financial-chart-plot--stop-refresh nil t)))
 
 ;; (financial-chart-plot--fit-props :: (function ((or nil (list mixed) hash-table (vector mixed) string symbol)) (list mixed)))
 (defun financial-chart-plot--fit-props (props)
@@ -738,7 +738,7 @@ Ys), so that row is the slice's Nth plotted point."
     (setq financial-chart-plot--last-inspected-point nil)
     (set 'financial-chart-plot--base-index base-index)
     (let ((inhibit-read-only t))
-      (erase-buffer)
+      (1value (erase-buffer))
       (when-let* ((title (plist-get props :title)))
         (insert (propertize title 'face 'bold) "\n\n"))
       (when (and (not (eq backend requested)) (eq backend 'text))
@@ -750,7 +750,7 @@ Ys), so that row is the slice's Nth plotted point."
        ((eq backend 'svg)
         (insert-image (create-image out 'svg t :ascent 'center) "[chart]"))
        (t (insert out)))
-      (goto-char (point-min)))))
+      (1value (goto-char (point-min))))))
 
 ;; (financial-chart-plot-refresh :: (function () mixed))
 (defun financial-chart-plot-refresh ()

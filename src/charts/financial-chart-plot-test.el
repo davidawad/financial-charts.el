@@ -54,6 +54,21 @@
       (should (string-match-p
                (symbol-name (car extra)) (error-message-string err))))))
 
+(ert-deftest financial-chart-plot-test-describe-kind-reflects-current-catalog ()
+  (let* ((line (financial-chart-describe-kind 'line))
+         (payoff (financial-chart-describe-kind 'payoff))
+         (financial-chart-kinds
+          (append financial-chart-kinds
+                  '((unregistered-template :shape series :template "missing-template"
+                                           :doc "temporary kind"))))
+         (missing (financial-chart-describe-kind 'unregistered-template)))
+    (should (eq (plist-get line :template-defined) t))
+    (should (eq (plist-get payoff :template-defined) t))
+    (should-not (plist-get missing :template-defined))
+    (should-not (equal (plist-get line :example) (plist-get payoff :example)))
+    (should (equal (plist-get missing :shape-doc)
+                   (plist-get (alist-get 'series financial-chart-shapes) :doc)))))
+
 ;; --- pure helpers ---------------------------------------------------------------
 
 (ert-deftest financial-chart-plot-test-series-values-accepts-every-shape ()
@@ -392,6 +407,24 @@
           (should (equal (car (financial-chart-plot--visible-data 'area series)) series)))
       (kill-buffer buffer))))
 
+(ert-deftest financial-chart-plot-test-zoom-math-scales-with-series-size ()
+  (dolist (length '(3 9 24))
+    (let ((buffer (financial-chart-plot-view
+                   'area (cl-loop for i below length collect (list i i))
+                   :backend 'text :width 30 :height 6
+                   :buffer (format "*financial-chart-zoom-size-%d*" length))))
+      (unwind-protect
+          (with-current-buffer buffer
+            (financial-chart-plot-zoom-in)
+            (should (< (- (cdr financial-chart-plot--zoom-window)
+                          (car financial-chart-plot--zoom-window))
+                       length))
+            (financial-chart-plot-zoom-out)
+            (should (= (- (cdr financial-chart-plot--zoom-window)
+                          (car financial-chart-plot--zoom-window))
+                       length)))
+        (kill-buffer buffer)))))
+
 (ert-deftest financial-chart-plot-test-refresh-is-direct-and-timer-is-gated ()
   (let ((calls 0)
         (fresh '((0 10) (1 20) (2 30)))
@@ -531,6 +564,20 @@
                                    :type 'financial-chart-error)))
             (should (equal (plist-get (cddr err) :code) "png_converter_failed"))
             (should-not (file-exists-p svg-file))))))))
+
+(ert-deftest financial-chart-plot-test-png-rsvg-arguments-vary-by-request ()
+  (let (calls)
+    (cl-letf (((symbol-function 'call-process)
+               (lambda (program _in _out _display &rest args)
+                 (push (cons program args) calls)
+                 0)))
+      (should-not (financial-chart--run-png-converter
+                   'rsvg-convert "small.svg" "small.png" 320 180))
+      (should-not (financial-chart--run-png-converter
+                   'rsvg-convert "wide.svg" "wide.png" 960 540))
+      (should (equal (nreverse calls)
+                     '(("rsvg-convert" "-o" "small.png" "-w" "320" "-h" "180" "small.svg")
+                       ("rsvg-convert" "-o" "wide.png" "-w" "960" "-h" "540" "wide.svg")))))))
 
 (provide 'financial-chart-plot-test)
 ;;; financial-chart-plot-test.el ends here

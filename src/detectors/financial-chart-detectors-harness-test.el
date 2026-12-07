@@ -364,6 +364,7 @@ PARAMS-OF gives a detector's parameters."
   (should-not (financial-chart-detector--check-param '(:type boolean) :false "/p"))
   (should (equal (financial-chart-detector--check-param '(:type choice :choices ("a" "b")) "a" "/p") "a"))
   (should (equal (financial-chart-detector--check-param '(:type numbers) [1 2] "/p") [1 2]))
+  (should (equal (financial-chart-detector--check-param '(:type numbers) '(1 2) "/p") '(1 2)))
   (dolist (case '(((:type integer) 1.5) ((:type number :min 2) 1)
                   ((:type boolean) "true") ((:type string) 3)
                   ((:type choice :choices ("a" "b")) "c")
@@ -387,7 +388,12 @@ PARAMS-OF gives a detector's parameters."
   (let ((err (should-error (financial-chart-detector--entry "swing.pvot" "/detector")
                            :type 'financial-chart-invalid-detection)))
     (should (string-match-p "did you mean swing.pivot" (cadr err))))
+  (should (equal (financial-chart-detector--did-you-mean
+                  "swing.pvot" '("swing.zigzag" "swing.pivot" "swing.pivots" "swing.pvo"))
+                 '("swing.pivot" "swing.pvo" "swing.pivots")))
   (should-error (financial-chart-detector--entry "not.a.detector" "/detector")
+                :type 'financial-chart-invalid-detection)
+  (should-error (financial-chart-register-detector "not-a-symbol" #'ignore)
                 :type 'financial-chart-invalid-detection)
   (should (equal (plist-get (financial-chart-detector-params "swing.pivot" nil) :left)
                  3))
@@ -395,7 +401,13 @@ PARAMS-OF gives a detector's parameters."
                 :type 'financial-chart-invalid-detection)
   (let ((events (financial-chart-detect 'swing.pivot (financial-chart-harness-test--bars 60)
                                          nil :since "2026-01-01" :limit 1)))
-    (should (<= (length events) 1))))
+    (should (<= (length events) 1)))
+  (let* ((bars [(:time "2026-01-01" :open 1 :high 2 :low 0 :close 1)])
+         (event (car (financial-chart-detector--finish
+                      'swing.pivot '(:window (1 2)) bars
+                      '((:index 0 :confirmed 0 :direction bullish :strength 0.5
+                         :geometry (:at 0 :y 1) :evidence nil))))))
+    (should (equal (plist-get event :params) '(:window [1 2])))))
 
 (provide 'financial-chart-detectors-harness-test)
 ;;; financial-chart-detectors-harness-test.el ends here

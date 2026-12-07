@@ -93,7 +93,7 @@
          (bad-variant (copy-sequence (cdr base)))
          (bad-invariance (copy-sequence (cdr base)))
          (financial-chart-detector-registry
-          (list base '(broken . nil)
+          (list base '(broken . nil) '(broken-again . nil)
                 (cons 'bad-param
                       (plist-put bad-param :params '((:name weird :type unknown))))
                 (cons 'bad-variant
@@ -105,6 +105,12 @@
       (should (member '(bad-variant . ":variants (:unknown 1): bad-variant takes no parameter \"unknown\"; parameters: window, bins, value_area") problems))
       (should (member '(bad-invariance . ":variants nil: invariance not a subset of (scale shift)") problems))
       (should (> (length problems) 5)))))
+
+(ert-deftest financial-chart-harness-registry-lint-validates-lag-forms ()
+  (should (financial-chart-detector--lag-valid-p 0 nil))
+  (should (financial-chart-detector--lag-valid-p 'variable nil))
+  (should (financial-chart-detector--lag-valid-p 'right '((:name right))))
+  (should-not (financial-chart-detector--lag-valid-p 'right nil)))
 
 (ert-deftest financial-chart-harness-events-are-event-v1 ()
   (let ((bars (financial-chart-harness-test--bars 800)))

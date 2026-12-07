@@ -480,6 +480,17 @@ Return (:contract \"chart/v1\" :ok t :data (:events [...]) :next [...]
   "Every detector as JSON-ready data, by name."
   (vconcat (mapcar #'financial-chart-detector-describe-with-verdict (financial-chart-detector-names))))
 
+;; (financial-chart-detector--lag-valid-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-detector--lag-valid-p (lag params)
+  "Whether LAG is an integer, variable, or named parameter in PARAMS."
+  (cl-check-type lag (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type params (or null number symbol string list vector hash-table marker buffer process window overlay char-table cons record function))
+  (cond ((integerp lag) 'integer)
+        ((eq lag 'variable) 'variable)
+        ((and (symbolp lag)
+              (cl-find lag params :key (lambda (s) (plist-get s :name))))
+         'parameter)))
+
 ;; (financial-chart-detector-lint :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-detector-lint (&optional root)
   "Problems with the registry as (NAME . MESSAGE), empty when clean.
@@ -487,8 +498,8 @@ Every entry needs :kind, a :definition citing its source (a year or
 TradingView), a :lag, typed :params, an explicit :invariance and an
 :example file under ROOT (default `financial-chart-root')."
   (cl-check-type root (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((root (if root root financial-chart-root)))
-    (cl-loop for entry in financial-chart-detector-registry
+  (cl-loop for entry in financial-chart-detector-registry
+           for example-root = (if root root financial-chart-root)
              append
              (let ((name (car entry)) (e (cdr entry)))
                (delq nil
@@ -498,10 +509,9 @@ TradingView), a :lag, typed :params, an explicit :invariance and an
                                            (string-match-p "\\(?:(?[12][0-9]\\{3\\}\\)\\|TradingView\\|Pine"
                                                            (plist-get e :definition)))
                                 (cons name ":definition does not cite a source (a year or TradingView)"))
-                              (let ((lag (plist-get e :lag)))
-                                (unless (or (integerp lag) (eq lag 'variable)
-                                            (and (symbolp lag) (cl-find lag (plist-get e :params) :key (lambda (s) (plist-get s :name)))))
-                                  (cons name ":lag is not an integer, a parameter or variable")))
+                              (unless (financial-chart-detector--lag-valid-p
+                                       (plist-get e :lag) (plist-get e :params))
+                                (cons name ":lag is not an integer, a parameter or variable"))
                               (cl-loop for s in (plist-get e :params)
                                        unless (memq (plist-get s :type) financial-chart-detector-param-types)
                                        return (cons name (format "parameter %s has no valid :type" (plist-get s :name))))
@@ -514,8 +524,8 @@ TradingView), a :lag, typed :params, an explicit :invariance and an
                                                      (unless (cl-subsetp inv '(scale shift)) "invariance not a subset of (scale shift)"))
                                        when bad return (cons name (format ":variants %S: %s" params bad)))
                        (unless (and (stringp (plist-get e :example))
-                                    (file-readable-p (expand-file-name (plist-get e :example) root)))
-                         (cons name (format ":example %S is not a readable file" (plist-get e :example))))))))))
+                                    (file-readable-p (expand-file-name (plist-get e :example) example-root)))
+                         (cons name (format ":example %S is not a readable file" (plist-get e :example)))))))))
 
 (provide 'financial-chart-detector-api)
 ;;; financial-chart-detector-api.el ends here

@@ -331,7 +331,7 @@
            (errors (mapcar (lambda (row) (plist-get row :detail))
                            (financial-chart-plot-doctor-checks))))
       (should (= (length errors) 2))
-      (should-not (equal (car errors) (cadr errors)))))
+      (should-not (equal (car errors) (cadr errors))))))
 
 (ert-deftest financial-chart-plot-test-export-png-uses-the-converter ()
   (let* ((bars (financial-chart-plot-test--example 'ohlc))

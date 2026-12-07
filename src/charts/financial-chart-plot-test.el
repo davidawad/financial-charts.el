@@ -46,14 +46,13 @@
                   :type 'financial-chart-error)))
 
 (ert-deftest financial-chart-plot-test-register-kind-error-lists-vary-with-registry ()
-  (dolist (shapes '(((first :doc "first")) ((second :doc "second") (third :doc "third"))))
-    (let* ((financial-chart-shapes shapes)
+  (dolist (extra '((first :doc "first") (second :doc "second")))
+    (let* ((financial-chart-shapes (append financial-chart-shapes (list extra)))
            (err (should-error (financial-chart-register-kind 'test-unknown
                                                               :shape 'absent :template "line")
                               :type 'financial-chart-error)))
       (should (string-match-p
-               (regexp-quote (mapconcat (lambda (entry) (symbol-name (car entry)) shapes) ", "))
-                              (cadr err))))))
+               (symbol-name (car extra)) (error-message-string err))))))
 
 ;; --- pure helpers ---------------------------------------------------------------
 

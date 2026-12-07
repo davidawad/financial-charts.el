@@ -313,7 +313,7 @@ PASS is non-nil for a matching result; PROPERTIES carries its evidence."
   (cl-check-type properties (or null list))
   (cons (append (list :check name :pass (and pass t)) properties) checks))
 
-;; (financial-chart-eas-parity :: (function ((or nil symbol string) (or nil number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function) &rest (or nil number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function)) mixed))
+;; (financial-chart-eas-parity :: (function ((or nil symbol string) mixed &rest mixed) mixed))
 (defun financial-chart-eas-parity (kind &optional data &rest props)
   "Check that KIND's eas template plots what financial-chart computes.
 DATA defaults to the kind's example.  Returns (:kind :template :pass

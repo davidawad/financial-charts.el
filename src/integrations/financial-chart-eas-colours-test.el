@@ -86,5 +86,15 @@ Chikou's.  It takes the colour farthest from every colour in use."
                               (cdr (financial-chart-colours-test--legend spec 0)))))
       (should (equal (cdr (assoc "A" legend)) "#000000")))))
 
+(ert-deftest financial-chart-colours-cover-empty-and-remapped-fallbacks ()
+  (let ((financial-chart-palette '("#112233")))
+    (should (equal (financial-chart-colours-pick '("#112233")) "#112233")))
+  (should (equal (financial-chart-colours--group '(:column "series.sma-7")) "series"))
+  (should (equal (financial-chart-colours-remap-fill
+                  '(:between ("sma.a" "sma.b") :color "old" :opacity 0.3) 0
+                  '((:pane 0 :id "sma.a" :label "A") (:pane 0 :id "sma.b" :label "B"))
+                  '(((0 . "sma") ("old" . "new"))))
+                 '(:between ("sma.a" "sma.b") :color "new" :opacity 0.3))))
+
 (provide 'financial-chart-eas-colours-test)
 ;;; financial-chart-eas-colours-test.el ends here

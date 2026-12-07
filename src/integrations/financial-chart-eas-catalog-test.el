@@ -281,5 +281,10 @@
                    "dmi"))
     (should (stringp (eas-json-encode (financial-chart-compose-describe))))))
 
+(ert-deftest financial-chart-studies-mix-interpolates-hex-colours ()
+  (should (equal (financial-chart-studies--mix "#000000" "#ffffff" 0.5) "#808080"))
+  (should (equal (financial-chart-studies--mix "#000000" "#ffffff" 0) "#000000"))
+  (should (equal (financial-chart-studies--mix "#000000" "#ffffff" 1) "#ffffff")))
+
 (provide 'financial-chart-eas-catalog-test)
 ;;; financial-chart-eas-catalog-test.el ends here

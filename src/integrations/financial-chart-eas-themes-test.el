@@ -79,6 +79,17 @@
       (should (equal (financial-chart-theme--ansi "brightblue") "#123abc"))
       (should (equal (financial-chart-theme--ansi "unspecified-fg") "#eeeeee")))))
 
+(ert-deftest financial-chart-theme-covers-cycle-and-nonhex-ribbon-fallbacks ()
+  (let ((financial-chart-themes '(("a" :base "b") ("b" :base "a"))))
+    (let ((err (should-error (financial-chart-theme-resolve "a")
+                             :type 'financial-chart-invalid-chart)))
+      (should (equal (plist-get (cddr err) :code) "THEME_CYCLE"))))
+  (should (equal (financial-chart-theme--colours '(:custom 7)) '(:custom 7)))
+  (let ((financial-chart-studies-ribbon-colors '("preserve")))
+    (should (equal (financial-chart-theme-call '(:palette ("not-a-hex"))
+                                               (lambda (_theme) financial-chart-studies-ribbon-colors))
+                   '("preserve")))))
+
 ;;; Compose
 
 (ert-deftest financial-chart-theme-colours-the-chart ()

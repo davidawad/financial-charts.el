@@ -72,7 +72,7 @@
 (defun financial-chart-compose--times-indexed-p (times)
   "Non-nil when TIMES has no timestamps and bars should use integer slots."
   (cl-check-type times (or null list))
-  (not (seq-some #'identity times)))
+  (not (seq-some (lambda (time) (and time t)) times)))
 
 ;; (financial-chart-compose--bars :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--bars (chart)

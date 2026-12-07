@@ -891,7 +891,8 @@ A configured timer starts automatically and refreshes while visible."
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-check-type caller (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (unless bars
-    (financial-chart--invalid nil nil "no_data" "%s: no bars to render; pass bar/v1 plists" caller)))
+    (noreturn
+     (financial-chart--invalid nil nil "no_data" "%s: no bars to render; pass bar/v1 plists" caller))))
 
 ;;;###autoload
 ;; (financial-chart-render :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number string) (or nil number string)) mixed))

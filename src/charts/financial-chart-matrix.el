@@ -24,10 +24,7 @@
 (defun financial-chart-matrix--sequence-p (value)
   "Whether VALUE is a finite list or a non-string vector."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (or (proper-list-p value)
-      (if (vectorp value)
-          (if (stringp value) (1value nil) (1value t))
-        nil)))
+  (or (proper-list-p value) (vectorp value)))
 
 ;; (financial-chart-matrix--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--validate (data)

@@ -87,6 +87,25 @@
                      ":example nil is not a readable file"))))
   (should (financial-chart-detector-lint "/missing-detector-examples")))
 
+(ert-deftest financial-chart-harness-registry-lint-varies-per-entry-checks ()
+  (let* ((base (car financial-chart-detector-registry))
+         (bad-param (copy-sequence (cdr base)))
+         (bad-variant (copy-sequence (cdr base)))
+         (bad-invariance (copy-sequence (cdr base)))
+         (financial-chart-detector-registry
+          (list base '(broken . nil)
+                (cons 'bad-param
+                      (plist-put bad-param :params '((:name weird :type unknown))))
+                (cons 'bad-variant
+                      (plist-put bad-variant :variants '(((:unknown 1) scale))))
+                (cons 'bad-invariance
+                      (plist-put bad-invariance :variants '((nil unknown)))))))
+    (let ((problems (financial-chart-detector-lint)))
+      (should (member '(bad-param . "parameter weird has no valid :type") problems))
+      (should (member '(bad-variant . ":variants (:unknown 1): bad-variant takes no parameter \"unknown\"; parameters: window, bins, value_area") problems))
+      (should (member '(bad-invariance . ":variants nil: invariance not a subset of (scale shift)") problems))
+      (should (> (length problems) 5)))))
+
 (ert-deftest financial-chart-harness-events-are-event-v1 ()
   (let ((bars (financial-chart-harness-test--bars 800)))
     (dolist (name (financial-chart-detector-names))

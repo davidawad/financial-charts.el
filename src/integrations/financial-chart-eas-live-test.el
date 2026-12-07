@@ -100,6 +100,12 @@
         (should (equal (plist-get evidence :remediation)
                        "set financial-chart-evidence-directory"))))))
 
+(ert-deftest financial-chart-live-oracle-unavailability-tracks-readable-files ()
+  (cl-letf (((symbol-function 'file-readable-p) (lambda (_) nil)))
+    (should (financial-chart-markups--oracle-unavailable-p "unreadable")))
+  (cl-letf (((symbol-function 'file-readable-p) (lambda (_) t)))
+    (should-not (financial-chart-markups--oracle-unavailable-p "readable"))))
+
 (ert-deftest financial-chart-live-summarize-a-view ()
   (let ((eas-views (make-hash-table :test 'equal)) (inhibit-message t)
         (chart (financial-chart-catalog-example "preset-swing-trader")))

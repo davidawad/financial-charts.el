@@ -233,6 +233,12 @@ The rows are the view's current data, so pushed bars are included."
 
 ;;; Doctor
 
+;; (financial-chart-markups--oracle-unavailable-p :: (function (string) mixed))
+(defun financial-chart-markups--oracle-unavailable-p (oracle-file)
+  "Return non-nil when ORACLE-FILE cannot be read."
+  (cl-check-type oracle-file string)
+  (not (file-readable-p oracle-file)))
+
 ;; (financial-chart-markups-doctor-checks :: (function () mixed))
 (defun financial-chart-markups-doctor-checks ()
   "Health rows of the markups tower: (:name :status :detail :remediation)."
@@ -247,7 +253,7 @@ The rows are the view's current data, so pushed bars are included."
                      (format "%d detectors, each cited, typed, with lag, invariance and example"
                              (length financial-chart-detector-registry)))
            :remediation (and lint "fix the entry's metadata in its financial-chart-register-detector call"))
-     (if (not (file-readable-p oracle-file))
+     (if (financial-chart-markups--oracle-unavailable-p oracle-file)
          (list :name "markups:oracle" :status 'skip :detail "no TA-Lib goldens (a package install has none)"
                :remediation "test/oracles/talib-goldens in a checkout")
        (let* ((gold (1value (eas-json-read-file oracle-file)))

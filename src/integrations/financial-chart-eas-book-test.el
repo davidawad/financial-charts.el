@@ -431,5 +431,39 @@ Each binding is (VAR SNAPSHOT . OPEN-ARGS); views are closed after."
   (financial-chart-book-test--should-code "UNKNOWN_TEMPLATE"
     (financial-chart-book-open '(:bids [[1 1]]) :template "candles")))
 
+(ert-deftest financial-chart-book-helper-aliases-rounding-and-queued-state ()
+  (should (eq (financial-chart-book--side-key 'bid) :bids))
+  (should (eq (financial-chart-book--side-key "bids") :bids))
+  (should (eq (financial-chart-book--side-key :asks) :asks))
+  (should-not (financial-chart-book--side-key "other"))
+  (should (= (financial-chart-book--decimal 1.23456789123) 1.234567891))
+  (let ((book (financial-chart-book-make '(:bids [[100 2]] :asks [[101 1]]))))
+    (financial-chart-book-test--live ((view book :flash nil))
+      (should (eq (financial-chart-book-get (eas-view-id view)) book))
+      (should-not (financial-chart-book--queued-p view))
+      (financial-chart-book-push view [(:side "bid" :price 100 :size 3)])
+      (should-not (financial-chart-book--queued-p view)))))
+
+(ert-deftest financial-chart-book-timer-callback-clears-and-checks-live-view ()
+  (financial-chart-book-test--live ((view '(:bids [[100 2]] :asks [[101 1]]) :flash 0.5))
+    (let ((eas-stream-use-timers t) callback)
+      (cl-letf (((symbol-function 'run-at-time)
+                 (lambda (_delay _repeat fn &rest _args) (setq callback fn) 'test-timer)))
+        (financial-chart-book-push view [(:side "bid" :price 100 :size 3)])
+        (should (functionp callback))
+        (setq clock 1.0)
+        (funcall callback)
+        (should-not (plist-get (financial-chart-book--live view) :timer))
+        (financial-chart-book-close view)
+        (funcall callback)
+        (should (= (hash-table-count financial-chart-book--views) 0))))))
+
+(ert-deftest financial-chart-book-open-can-show-a-titled-text-view ()
+  (let ((view (financial-chart-book-open '(:bids [[100 2]] :asks [[101 1]])
+                                         :target 'text :title "Test book" :show t)))
+    (unwind-protect
+        (should (buffer-live-p (eas-view-buffer view)))
+      (financial-chart-book-close view))))
+
 (provide 'financial-chart-eas-book-test)
 ;;; financial-chart-eas-book-test.el ends here

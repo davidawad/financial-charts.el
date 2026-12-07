@@ -348,5 +348,30 @@
                                 :readout)
                      mine)))))
 
+(ert-deftest financial-chart-readout-helper-shapes-cover-short-and-custom-fields ()
+  (should (= (financial-chart-readout--number '(:value "12.5") "value") 12.5))
+  (should-not (financial-chart-readout--number '(:value "12x") "value"))
+  (let* ((atom (financial-chart-readout--atom "Volume" "1234567" nil :number 1234567))
+         (variants (plist-get atom :variants)))
+    (should (equal (mapcar #'car (funcall (nth 1 variants))) '("V " "1234567")))
+    (should (equal (mapcar #'car (funcall (nth 2 variants))) '("V " "1.23M"))))
+  (let* ((atom (financial-chart-readout--atom "Close" "102.5" nil))
+         (shorter (funcall (nth 2 (plist-get atom :variants))))
+         (texts (mapcar #'car shorter)))
+    (should (equal texts '("C " "102.5"))))
+  (let* ((atoms (financial-chart-readout--ohlc-atoms
+                 '(:fields ["custom"]) '(:datum (:close 2 :custom "value"))))
+         (spans (plist-get (car atoms) :variants)))
+    (should (equal (mapcar #'car (car spans)) '("custom " "value"))))
+  (let* ((atoms (financial-chart-readout--book-atoms
+                 '(:fields ["custom"]) '(:datum (:custom "value"))))
+         (spans (plist-get (car atoms) :variants)))
+    (should (equal (mapcar #'car (car spans)) '("custom " "value")))))
+
+(ert-deftest financial-chart-readout-fallback-with-and-without-strip-fields ()
+  (should-not (financial-chart-readout--fallback nil))
+  (should (financial-chart-readout--fallback
+           '(:strip-fields [(:title "Close" :value 123.4)] :datum (:close 123.4 :volume 56)))))
+
 (provide 'financial-chart-eas-readout-test)
 ;;; financial-chart-eas-readout-test.el ends here

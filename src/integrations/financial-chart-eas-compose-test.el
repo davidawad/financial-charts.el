@@ -133,6 +133,39 @@
                               :params)
                    (financial-chart-compose--params ["price-hit"])))))
 
+(ert-deftest financial-chart-compose-pane-builds-its-layers ()
+  (let* ((ctx '(:xs [0 1] :x-type "quantitative" :width 80
+                :bars [(:open 1 :high 2 :low 0.5 :close 1.5)
+                       (:open 1.5 :high 2.5 :low 1 :close 2)]
+                :up "green" :down "red" :price-color "blue"))
+         (pane (financial-chart-compose--pane
+                ctx nil '(:name "direct" :height 30 :base nil :series nil :fills nil
+                          :path "/panes/0"))))
+    (should (equal (plist-get pane :name) "direct"))
+    (should (= (plist-get pane :width) 80))
+    (should (= (plist-get pane :height) 30))
+    (should (seq-find (lambda (layer) (equal (plist-get layer :name) "direct-hit"))
+                      (append (plist-get pane :layer) nil)))))
+
+(ert-deftest financial-chart-compose-readout-includes-price-and-indicator-values ()
+  (let* ((ctx '(:up "green" :down "red" :times [1000 2000]))
+         (readout (financial-chart-compose--readout
+                   ctx '(:style "line") nil '((:name "price") (:name "rsi"))
+                   [(:column :rsi :label "RSI" :color "purple" :pane 0)] []))
+         (children (append (plist-get readout :children) nil)))
+    (should (= (plist-get readout :max_lines) 1))
+    (should (equal (mapcar (lambda (c) (plist-get c :component)) children)
+                   '("text" "ohlc-readout" "indicator-values")))
+    (should (equal (plist-get (plist-get (nth 1 children) :props) :date_field) "date"))
+    (should (equal (plist-get (plist-get (nth 2 children) :props) :series)
+                   [(:field :rsi :label "RSI" :color "purple" :pane "rsi")]))
+    (let* ((with-markup (financial-chart-compose--readout ctx '(:style "line") nil
+                                                           '((:name "price")) nil
+                                                           [(:id "event" :x 1)]))
+           (components (mapcar (lambda (c) (plist-get c :component))
+                               (append (plist-get with-markup :children) nil))))
+      (should (equal components '("text" "ohlc-readout" "indicator-values" "markup-events"))))))
+
 (ert-deftest financial-chart-compose-overlays-carry-the-indicator-numbers ()
   (let* ((bars (financial-chart-compose-test--bars))
          (spec (financial-chart-compose

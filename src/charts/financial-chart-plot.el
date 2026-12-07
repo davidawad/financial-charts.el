@@ -526,7 +526,7 @@ A chart as plain data, convenient to build from parsed JSON."
 and whether that template is registered right now."
   (cl-check-type kind (or null symbol string))
   (let* ((entry (financial-chart--kind kind))
-         (shape (alist-get (plist-get entry :shape) financial-chart-shapes)))
+         (shape (alist-get (plist-get entry :shape) (1value financial-chart-shapes))))
     (list :kind kind :doc (plist-get entry :doc)
           :shape (plist-get entry :shape) :shape-doc (plist-get shape :doc)
           :example (plist-get shape :example)
@@ -731,7 +731,8 @@ Ys), so that row is the slice's Nth plotted point."
                (requested (financial-chart-plot--resolve-backend (plist-get props :backend)))
                (backend (if (and (eq requested 'svg) (not (image-type-available-p 'svg)))
                             'text requested))
-               (out (apply #'financial-chart-plot kind visible-data :backend backend render-props)))
+               (out (apply (1value #'financial-chart-plot) kind visible-data
+                           :backend backend render-props)))
     (cl-check-type base-index number)
     (when financial-chart-plot--last-inspected-point
       (message nil))
@@ -987,7 +988,7 @@ WIDTH and HEIGHT (pixels) reach rsvg-convert only."
                      (list svg-file)))
             ((or 'convert 'magick)
              (list svg-file png-file))))
-         (status (apply #'call-process (symbol-name converter) nil nil nil args)))
+         (status (apply (1value #'call-process) (symbol-name converter) nil nil nil args)))
     (unless (zerop status)
       (signal 'financial-chart-error
               (list (format "financial-chart-export-png: %s exited %s" converter status)
@@ -1065,7 +1066,7 @@ backends, and whether this frame can show SVG inline.  No I/O."
     (lambda (entry)
       (let* ((kind (car entry))
              (example (plist-get (alist-get (plist-get (cdr entry) :shape)
-                                            financial-chart-shapes)
+                                            (1value financial-chart-shapes))
                                  :example))
              (err (condition-case e
                       (progn

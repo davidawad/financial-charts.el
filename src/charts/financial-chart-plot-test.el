@@ -69,7 +69,17 @@
     (should-not (plist-get missing :template-defined))
     (should-not (equal (plist-get line :example) (plist-get payoff :example)))
     (should (equal (plist-get missing :shape-doc)
-                   (plist-get (alist-get 'series financial-chart-shapes) :doc)))))
+                   (plist-get (alist-get 'series financial-chart-shapes) :doc)))
+    (let (template-results)
+      (cl-letf (((symbol-function 'eas-template-names)
+                 (lambda () '("line"))))
+        (push (plist-get (financial-chart-describe-kind 'line) :template-defined)
+              template-results))
+      (cl-letf (((symbol-function 'eas-template-names)
+                 (lambda () '("payoff"))))
+        (push (plist-get (financial-chart-describe-kind 'line) :template-defined)
+              template-results))
+      (should (equal (nreverse template-results) '(t nil))))))
 
 ;; --- pure helpers ---------------------------------------------------------------
 
@@ -177,7 +187,12 @@
     (should (= (financial-chart-plot--index-at-point) 4))
     (setq financial-chart-plot--spec '(area ((0 10) (1 20) (2 30)) nil)
           financial-chart-plot--base-index 9)
-    (should (= (financial-chart-plot--index-at-point) 9))))
+    (should (= (financial-chart-plot--index-at-point) 9))
+    (setq financial-chart-plot--spec '(line ((0 10) (1 20)) nil)
+          financial-chart-plot--base-index 12)
+    (should (= (financial-chart-plot--index-at-point) 12))
+    (put-text-property 1 2 'eas-datum 'invalid)
+    (should-not (financial-chart-plot--index-at-point))))
 
 (ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
   (with-temp-buffer
@@ -248,6 +263,12 @@
     (unwind-protect
         (with-current-buffer buffer
           (should (string-match-p (regexp-quote financial-chart-empty-text) (buffer-string))))
+      (kill-buffer buffer)))
+  (let ((buffer (financial-chart-plot-view
+                 'sparkline nil :backend 'text :buffer "*financial-chart-empty-sparkline*")))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should-not (buffer-string)))
       (kill-buffer buffer)))
   (with-temp-buffer
     (setq financial-chart-plot--spec '(payoff ((90 1) (100 -1)) nil))
@@ -511,6 +532,9 @@
                   :refresh-interval 3600 :refresh-fn (lambda () (pop snapshots))))
     (unwind-protect
         (with-current-buffer buffer
+          (setq financial-chart-plot--refresh-enabled nil)
+          (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'visible-window)))
+            (should-not (financial-chart-plot--timer-refresh buffer)))
           (setq financial-chart-plot--refresh-enabled t)
           (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'visible-window))
                     ((symbol-function 'window-body-width) (lambda (&rest _) 80))

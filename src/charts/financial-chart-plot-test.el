@@ -171,6 +171,7 @@
   (with-temp-buffer
     (insert "x")
     (put-text-property 1 2 'eas-datum 0)
+    (goto-char (point-min))
     (setq financial-chart-plot--base-index 4)
     (setq financial-chart-plot--spec '(area ((0 10)) nil))
     (should (= (financial-chart-plot--index-at-point) 4))

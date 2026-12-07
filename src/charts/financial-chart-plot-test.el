@@ -175,6 +175,8 @@
     (goto-char 3)
     (should (= (financial-chart-plot--index-at-point) 9))
     (goto-char 2)
+    (should-not (financial-chart-plot--index-at-point))
+    (goto-char (point-max))
     (should-not (financial-chart-plot--index-at-point))))
 
 (ert-deftest financial-chart-plot-test-index-at-point-tracks-replaced-series-data ()
@@ -191,8 +193,20 @@
     (setq financial-chart-plot--spec '(line ((0 10) (1 20)) nil)
           financial-chart-plot--base-index 12)
     (should (= (financial-chart-plot--index-at-point) 12))
+    (goto-char (point-max))
+    (should-not (financial-chart-plot--index-at-point))
     (put-text-property 1 2 'eas-datum 'invalid)
+    (goto-char (point-min))
     (should-not (financial-chart-plot--index-at-point))))
+
+(ert-deftest financial-chart-plot-test-render-returns-the-accessible-point-min ()
+  (with-temp-buffer
+    (insert "outside")
+    (narrow-to-region 3 6)
+    (setq financial-chart-plot--spec '(area (1 2 3) (:backend text :title "x")))
+    (should (= (financial-chart-plot--render) 3))
+    (widen)
+    (should (string-prefix-p "out" (buffer-string)))))
 
 (ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
   (with-temp-buffer
@@ -256,6 +270,24 @@
               (should (eq (plist-get image :type) 'svg))
               (with-current-buffer buffer (should (string-match-p "\\[chart\\]" (buffer-string)))))
           (kill-buffer buffer))))))
+
+(ert-deftest financial-chart-plot-test-interactive-view-ignores-pop-result ()
+  (let ((noninteractive nil)
+        (results '(first-result second-result))
+        first second)
+    (cl-letf (((symbol-function 'pop-to-buffer)
+               (lambda (&rest _) (pop results))))
+      (setq first (financial-chart-plot-view
+                   'area '(1 2) :backend 'text :buffer "*financial-chart-pop-first*")
+            second (financial-chart-plot-view
+                    'line '(2 3) :backend 'text :buffer "*financial-chart-pop-second*")))
+    (unwind-protect
+        (progn
+          (should (buffer-live-p first))
+          (should (buffer-live-p second))
+          (should-not (eq first second)))
+      (when (buffer-live-p first) (kill-buffer first))
+      (when (buffer-live-p second) (kill-buffer second)))))
 
 (ert-deftest financial-chart-plot-test-empty-view-and-non-series-controls ()
   (let ((buffer (financial-chart-plot-view
@@ -523,6 +555,14 @@
           (should (equal (financial-chart-plot-refresh-data) '((0 15) (1 25) (2 35))))
           (should (equal (nth 1 financial-chart-plot--spec) '((0 15) (1 25) (2 35)))))
       (when (buffer-live-p buffer) (kill-buffer buffer)))))
+
+(ert-deftest financial-chart-plot-test-refresh-data-without-function-is-nil ()
+  (with-temp-buffer
+    (setq financial-chart-plot--spec '(area ((0 1)) nil))
+    (should-not (financial-chart-plot-refresh-data))
+    (setq financial-chart-plot--spec
+          '(line ((0 1)) (:refresh-fn (lambda () ((0 10))))))
+    (should (equal (financial-chart-plot-refresh-data) '((0 10))))))
 
 (ert-deftest financial-chart-plot-test-timer-refresh-returns-current-snapshot ()
   (let ((snapshots '(((0 10)) ((0 10) (1 20))))

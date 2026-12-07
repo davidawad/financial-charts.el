@@ -330,7 +330,7 @@
               (other-unknown :shape series :template "missing-b" :doc "broken-b")))
            (errors (mapcar (lambda (row) (plist-get row :detail))
                            (financial-chart-plot-doctor-checks))))
-      (should (= (length errors) 2))
+      (should (= (length errors) 3))
       (should-not (equal (car errors) (cadr errors))))))
 
 (ert-deftest financial-chart-plot-test-export-png-uses-the-converter ()
@@ -508,11 +508,13 @@
   (with-temp-buffer
     (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn not-a-function
                                                       :refresh-interval 10)))
-    (should-not (financial-chart-plot-toggle-refresh))
+    (should (equal (financial-chart-plot-toggle-refresh)
+                   "No live refresh function and positive interval configured"))
     (should-not financial-chart-plot--refresh-enabled)
     (setq financial-chart-plot--spec '(area (1 2) (:refresh-fn ignore
                                                       :refresh-interval 0)))
-    (should-not (financial-chart-plot-toggle-refresh))
+    (should (equal (financial-chart-plot-toggle-refresh)
+                   "No live refresh function and positive interval configured"))
     (should-not financial-chart-plot--refresh-enabled)))
 
 (ert-deftest financial-chart-plot-test-demo-renders-every-kind ()

@@ -121,6 +121,16 @@ FRAMES and DELTAS are passed through."
   (cl-check-type templates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (financial-chart-book-bench--run levels backends templates frames deltas))
+
+;; (financial-chart-book-bench--run :: (function ((or nil number (list mixed) (vector mixed) record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-book-bench--run (levels backends templates frames deltas)
+  "Run the benchmark matrix after `financial-chart-book-bench' applies defaults."
+  (cl-check-type levels (or null number list vector record))
+  (cl-check-type backends (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type templates (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type frames (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type deltas (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-loop for n in levels
            nconc (cl-loop for backend in backends
                           nconc (cl-loop for template in templates

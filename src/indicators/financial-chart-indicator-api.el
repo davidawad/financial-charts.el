@@ -34,9 +34,10 @@ Re-registering NAME replaces its earlier entry.  Return the entry."
   (cl-check-type name (or null string symbol))
   (cl-check-type function (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type metadata (or null list hash-table vector string symbol))
-  (unless (and (symbolp name) (functionp function) (zerop (% (length metadata) 2)))
-    (signal 'financial-chart-invalid-indicator
-            (list "register needs a symbol, function, and keyword plist" :name name)))
+  (1value
+   (unless (and (symbolp name) (functionp function) (zerop (% (length metadata) 2)))
+     (signal 'financial-chart-invalid-indicator
+             (list "register needs a symbol, function, and keyword plist" :name name))))
   (let ((entry (append (list name :fn function) metadata)))
     (setq financial-chart-indicator-registry
           (cons entry (assq-delete-all name financial-chart-indicator-registry)))
@@ -45,11 +46,21 @@ Re-registering NAME replaces its earlier entry.  Return the entry."
 ;; (financial-chart-list-indicators :: (function () mixed))
 (defun financial-chart-list-indicators ()
   "Return registered indicator metadata without implementation functions."
-  (mapcar (lambda (entry)
-            (append (list :name (car entry))
-                    (cl-loop for (key value) on (cdr entry) by #'cddr
-                             unless (eq key :fn) append (list key value))))
+  (mapcar #'financial-chart--indicator-public-entry
           (reverse financial-chart-indicator-registry)))
+
+;; (financial-chart--indicator-public-entry :: (function ((or nil (list mixed))) (or nil (list mixed))))
+(defun financial-chart--indicator-public-entry (entry)
+  "Return public metadata for registered indicator ENTRY."
+  (cl-check-type entry (or null list))
+  (let ((pairs (cdr entry)) metadata)
+    (while pairs
+      (let ((key (pop pairs))
+            (value (pop pairs)))
+        (if (eq key :fn)
+            nil
+          (setq metadata (append metadata (list key value))))))
+    (append (list :name (car entry)) metadata)))
 
 ;; (financial-chart-normalize-indicator-series :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-normalize-indicator-series (series)
@@ -65,31 +76,33 @@ This function performs shape validation only, not financial semantics."
   (let* ((name (plist-get series :name))
          (values (plist-get series :values))
          (timestamps (plist-get series :timestamps)))
-    (unless (and (listp series) (keywordp (car series))
-                 (or (symbolp name) (stringp name))
-                 (or (listp values) (vectorp values))
-                 (not (stringp values)))
-      (signal 'financial-chart-invalid-indicator
-              (list "series needs :name and a numeric :values list or vector"
-                    :code "invalid_series" :index nil :field (if (or (symbolp name) (stringp name)) "values" "name")
-                    :name name)))
+    (1value
+     (unless (and (listp series) (keywordp (car series))
+                  (or (symbolp name) (stringp name))
+                  (or (listp values) (vectorp values)))
+      (1value (signal 'financial-chart-invalid-indicator
+                      (list "series needs :name and a numeric :values list or vector"
+                            :code "invalid_series" :index nil :field (if (or (symbolp name) (stringp name)) "values" "name")
+                            :name name)))))
     (setq values (append values nil))
-    (when-let* ((bad (cl-position-if-not (lambda (value) (or (null value) (numberp value))) values)))
-      (signal 'financial-chart-invalid-indicator
-              (list (format "series %s value %d must be a number or nil, got %S" name bad (nth bad values))
-                    :code "not_a_number" :index bad :field "values" :name name)))
+    (1value
+     (when-let* ((bad (cl-position-if-not (lambda (value) (or (null value) (numberp value))) values)))
+       (1value (signal 'financial-chart-invalid-indicator
+                       (list (format "series %s value %d must be a number or nil, got %S" name bad (nth bad values))
+                             :code "not_a_number" :index bad :field "values" :name name)))))
     (when timestamps
-      (unless (and (or (listp timestamps) (vectorp timestamps))
-                   (not (stringp timestamps))
-                   (= (length timestamps) (length values)))
-        (signal 'financial-chart-invalid-indicator
-                (list (format "series %s timestamps must be a list with one entry per value" name)
-                      :code "indicator_length" :index nil :field "timestamps" :name name)))
-      (when-let* ((bad (cl-position-if-not (lambda (time) (or (null time) (numberp time)))
-                                           (append timestamps nil))))
-        (signal 'financial-chart-invalid-indicator
-                (list (format "series %s timestamp %d must be epoch milliseconds or nil" name bad)
-                      :code "not_a_number" :index bad :field "timestamps" :name name))))
+      (1value
+       (unless (and (or (listp timestamps) (vectorp timestamps))
+                    (= (length timestamps) (length values)))
+         (1value (signal 'financial-chart-invalid-indicator
+                         (list (format "series %s timestamps must be a list with one entry per value" name)
+                               :code "indicator_length" :index nil :field "timestamps" :name name)))))
+      (1value
+       (when-let* ((bad (cl-position-if-not (lambda (time) (or (null time) (numberp time)))
+                                            (append timestamps nil))))
+         (1value (signal 'financial-chart-invalid-indicator
+                         (list (format "series %s timestamp %d must be epoch milliseconds or nil" name bad)
+                               :code "not_a_number" :index bad :field "timestamps" :name name))))))
     (let ((normalized (copy-sequence series)))
       (setq normalized (plist-put normalized :schema 'indicator-series/v1))
       (setq normalized (plist-put normalized :values values))
@@ -176,8 +189,8 @@ missing data.  Computation is local and synchronous."
   (let* ((entry (assq name financial-chart-indicator-registry))
          (function (plist-get (cdr entry) :fn)))
     (unless entry
-      (signal 'financial-chart-invalid-indicator
-              (list (format "unknown indicator `%s'" name) :name name)))
+      (1value (signal 'financial-chart-invalid-indicator
+                      (list (format "unknown indicator `%s'" name) :name name))))
     (let* ((raw (apply function bars parameters))
            (outputs (if (and (listp raw) (financial-chart--indicator-output-p
                                            (car raw)))
@@ -194,9 +207,9 @@ missing data.  Computation is local and synchronous."
                                          (format "%s" output-name)))
                        (values (plist-get output :values)))
                   (unless (= (length values) (length bars))
-                    (signal 'financial-chart-invalid-indicator
-                            (list "computed values must align with input bars"
-                                  :name output-name)))
+                    (1value (signal 'financial-chart-invalid-indicator
+                                    (list "computed values must align with input bars"
+                                          :name output-name))))
                   (financial-chart-normalize-indicator-series
                    (append (list :name output-name
                                  :label output-label

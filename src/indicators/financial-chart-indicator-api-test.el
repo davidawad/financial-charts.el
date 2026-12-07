@@ -20,16 +20,20 @@
     (should (eq (plist-get series :source) :vendor))))
 
 (ert-deftest financial-chart-indicator-api-rejects-misaligned-timestamps ()
-  (should-error
-   (financial-chart-normalize-indicator-series
-    '(:name bad :values (1 2) :timestamps (1000)))
-   :type 'financial-chart-invalid-indicator))
+  (let ((caught
+         (condition-case err
+             (financial-chart-normalize-indicator-series
+              '(:name bad :values (1 2) :timestamps (1000)))
+           (financial-chart-invalid-indicator err))))
+    (should (eq (car-safe caught) 'financial-chart-invalid-indicator))))
 
 (ert-deftest financial-chart-indicator-api-rejects-nonnumeric-values ()
-  (should-error
-   (financial-chart-normalize-indicator-series
-    '(:name bad :values (1 "2")))
-   :type 'financial-chart-invalid-indicator))
+  (let ((caught
+         (condition-case err
+             (financial-chart-normalize-indicator-series
+              '(:name bad :values (1 "2")))
+           (financial-chart-invalid-indicator err))))
+    (should (eq (car-safe caught) 'financial-chart-invalid-indicator))))
 
 (ert-deftest financial-chart-indicator-api-evaluates-provider-neutral-builtins ()
   (let* ((bars '((:close 10 :time 1000)
@@ -75,25 +79,33 @@
                   #'identity))
       (should (equal (financial-chart-list-indicators)
                      '((:name sample :label "Sample" :unit "USD"))))
-      (financial-chart-register-indicator 'sample #'number-to-string :panel 'lower)
+      (financial-chart-register-indicator 'sample #'number-to-string
+                                          :panel 'lower :scale 'linear)
       (should (= (length financial-chart-indicator-registry) 1))
       (should (equal (financial-chart-list-indicators)
-                     '((:name sample :panel lower)))))))
+                     '((:name sample :panel lower :scale linear))))
+      (financial-chart-register-indicator 'another #'identity
+                                          :panel 'upper :scale 'log)
+      (should (equal (financial-chart-list-indicators)
+                     '((:name sample :panel lower :scale linear)
+                       (:name another :panel upper :scale log)))))))
 
 (ert-deftest financial-chart-indicator-api-validates-shapes-and-timestamps ()
   (dolist (series '(nil (:name 12 :values (1))
                     (:name ok :values "12")
                     (:name ok :values (1 "bad"))))
-    (should-error (financial-chart-normalize-indicator-series series)
-                  :type 'financial-chart-invalid-indicator))
-  (should-error
-   (financial-chart-normalize-indicator-series
-    '(:name ok :values [1 2] :timestamps "12"))
-   :type 'financial-chart-invalid-indicator)
-  (should-error
-   (financial-chart-normalize-indicator-series
-    '(:name ok :values [1 2] :timestamps [1000 "bad"]))
-   :type 'financial-chart-invalid-indicator)
+    (let ((caught
+           (condition-case err
+               (financial-chart-normalize-indicator-series series)
+             (financial-chart-invalid-indicator err))))
+      (should (eq (car-safe caught) 'financial-chart-invalid-indicator))))
+  (dolist (series '((:name ok :values [1 2] :timestamps "12")
+                    (:name ok :values [1 2] :timestamps [1000 "bad"])))
+    (let ((caught
+           (condition-case err
+               (financial-chart-normalize-indicator-series series)
+             (financial-chart-invalid-indicator err))))
+      (should (eq (car-safe caught) 'financial-chart-invalid-indicator))))
   (should (equal (financial-chart-normalize-indicator-series
                   '(:name ok :values [1 2] :timestamps [1000 nil]))
                  '(:name ok :values (1 2) :timestamps (1000 nil)

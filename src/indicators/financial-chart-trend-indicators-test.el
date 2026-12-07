@@ -19,7 +19,8 @@
                  :values)))
     (should (equal (car values) nil))
     (should (< (abs (- (nth 1 values) (/ 5.0 3))) 1e-12))
-    (should (< (abs (- (nth 4 values) (/ 14.0 3))) 1e-12))))
+    (should (< (abs (- (nth 4 values) (/ 14.0 3))) 1e-12)))
+  (should (= (financial-chart-trend--positive-period nil 7 "WMA") 7)))
 
 (ert-deftest financial-chart-trend-dema-hand-vector ()
   (should (equal (plist-get
@@ -51,7 +52,10 @@
     (should (equal (car values) nil))
     (should (equal (cadr values) nil))
     (should (= (nth 2 values) 3.0))
-    (should (< (abs (- (nth 3 values) 3.4444444444444446)) 1e-12))))
+    (should (< (abs (- (nth 3 values) 3.4444444444444446)) 1e-12)))
+  (should (equal (financial-chart-trend-kama
+                  (financial-chart-trend-test--bars '(1 2 nil 3 4 5)) 2)
+                 '(nil nil nil nil nil 5))))
 
 (ert-deftest financial-chart-trend-ema-based-indicators-recover-after-gap ()
   (should (equal (plist-get

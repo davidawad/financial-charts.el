@@ -18,7 +18,9 @@
                  '(nil nil 5 6 5)))
   (should (equal (financial-chart-momentum
                   '((:close 0) (:close 2) (:close 4)) 1)
-                 '(nil 2 2))))
+                 '(nil 2 2)))
+  (should-error (financial-chart-momentum financial-chart-momentum-test--bars 0)
+                :type 'financial-chart-invalid-indicator))
 
 (ert-deftest financial-chart-momentum-roc-handles-zero-and-missing-reference ()
   (should (equal (financial-chart-rate-of-change

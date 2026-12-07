@@ -67,5 +67,15 @@
     (should (equal (plist-get (car outputs) :timestamps)
                    '(1000 2000 3000 4000)))))
 
+(ert-deftest financial-chart-volatility-rejects-invalid-windows-and-widths ()
+  (should-error (financial-chart-atr financial-chart-volatility-test--bars 0)
+                :type 'args-out-of-range)
+  (should-error (financial-chart-bollinger-bands
+                 financial-chart-volatility-test--bars 2 -1)
+                :type 'args-out-of-range)
+  (should-error (financial-chart-keltner-channels
+                 financial-chart-volatility-test--bars 2 2 -1)
+                :type 'args-out-of-range))
+
 (provide 'financial-chart-volatility-test)
 ;;; financial-chart-volatility-test.el ends here

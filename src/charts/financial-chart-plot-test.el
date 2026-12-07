@@ -113,20 +113,40 @@
 
 (ert-deftest financial-chart-plot-test-fit-props-and-empty-visible-window ()
   (with-temp-buffer
-    (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'fake-window))
-              ((symbol-function 'window-body-width)
-               (lambda (_window &optional pixelwise) (if pixelwise 900 90)))
-              ((symbol-function 'window-body-height) (lambda (&rest _) 20)))
-      (let ((props (financial-chart-plot--fit-props '(:width 33))))
-        (should (= 33 (plist-get props :width)))
-        (should (= 14 (plist-get props :height)))
-        (should (= 900 (plist-get props :pixel-width))))
-      (let* ((financial-chart-plot-width 47)
-             (props (financial-chart-plot--fit-props nil)))
-        (should (= 47 (plist-get props :width)))
-        (should (= 14 (plist-get props :height)))
-        (should (= 900 (plist-get props :pixel-width)))))
+    (let ((window-width 90))
+      (cl-letf (((symbol-function 'get-buffer-window) (lambda (&rest _) 'fake-window))
+                ((symbol-function 'window-body-width)
+                 (lambda (_window &optional pixelwise) (if pixelwise (* window-width 10) window-width)))
+                ((symbol-function 'window-body-height) (lambda (&rest _) 20)))
+        (let ((props (financial-chart-plot--fit-props '(:width 33))))
+          (should (= 33 (plist-get props :width)))
+          (should (= 14 (plist-get props :height)))
+          (should (= 900 (plist-get props :pixel-width))))
+        (let* ((financial-chart-plot-width 47)
+               (props (financial-chart-plot--fit-props nil)))
+          (should (= 47 (plist-get props :width)))
+          (should (= 14 (plist-get props :height)))
+          (should (= 900 (plist-get props :pixel-width))))
+        (setq window-width 120)
+        (let ((props (financial-chart-plot--fit-props nil)))
+          (should (= 110 (plist-get props :width)))
+          (should (= 14 (plist-get props :height)))
+          (should (= 1200 (plist-get props :pixel-width))))))
     (should (equal '(0 . 0) (financial-chart-plot--visible-window 0)))))
+
+(ert-deftest financial-chart-plot-test-index-at-point-maps-visible-row-and-empty-point ()
+  (with-temp-buffer
+    (insert "a b")
+    (setq financial-chart-plot--spec '(area ((0 10) (1 20) (2 30)) nil)
+          financial-chart-plot--base-index 7)
+    (put-text-property 1 2 'eas-datum 0)
+    (put-text-property 3 4 'eas-datum 2)
+    (goto-char 1)
+    (should (= (financial-chart-plot--index-at-point) 7))
+    (goto-char 3)
+    (should (= (financial-chart-plot--index-at-point) 9))
+    (goto-char 2)
+    (should-not (financial-chart-plot--index-at-point))))
 
 (ert-deftest financial-chart-plot-test-inspection-clears-and-svg-image-inserts ()
   (with-temp-buffer
@@ -409,6 +429,21 @@
       (when (buffer-live-p buffer)
         (kill-buffer buffer)))
     (should-not (memq timer timer-list))))
+
+(ert-deftest financial-chart-plot-test-refresh-data-returns-each-new-snapshot ()
+  (let ((snapshots '(((0 10) (1 20)) ((0 15) (1 25) (2 35))))
+        buffer)
+    (setq buffer (financial-chart-plot-view
+                  'area '((0 1)) :backend 'text :width 30 :height 6
+                  :buffer "*financial-chart-refresh-snapshots*"
+                  :refresh-fn (lambda () (pop snapshots))))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should (equal (financial-chart-plot-refresh-data) '((0 10) (1 20))))
+          (should (equal (nth 1 financial-chart-plot--spec) '((0 10) (1 20))))
+          (should (equal (financial-chart-plot-refresh-data) '((0 15) (1 25) (2 35))))
+          (should (equal (nth 1 financial-chart-plot--spec) '((0 15) (1 25) (2 35)))))
+      (when (buffer-live-p buffer) (kill-buffer buffer)))))
 
 (ert-deftest financial-chart-plot-test-dead-refresh-buffer-is-ignored-and-check-status-varies ()
   (let ((calls 0)

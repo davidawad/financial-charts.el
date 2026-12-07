@@ -738,19 +738,19 @@ Ys), so that row is the slice's Nth plotted point."
     (setq financial-chart-plot--last-inspected-point nil)
     (set 'financial-chart-plot--base-index base-index)
     (let ((inhibit-read-only t))
-      (erase-buffer)
+      (1value (erase-buffer))
       (when-let* ((title (plist-get props :title)))
-        (insert (propertize title 'face 'bold) "\n\n"))
+        (1value (insert (propertize title 'face 'bold) "\n\n")))
       (when (and (not (eq backend requested)) (eq backend 'text))
-        (insert (propertize "(this Emacs cannot display SVG; showing text)\n"
-                            'face 'financial-chart-dim)))
+        (1value (insert (propertize "(this Emacs cannot display SVG; showing text)\n"
+                                    'face 'financial-chart-dim))))
       (cond
        ((or (null out) (equal out ""))
-        (insert (propertize financial-chart-empty-text 'face 'financial-chart-dim)))
+        (1value (insert (propertize financial-chart-empty-text 'face 'financial-chart-dim))))
        ((eq backend 'svg)
-        (insert-image (create-image out 'svg t :ascent 'center) "[chart]"))
-       (t (insert out)))
-      (goto-char (point-min)))))
+        (1value (insert-image (create-image out 'svg t :ascent 'center) "[chart]")))
+       (t (1value (insert out))))
+      (1value (goto-char (point-min))))))
 
 ;; (financial-chart-plot-refresh :: (function () mixed))
 (defun financial-chart-plot-refresh ()

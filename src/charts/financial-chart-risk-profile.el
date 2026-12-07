@@ -58,9 +58,9 @@
 (defun financial-chart-risk-profile--days (date)
   "Absolute day number of ISO DATE string \"YYYY-MM-DD\"."
   (cl-check-type date (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (unless (and (stringp date)
-               (string-match "\\`\\([0-9]\\{4\\}\\)-\\([0-9]\\{2\\}\\)-\\([0-9]\\{2\\}\\)\\'" date))
-    (signal 'wrong-type-argument (list 'iso-date date)))
+  (unless (1value (and (stringp date)
+                       (1value (string-match "\\`\\([0-9]\\{4\\}\\)-\\([0-9]\\{2\\}\\)-\\([0-9]\\{2\\}\\)\\'" date))))
+    (1value (signal 'wrong-type-argument (list 'iso-date date))))
   (calendar-absolute-from-gregorian
    (list (string-to-number (match-string 2 date))
          (string-to-number (match-string 3 date))

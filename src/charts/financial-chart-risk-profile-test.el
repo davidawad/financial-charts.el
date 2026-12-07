@@ -330,5 +330,94 @@
     (should (string-match-p "#facc15" svg))
     (should (string-match-p "T\\+3" text))))
 
+(ert-deftest financial-chart-risk-profile-tail-and-degenerate-pricing-cases ()
+  ;; Check both asymptotic branches of the rational normal-CDF approximation.
+  (should (= 0.0 (financial-chart-risk-profile-norm-cdf -38.0)))
+  (should (= 1.0 (financial-chart-risk-profile-norm-cdf 38.0)))
+  (should (< (financial-chart-risk-profile-norm-cdf -8.0) 1e-14))
+  (should (> (financial-chart-risk-profile-norm-cdf 8.0) (- 1.0 1e-14)))
+  ;; Zero time, zero volatility, and zero spot each reduce to intrinsic value.
+  (should (= 5.0 (financial-chart-risk-profile-bs-price 'put 95 100 0.05 0.0 0.3 0.0)))
+  (should (= (financial-chart-risk-profile-intrinsic 'put 95 100 0.05 0.0 1.0)
+             (financial-chart-risk-profile-bs-price 'put 95 100 0.05 0.0 0.0 1.0)))
+  (should (= 0.0 (financial-chart-risk-profile-bs-price 'call 0 100 0.05 0.0 0.3 1.0))))
+
+(ert-deftest financial-chart-risk-profile-day-number-varies-by-date ()
+  (should (= (calendar-absolute-from-gregorian '(12 31 1999))
+             (financial-chart-risk-profile--days "1999-12-31")))
+  (should (= (calendar-absolute-from-gregorian '(1 1 2001))
+             (financial-chart-risk-profile--days "2001-01-01")))
+  (should-error (financial-chart-risk-profile--days "no-date"))
+  (should-error (financial-chart-risk-profile--days "2026/11/09")))
+
+(ert-deftest financial-chart-risk-profile-position-validation-edge-cases ()
+  (let ((pos '(:spot 100 :date "2026-11-02"
+               :legs ((:type call :side long :qty 1 :strike 100
+                       :expiry "2026-12-18" :price 2 :iv 0.3)))))
+    (should (financial-chart-risk-profile-test--close
+             85.0 (car (financial-chart-risk-profile-range pos))))
+    (should (financial-chart-risk-profile-test--close
+             115.0 (cadr (financial-chart-risk-profile-range pos))))
+    (should (equal "2026-12-18" (financial-chart-risk-profile-expiry-date pos)))
+    (should (equal "2026-11-02"
+                   (financial-chart-risk-profile-expiry-date
+                    '(:date "2026-11-02" :legs ((:type stock :side long :qty 1))))))
+    (should (equal "not_a_number"
+                   (plist-get (financial-chart-check
+                               'risk-profile (plist-put (copy-sequence pos) :rate "fast"))
+                              :code)))
+    (should (equal "not_a_number"
+                   (plist-get (financial-chart-check
+                               'risk-profile (plist-put (copy-sequence pos) :dividend-yield "fast"))
+                              :code)))
+    (should (eq t (financial-chart-check
+                   'risk-profile
+                   (plist-put (copy-sequence pos) :legs
+                              '((:type stock :side long :qty 1))))))
+    (should (equal "not_positive"
+                   (plist-get (financial-chart-check
+                               'risk-profile
+                               (plist-put (copy-sequence pos) :legs
+                                          '((:type call :side long :qty 1 :strike 0
+                                             :expiry "2026-12-18" :price 1))))
+                              :code)))
+    (should (equal "not_a_number"
+                   (plist-get (financial-chart-check
+                               'risk-profile
+                               (plist-put (copy-sequence pos) :legs
+                                          '((:type call :side long :qty 1 :strike 100
+                                             :expiry "2026-12-18" :price -1))))
+                              :code)))
+    (should (equal "not_a_number"
+                   (plist-get (financial-chart-check
+                               'risk-profile
+                               (plist-put (copy-sequence pos) :legs
+                                          '((:type call :side long :qty 1 :strike 100
+                                             :expiry "2026-12-18" :iv 0))))
+                              :code)))))
+
+(ert-deftest financial-chart-risk-profile-leg-errors-and-json-round-trip ()
+  (let ((base '(:spot 100 :date "2026-11-02" :legs nil)))
+    (should-error (financial-chart-risk-profile--validate '(:spot)))
+    (dolist (case '(((:type) "not_a_plist")
+                    ((:type future :side long :qty 1) "invalid_type")
+                    ((:type call :side sideways :qty 1) "invalid_side")
+                    ((:type stock :side long :qty 0) "not_positive")))
+      (let* ((position (plist-put (copy-sequence base) :legs (list (car case))))
+             (result (financial-chart-check 'risk-profile position)))
+        (should (equal (cadr case) (plist-get result :code)))))
+    (should (eq 'call (financial-chart-risk-profile--sym 'call)))
+    (should (eq 'call (financial-chart-risk-profile--sym "call")))
+    (let* ((position '(:spot 100 :date "2026-11-02" :rate 0.04
+                       :dividend-yield 0.01 :range (80 120) :dates ("2026-11-03")
+                       :legs ((:type call :side long :qty 1 :strike 100
+                               :expiry "2026-12-18" :price 2 :iv 0.3))))
+           (json (financial-chart-risk-profile--to-json position)))
+      (should (= 0.01 (alist-get 'dividend_yield json)))
+      (should (equal [80 120] (alist-get 'range json)))
+      (should (equal ["2026-11-03"] (alist-get 'dates json)))
+      (should (equal "call"
+                     (alist-get 'type (aref (alist-get 'legs json) 0)))))))
+
 (provide 'financial-chart-risk-profile-test)
 ;;; financial-chart-risk-profile-test.el ends here

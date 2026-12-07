@@ -163,11 +163,11 @@ METADATA keys:
   (cl-check-type name (or null string symbol))
   (cl-check-type path (or null string))
   (or (and (or (symbolp name) (stringp name)) (financial-chart-detector name))
-      (let ((close (financial-chart-detector--did-you-mean name (financial-chart-detector-names))))
-        (1value (financial-chart-detection-fail path "UNKNOWN_DETECTOR" "Unknown detector %S%s" name
-                                        (if close (format "; did you mean %s?" (string-join close ", "))
-                                          (format "; detectors: %s"
-                                                          (string-join (financial-chart-detector-names) ", "))))))))
+      (1value (let ((close (financial-chart-detector--did-you-mean name (financial-chart-detector-names))))
+                (1value (financial-chart-detection-fail path "UNKNOWN_DETECTOR" "Unknown detector %S%s" name
+                                                        (if close (format "; did you mean %s?" (string-join close ", "))
+                                                          (format "; detectors: %s"
+                                                                  (string-join (financial-chart-detector-names) ", ")))))))))
 
 ;;; Parameters
 
@@ -208,12 +208,12 @@ declaration order.  PATH locates PARAMS for errors (default /params)."
     (cl-loop for (k _) on params by #'cddr
              for key = (substring (symbol-name k) 1)
              unless (member key known)
-             do (let ((close (financial-chart-detector--did-you-mean key known)))
-                  (financial-chart-detection-fail (format "%s/%s" path key) "INVALID_PARAM"
+             do (1value (let ((close (financial-chart-detector--did-you-mean key known)))
+                  (1value (financial-chart-detection-fail (format "%s/%s" path key) "INVALID_PARAM"
                                                   "%s takes no parameter %S%s" name key
                                                   (if close (format "; did you mean %s?" (string-join close ", "))
                                                     (format "; parameters: %s"
-                                                            (if known (string-join known ", ") "none"))))))
+                                                            (if known (string-join known ", ") "none"))))))))
     (cl-loop for spec in specs
              for key = (intern (concat ":" (symbol-name (plist-get spec :name))))
              for given = (plist-member params key)

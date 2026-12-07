@@ -171,6 +171,25 @@ A NAME.json here shadows the package's preset of that name."
         (if pos (setf (nth pos out) e) (setq out (append out (list e))))))
     (vconcat out)))
 
+;; (financial-chart-presets--merge-value :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-presets--merge-value (key old value)
+  "Merge VALUE for KEY with OLD using preset merge laws."
+  (cl-check-type key (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type old (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type value (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cond ((and (eq key :theme) (stringp old)
+              (financial-chart-presets--object-p value))
+         ;; An object theme over a named one keeps it as base.
+         (if (plist-get value :base) value (append value (list :base old))))
+        ((and (memq key financial-chart-presets--list-keys)
+              (or (vectorp value) (null value)
+                  (and (consp value) (not (keywordp (car value))))))
+         (financial-chart-presets--append key old value))
+        ((and (financial-chart-presets--object-p value)
+              (or (null old) (financial-chart-presets--object-p old)))
+         (financial-chart-presets--merge old value))
+        (t value)))
+
 ;; (financial-chart-presets--merge :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--merge (base over)
   "OVER merged onto BASE by the merge laws (see the commentary)."
@@ -180,18 +199,7 @@ A NAME.json here shadows the package's preset of that name."
     (cl-loop for (k v) on over by #'cddr
              unless (memq k financial-chart-presets--meta-keys)
              do (let ((old (plist-get out k)))
-                  (setq out (plist-put out k
-                                       (cond ((and (eq k :theme) (stringp old)
-                                                   (financial-chart-presets--object-p v))
-                                              ;; An object theme over a named one keeps it as base.
-                                              (if (plist-get v :base) v (append v (list :base old))))
-                                             ((and (memq k financial-chart-presets--list-keys)
-                                                   (or (vectorp v) (null v) (and (consp v) (not (keywordp (car v))))))
-                                              (financial-chart-presets--append k old v))
-                                             ((and (financial-chart-presets--object-p v)
-                                                   (or (null old) (financial-chart-presets--object-p old)))
-                                              (financial-chart-presets--merge old v))
-                                             (t v))))))
+                  (setq out (plist-put out k (financial-chart-presets--merge-value k old v)))))
     out))
 
 ;; (financial-chart-presets--tag :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
@@ -250,6 +258,12 @@ expanded; TAG non-nil sets each entry's origin."
                      acc (financial-chart-presets--resolve (car p) (cdr p) inline (cons name seen) tag)))
                   under :initial-value nil)
        (if tag (financial-chart-presets--tag fragment (concat "preset:" name)) fragment)))))
+
+;; (financial-chart-presets--lint-get :: (function ((or nil string symbol)) mixed))
+(defun financial-chart-presets--lint-get (name)
+  "Return preset NAME or its lookup error for `financial-chart-presets-lint'."
+  (cl-check-type name (or null string symbol))
+  (condition-case err (financial-chart-preset-get name) (error err)))
 
 ;; (financial-chart-presets--apply :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-presets--apply (chart tag)
@@ -318,7 +332,7 @@ or \"chart\".  Pure; the result composes like CHART."
   "Problems with the preset files as (NAME . MESSAGE), empty when clean.
 Each is preset/v1 naming its file, has a \"doc\" and expands."
   (cl-loop for name in (financial-chart-presets-list)
-           for p = (condition-case err (financial-chart-preset-get name) (error err))
+           for p = (financial-chart-presets--lint-get name)
            append
            (delq nil
                  (list (unless (equal (and (financial-chart-presets--object-p p) (plist-get p :preset/v1)) name)

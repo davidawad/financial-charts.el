@@ -261,22 +261,70 @@
     (should (equal (plist-get (car series) :origin) "preset:unit"))
     (should (equal (plist-get (car studies) :study) "rsi"))
     (should (equal (aref (plist-get tagged :custom) 0) 1)))
+  (should (equal (financial-chart-presets--tag '(:series ("sma" 1)) "preset:unit")
+                 '(:series [(:indicator "sma" :origin "preset:unit") nil])))
   (should (equal (plist-get (financial-chart-presets--merge
                              '(:theme "dark") '(:theme (:color "blue"))) :theme)
                  '(:color "blue" :base "dark")))
+  (should (equal (plist-get (financial-chart-presets--merge
+                             '(:theme "dark") '(:theme (:base "light" :color "blue"))) :theme)
+                 '(:base "light" :color "blue")))
+  (should (equal (plist-get (financial-chart-presets--merge
+                             '(:series ["sma"]) '(:series ["rsi"])) :series)
+                 '["sma" "rsi"]))
+  (should (equal (financial-chart-presets--merge-value :series nil '("rsi")) ["rsi"]))
+  (should (equal (financial-chart-presets--merge-value :series nil nil) []))
+  (should (equal (financial-chart-presets--merge-value :price nil '(:title "blue"))
+                 '(:title "blue")))
+  (should (equal (financial-chart-presets--merge-value :price "plain" '(:title "blue"))
+                 '(:title "blue")))
+  (should (equal (financial-chart-presets--merge-value :custom nil "plain") "plain"))
+  (should-error (financial-chart-presets--resolve
+                 "missing" "/preset" '(:known (:price (:series []))) nil nil)
+                :type 'financial-chart-invalid-chart)
+  (should-error (financial-chart-presets--resolve
+                 "broken" "/preset" '(:broken "not-an-object") nil nil)
+                :type 'financial-chart-invalid-chart)
+  (should-error (financial-chart-presets--resolve
+                 "loop" "/preset" '(:loop (:preset "loop")) nil nil)
+                :type 'financial-chart-invalid-chart)
+  (should (equal (financial-chart-presets--append
+                  :series [(:indicator "sma" :params [5] :label "old")]
+                  [(:indicator "sma" :params [5] :label "new")])
+                 '[(:indicator "sma" :params [5] :label "new")]))
   (should-error (financial-chart-presets--apply '(:presets []) nil)
                 :type 'financial-chart-invalid-chart))
 
-(ert-deftest financial-chart-presets-lint-reports-an-invalid-file-fragment ()
+(ert-deftest financial-chart-presets-lint-reports-invalid-file-fragments ()
   (let ((dir (make-temp-file "financial-chart-presets-lint" t)))
     (unwind-protect
         (let ((financial-chart-preset-directories nil)
               (financial-chart-presets-directory dir))
           (with-temp-file (expand-file-name "broken.json" dir)
             (insert "{\"preset/v1\":\"broken\",\"doc\":\"test\",\"preset\":\"missing\"}"))
-          (should (cl-some (lambda (entry) (equal (car entry) "broken"))
-                           (financial-chart-presets-lint))))
+          (with-temp-file (expand-file-name "incomplete.json" dir)
+            (insert "{\"preset/v1\":\"different\",\"doc\":2,\"price\":{}}"))
+          (let ((problems (financial-chart-presets-lint)))
+            (should (cl-some (lambda (entry) (equal (car entry) "broken")) problems))
+            (should (member '("incomplete" . "\"preset/v1\" does not name the file") problems))
+            (should (member '("incomplete" . "no \"doc\"") problems))))
       (delete-directory dir t))))
+
+(ert-deftest financial-chart-presets-describe-and-expand-verb-return-chart-v1 ()
+  (let* ((description (financial-chart-presets-describe))
+         (ok (financial-chart-expand-verb '(:preset "trend")))
+         (bad (financial-chart-expand-verb '(:presets []))))
+    (should (vectorp (plist-get description :presets)))
+    (should (equal (list (plist-get ok :contract) (plist-get ok :ok)) '("chart/v1" t)))
+    (should (equal (list (plist-get bad :contract) (plist-get bad :ok)) '("chart/v1" :false)))
+    (should (plist-get bad :reason))))
+
+(ert-deftest financial-chart-presets-lint-get-keeps-lookup-errors-as-data ()
+  (cl-letf (((symbol-function 'financial-chart-preset-get)
+             (lambda (_name) (error "lookup failed"))))
+    (let ((answer (financial-chart-presets--lint-get "missing")))
+      (should (eq (car answer) 'error))
+      (should (string-match-p "lookup failed" (cadr answer))))))
 
 (provide 'financial-chart-presets-test)
 ;;; financial-chart-presets-test.el ends here

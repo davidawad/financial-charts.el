@@ -337,6 +337,27 @@ PARAMS-OF gives a detector's parameters."
                      (wrong-type-argument err))))
       (should (equal failure '(wrong-type-argument number-or-marker-p nil))))))
 
+(ert-deftest financial-chart-harness-three-methods-checks-both-range-edges ()
+  "The middle-bar range checks accept a close inside either first-bar edge."
+  (let ((rising
+         (vconcat (make-vector 10 '(:open 0 :high 10 :low 0 :close 10))
+                  [(:open 0 :high 27 :low 0 :close 25)
+                   (:open 24 :high 25 :low 19 :close 20)
+                   (:open 28 :high 29 :low 17 :close 18)
+                   (:open 23 :high 24 :low 14 :close 15)
+                   (:open 16 :high 46 :low 15 :close 36)]))
+        (falling
+         (vconcat (make-vector 10 '(:open 10 :high 10 :low 0 :close 0))
+                  [(:open 25 :high 25 :low -2 :close 0)
+                   (:open 1 :high 3 :low 0 :close 2)
+                   (:open -3 :high 4 :low -4 :close 3)
+                   (:open 4 :high 9 :low 3 :close 8)
+                   (:open 6 :high 7 :low -21 :close -20)])))
+    (should (equal (financial-chart-candle--three-methods rising 14 t)
+                   '(bullish)))
+    (should (equal (financial-chart-candle--three-methods falling 14 nil)
+                   '(bearish)))))
+
 (ert-deftest financial-chart-harness-detector-api-validates-and-normalizes-edges ()
   (should (= (financial-chart-detector--check-param '(:type integer :min 1 :max 4) 2 "/p") 2))
   (should (= (financial-chart-detector--check-param '(:type number) 2.5 "/p") 2.5))

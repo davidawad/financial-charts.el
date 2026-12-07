@@ -26,6 +26,10 @@
 (ert-deftest financial-chart-colours-near-and-pick ()
   (should (financial-chart-colours-near-p "#00897b" "#26a69a"))
   (should-not (financial-chart-colours-near-p "#2962ff" "#ff9800"))
+  (should (financial-chart-colours-near-p "named" "named"))
+  (should-not (financial-chart-colours-near-p nil "named"))
+  (should (equal (financial-chart-colours--rgb "#abcdef") '(171 205 239)))
+  (should-not (financial-chart-colours--rgb "#abc"))
   (should (equal (financial-chart-colours-pick '("#2962ff")) "#ff9800"))
   (should (equal (financial-chart-colours-pick nil) (car financial-chart-palette))))
 

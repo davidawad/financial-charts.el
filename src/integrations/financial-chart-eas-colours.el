@@ -38,7 +38,7 @@
 (defun financial-chart-colours--rgb (hex)
   "HEX (#rrggbb) as (R G B), or nil."
   (cl-check-type hex (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (when (and (stringp hex) (string-match-p "\\`#[0-9a-fA-F]\\{6\\}\\'" hex))
+  (when (and (stringp hex) (string-match-p (1value "\\`#[0-9a-fA-F]\\{6\\}\\'") hex))
     (mapcar (lambda (i) (string-to-number (substring hex i (+ i 2)) 16)) '(1 3 5))))
 
 ;; (financial-chart-colours-near-p :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

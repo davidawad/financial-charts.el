@@ -10,6 +10,7 @@
 (require 'ert)
 (require 'financial-chart-test-support)
 (require 'financial-chart)
+(require 'eas-agent-core)
 (require 'financial-chart-detectors-harness-test)
 
 (defun financial-chart-markups-test--bars ()

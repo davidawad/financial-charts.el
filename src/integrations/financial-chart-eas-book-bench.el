@@ -218,14 +218,14 @@ the fraction of wall time spent in frames and probe-worst in ms."
 ;; (financial-chart-book-bench-report :: (function () mixed))
 (defun financial-chart-book-bench-report ()
   "Print `financial-chart-book-bench' as a Markdown table."
-  (garbage-collect)
-  (princ "| levels/side | rows | backend | template | apply ms | push ms | draw ms | frame ms | worst ms | max fps |\n")
-  (princ "|---|---|---|---|---|---|---|---|---|---|\n")
-  (dolist (r (financial-chart-book-bench))
-    (princ (format "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n"
-                   (plist-get r :levels) (plist-get r :rows) (plist-get r :backend)
-                   (plist-get r :template) (plist-get r :apply) (plist-get r :push)
-                   (plist-get r :draw) (plist-get r :frame) (plist-get r :worst) (plist-get r :fps)))))
+  (1value (garbage-collect))
+  (1value (princ "| levels/side | rows | backend | template | apply ms | push ms | draw ms | frame ms | worst ms | max fps |\n"))
+  (1value (princ "|---|---|---|---|---|---|---|---|---|---|\n"))
+  (1value (dolist (r (financial-chart-book-bench))
+            (1value (princ (format "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n"
+                                   (plist-get r :levels) (plist-get r :rows) (plist-get r :backend)
+                                   (plist-get r :template) (plist-get r :apply) (plist-get r :push)
+                                   (plist-get r :draw) (plist-get r :frame) (plist-get r :worst) (plist-get r :fps)))))))
 
 (provide 'financial-chart-eas-book-bench)
 ;;; financial-chart-eas-book-bench.el ends here

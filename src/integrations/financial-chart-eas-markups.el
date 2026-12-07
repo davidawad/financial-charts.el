@@ -1032,7 +1032,8 @@ annotation types and bad detector parameters, each with its JSON path."
        (push (list :path (plist-get (cddr err) :path) :code (plist-get (cddr err) :code) :problem (cadr err))
              problems)))
     (when expanded
-      (cl-loop
+      (1value
+       (cl-loop
        for (ppath . pane) in (cons (cons "/price" (financial-chart-series-get expanded :price))
                                    (seq-map-indexed (lambda (p i) (cons (format "/panes/%d" i) p))
                                                     (append (financial-chart-series-get expanded :panes) nil)))
@@ -1047,18 +1048,19 @@ annotation types and bad detector parameters, each with its JSON path."
                             :problem (format "Unknown annotation type %S" type))
                       problems))
                ((and spec (not (and (nth 3 spec) (financial-chart-series-get a (nth 3 spec)))))
-                (condition-case err
-                    (progn
-                      (financial-chart-detector-params
-                       (nth 1 spec)
-                       (cl-loop for k in (nth 2 spec) when (plist-member a k)
-                                append (list k (plist-get a k))))
-                      nil)
-                  (financial-chart-invalid-detection
-                   (push (list :path (concat path (string-remove-prefix "/params" (plist-get (cddr err) :path)))
-                               :code "INVALID_ANNOTATION" :problem (cadr err))
-                         problems)
-                   t)))))))
+                (1value
+                 (condition-case err
+                     (progn
+                       (financial-chart-detector-params
+                        (nth 1 spec)
+                        (cl-loop for k in (nth 2 spec) when (plist-member a k)
+                                 append (list k (plist-get a k))))
+                       nil)
+                   (financial-chart-invalid-detection
+                    (push (list :path (concat path (string-remove-prefix "/params" (plist-get (cddr err) :path)))
+                                :code "INVALID_ANNOTATION" :problem (cadr err))
+                          problems)
+                    nil)))))))))
     (setq problems (nreverse problems))
     (append (list :contract "chart/v1" :ok (if problems :false t))
             (when problems (list :reason (plist-get (car problems) :code)

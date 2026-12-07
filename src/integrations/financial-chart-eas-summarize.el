@@ -122,11 +122,10 @@ Default: the newest record in `financial-chart-evidence-directory'.")
 (defun financial-chart-summarize--fib-params (annotation)
   "The detector parameters from Fibonacci ANNOTATION."
   (cl-check-type annotation (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let ((keys '(:window :levels)) result)
-    (while keys
-      (let ((key (pop keys)))
-        (when (plist-member annotation key)
-          (setq result (append result (list key (plist-get annotation key)))))))
+  (let (result)
+    (dolist (key '(:window :levels))
+      (when (plist-member annotation key)
+        (setq result (append result (list key (plist-get annotation key))))))
     result))
 
 ;; (financial-chart-summarize--round :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

@@ -318,5 +318,19 @@ PARAMS-OF gives a detector's parameters."
                        ":example \"missing.json\" is not a readable file"))
       (should (member message messages)))))
 
+(ert-deftest financial-chart-harness-candle-ranges-and-moving-averages ()
+  (let* ((bars (vector '(:open 2 :high 6 :low 1 :close 4)
+                       '(:open 2 :high 3 :low 1 :close 2)
+                       '(:open 6 :high 7 :low 1 :close 6)
+                       '(:open 3 :high 4 :low 2 :close 3)
+                       '(:open 9 :high 10 :low 8 :close 9)))
+         (sma (financial-chart-setups--average bars "sma" 3))
+         (ema (financial-chart-setups--average bars "ema" 3)))
+    (should (= (financial-chart-candle--range-of bars 0 'body) 2))
+    (should (= (financial-chart-candle--range-of bars 0 'hl) 5))
+    (should (= (financial-chart-candle--range-of bars 0 'shadows) 3))
+    (should (equal sma (list nil nil 4.0 (/ 11.0 3) 6.0)))
+    (should (equal ema '(nil nil 4.0 3.5 6.25)))))
+
 (provide 'financial-chart-detectors-harness-test)
 ;;; financial-chart-detectors-harness-test.el ends here

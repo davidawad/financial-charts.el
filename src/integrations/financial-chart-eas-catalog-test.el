@@ -323,7 +323,7 @@
                 :type 'financial-chart-invalid-chart)))
       (should (equal (list (plist-get (cddr err) :code)
                            (plist-get (cddr err) :path))
-                     '("LENGTH_MISMATCH" "/study/values/value")))))
+                     '("LENGTH_MISMATCH" "/study/values/value"))))))
 
 (ert-deftest financial-chart-catalog-expand-passes-through-non-plist-pane ()
   (let* ((bars (vconcat (financial-chart-catalog-test--bars)))

@@ -35,6 +35,8 @@
     (should (equal (plist-get (nthcdr 2 err) :index) 1))))
 
 (ert-deftest financial-chart-multi-test-normalization-and-zero-base ()
+  (should (equal (financial-chart-multi--prepare '(("RAW" . (3 9 12))) nil)
+                 '(("RAW" . (3 9 12)))))
   (let ((prepared (financial-chart-multi--prepare financial-chart-multi-test--data 100)))
     (should (= (car (cdr (car prepared))) 100))
     (should (< (abs (- (car (last (cdr (car prepared)))) 110)) 1e-8))

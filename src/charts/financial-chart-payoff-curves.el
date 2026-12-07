@@ -86,12 +86,12 @@
          `(("Long straddle" . ,(lambda (price) (- (abs (- price 100)) 8)))
            ("Call spread" . ,(lambda (price) (- (min 24 (max 0 (- price 100))) 6)))
            ("Put spread" . ,(lambda (price) (- (min 16 (max 0 (- 100 price))) 5))))))
-    (mapcar (lambda (curve)
-              (cons (car curve)
-                    (mapcar (lambda (price)
-                              (list price (funcall (cdr curve) price)))
-                            prices)))
-            curves)))
+    (1value (mapcar (lambda (curve)
+                      (cons (car curve)
+                            (mapcar (lambda (price)
+                                      (list price (funcall (cdr curve) price)))
+                                    prices)))
+                    curves))))
 
 (add-to-list 'financial-chart-shapes
              '(payoff-curves

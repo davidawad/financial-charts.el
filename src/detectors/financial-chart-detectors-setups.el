@@ -42,8 +42,8 @@
                          (* (- 1 alpha)
                             (if (numberp prev)
                                 prev
-                              (noreturn (signal 'wrong-type-argument
-                                               (list 'number-or-marker-p prev)))))))))
+                              (1value (signal 'wrong-type-argument
+                                             (list 'number-or-marker-p prev)))))))))
        out))
     (nreverse out)))
 

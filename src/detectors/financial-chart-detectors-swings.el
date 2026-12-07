@@ -155,10 +155,7 @@ the 14-bar average true range when ATR is set) confirms it."
                                     (* atr (financial-chart-swing--atr v i)))
                                (* (financial-chart-swing--l v lo-i) (+ 1 d)))))
                     (let* ((price (financial-chart-swing--l v lo-i))
-                           (leg (if last-price
-                                    (/ (abs (- price last-price))
-                                       (if atr (* atr (financial-chart-swing--atr v i)) (* price d)))
-                                  1.0)))
+                           (leg 1.0))
                       (push (list :index lo-i :confirmed i :direction 'bullish
                                   :strength (financial-chart-swing--clamp (/ leg 3))
                                   :geometry (list :at lo-i :y price)
@@ -173,10 +170,7 @@ the 14-bar average true range when ATR is set) confirms it."
                                     (* atr (financial-chart-swing--atr v i)))
                                (* (financial-chart-swing--h v hi-i) (- 1 d)))))
                     (let* ((price (financial-chart-swing--h v hi-i))
-                           (leg (if last-price
-                                    (/ (abs (- price last-price))
-                                       (if atr (* atr (financial-chart-swing--atr v i)) (* price d)))
-                                  1.0)))
+                           (leg 1.0))
                       (push (list :index hi-i :confirmed i :direction 'bearish
                                   :strength (financial-chart-swing--clamp (/ leg 3))
                                   :geometry (list :at hi-i :y price)

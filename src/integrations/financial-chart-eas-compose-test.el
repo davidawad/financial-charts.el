@@ -495,6 +495,36 @@
     (should (equal (plist-get (plist-get fill :mark) :color)
                    financial-chart-catalog-zone-color))))
 
+(ert-deftest financial-chart-compose-two-tone-series-and-directional-fills ()
+  (let* ((layer (financial-chart-compose--series-layer
+                 '(:x-type "quantitative" :up "green" :down "red")
+                 '(:id "momentum" :column "momentum" :style "histogram"
+                   :above "lime" :below "rose")
+                 '(nil . nil)))
+         (colour (plist-get (plist-get layer :encoding) :color))
+         (fills (financial-chart-styles-fill-layers
+                 '(:x-type "quantitative" :up "green" :down "red")
+                 '((:time 0 :a 2 :b 1 :lo 1 :seg 0))
+                 '(:above "lime" :below "rose") "test"))
+         (marks (mapcar (lambda (fill) (plist-get (plist-get fill :mark) :color)) fills)))
+    (should (equal colour '(:condition (:test "datum.momentum >= 0" :value "lime") :value "rose")))
+    (should (equal marks '("lime" "rose")))))
+
+(ert-deftest financial-chart-compose-text-group-uses-hit-spans-and-reports-index ()
+  (let* ((chart '(:bars [1 2 3 4 5]))
+         (scene (lambda (items)
+                  (list :size '(:cell [10 10])
+                        :views (vector (list :marks (vector (list :id "price-hit" :items items))))))))
+    (should (= (financial-chart-compose--text-group
+                (funcall scene [(:x 100 :x1 0) (:x 110 :x1 10) (:x 120 :x1 20)
+                                (:x 130 :x1 30) (:x 140 :x1 40)]) chart) 1))
+    (should (= (financial-chart-compose--text-group
+                (funcall scene [(:x 20) (:x 110 :x1 10) (:x 120 :x1 20)
+                                (:x 130 :x1 30) (:x 140 :x1 40)]) chart) 1.25)))
+  (let ((failure (financial-chart-compose-failure
+                  '(financial-chart-invalid-chart "bad" :code "BAD" :index 3))))
+    (should (= (plist-get failure :index) 3))))
+
 (ert-deftest financial-chart-compose-failure-and-cli-report-unstructured-error ()
   (let ((failure (financial-chart-compose-failure '(error 23))))
     (should (eq (plist-get failure :ok) :false))

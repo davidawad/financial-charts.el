@@ -286,5 +286,34 @@
   (should (equal (financial-chart-studies--mix "#000000" "#ffffff" 0) "#000000"))
   (should (equal (financial-chart-studies--mix "#000000" "#ffffff" 1) "#ffffff")))
 
+(ert-deftest financial-chart-catalog-validates-supplied-series-and-expands-panes ()
+  (let* ((bars (vconcat (financial-chart-catalog-test--bars)))
+         (fragment '(:series [(:id "sma-5" :label "SMA 5")]))
+         (err (should-error (financial-chart-catalog--supplied
+                             fragment '(:value [1]) "sma-5" bars "/price")
+                            :type 'financial-chart-invalid-chart)))
+    (should (equal (plist-get (cddr err) :code) "LENGTH_MISMATCH"))
+    (should (equal (plist-get (cddr err) :path) "/price/values/value")))
+  (let* ((bars (vconcat (financial-chart-catalog-test--bars)))
+         (expanded (financial-chart-catalog-expand
+                    '(:panes [(:study "rsi" :levels [70 30])]) bars)))
+    (should (vectorp (plist-get expanded :panes)))
+    (should (plist-get (aref (plist-get expanded :panes) 0) :series)))
+  (let* ((bars (vector '(:open 1 :high 2 :low 0 :close 1)))
+         (financial-chart-studies
+          `(("custom" price nil ,(lambda (_ctx) (error "study failed")) "custom")))
+         (err (should-error (financial-chart-catalog--study
+                             '(:study "custom") 'price bars '("up" . "down") "/price/studies/0")
+                            :type 'financial-chart-invalid-chart)))
+    (should (equal (plist-get (cddr err) :code) "INDICATOR_FAILED")))
+  (let* ((bars (vector '(:open 1 :high 2 :low 0 :close 1)))
+         (financial-chart-studies
+          `(("custom" price nil
+             ,(lambda (_ctx) (signal 'financial-chart-invalid-chart '("preserved" :code "PRESERVED")))
+             "custom"))))
+    (should-error (financial-chart-catalog--study
+                   '(:study "custom") 'price bars '("up" . "down") "/price/studies/0")
+                  :type 'financial-chart-invalid-chart)))
+
 (provide 'financial-chart-eas-catalog-test)
 ;;; financial-chart-eas-catalog-test.el ends here

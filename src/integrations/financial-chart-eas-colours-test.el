@@ -96,5 +96,12 @@ Chikou's.  It takes the colour farthest from every colour in use."
                   '(((0 . "sma") ("old" . "new"))))
                  '(:between ("sma.a" "sma.b") :color "new" :opacity 0.3))))
 
+(ert-deftest financial-chart-colours-remap-fill-colour-directions ()
+  (should (equal (financial-chart-colours-remap-fill
+                  '(:between ("sma.a" "sma.b") :above "old" :below "keep") 0
+                  '((:pane 0 :id "sma.a" :label "A") (:pane 0 :id "sma.b" :label "B"))
+                  '(((0 . "sma") ("old" . "new"))))
+                 '(:between ("sma.a" "sma.b") :above "new" :below "keep"))))
+
 (provide 'financial-chart-eas-colours-test)
 ;;; financial-chart-eas-colours-test.el ends here

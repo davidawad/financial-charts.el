@@ -340,6 +340,32 @@ CHART adds top-level keys."
   (should (equal (financial-chart-summarize--state "rsi" [50] nil) "neutral"))
   (should (equal (financial-chart-summarize--state "adx" [25] nil) "trending")))
 
+(ert-deftest financial-chart-summarize-text-describes-level-and-error-fallbacks ()
+  (should (string-match-p "between support"
+                          (financial-chart-summarize--text
+                           10 '((:side "below" :y 8 :touches 2 :distance_pct -20)
+                                (:side "above" :y 12 :touches 3 :distance_pct 20))
+                           nil nil nil nil)))
+  (should (string-match-p "above every level"
+                          (financial-chart-summarize--text
+                           10 '((:side "below" :y 8 :touches 2 :distance_pct -20))
+                           nil nil nil nil)))
+  (should (string-match-p "below every level"
+                          (financial-chart-summarize--text
+                           10 '((:side "above" :y 12 :touches 3 :distance_pct 20))
+                           nil nil nil nil)))
+  (cl-letf (((symbol-function 'financial-chart-summarize)
+             (lambda (&rest _) (signal 'error '(bad-summary)))))
+    (let ((answer (financial-chart-summarize-verb '(:bars [(:close 1)]))))
+      (should (eq (plist-get answer :ok) :false))
+      (should (equal (plist-get answer :reason) "error"))
+      (should (stringp (plist-get answer :message)))))
+  (cl-letf (((symbol-function 'financial-chart-summarize-verb)
+             (lambda (&rest _) '(:ok :false :reason "NO_VIEW" :evidence (:path "/view")))))
+    (let ((answer (financial-chart-summarize--agent-verb '("missing-view") nil)))
+      (should (eq (plist-get answer :ok) :false))
+      (should (equal (plist-get answer :reason) "NO_VIEW")))))
+
 (ert-deftest financial-chart-markups-tool-detectors ()
   (let* ((bars (car (financial-chart-compose--bars (list :bars (financial-chart-markups-test--bars)))))
          (crosses (financial-chart-detect "vwap.anchored" bars))
@@ -442,6 +468,28 @@ CHART adds top-level keys."
     (should (cl-every (lambda (y) (<= lo y hi)) (funcall ys (financial-chart-markups-test--layers (vector a)))))
     (should (cl-some (lambda (y) (> y hi))
                      (funcall ys (financial-chart-markups-test--layers (vector (append a '(:clip :false)))))))))
+
+(ert-deftest financial-chart-markups-channel-through-and-first-vwap-anchor ()
+  (let* ((bars (financial-chart-markups-test--bars))
+         (layers (financial-chart-markups-test--layers
+                  [(:type "channel" :from ["2026-05-08" 104] :to ["2026-06-01" 117]
+                    :through ["2026-05-22" 111] :extend "none")])))
+    (should (financial-chart-markups-test--named layers "price-annotation-0"))
+    (let* ((spec (financial-chart-compose
+                  (list :bars (vconcat bars)
+                        :price '(:annotations [(:type "anchored-vwap" :anchor "first")]))))
+           (layer (financial-chart-markups-test--named
+                   (append (plist-get (aref (plist-get spec :vconcat) 0) :layer) nil)
+                   "price-annotation-0"))
+           (rows (append (plist-get (plist-get layer :data) :values) nil))
+           (expected (car (financial-chart-anchored-vwap bars 0))))
+      (should (= (plist-get (car rows) :y) expected)))))
+
+(ert-deftest financial-chart-markups-clip-row-clips-both-endpoints ()
+  (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 0 :y2 10) 2 8)
+                 '(:time 2.0 :time2 8.0 :y 2 :y2 8)))
+  (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 10 :y2 0) 2 8)
+                 '(:time 2.0 :time2 8.0 :y 8 :y2 2))))
 
 (ert-deftest financial-chart-markups-cover-automatic-geometry-branches ()
   (let* ((bars (vector '(:high 10 :low 3 :close 6) '(:high 8 :low 5 :close 6)

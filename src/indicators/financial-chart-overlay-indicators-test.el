@@ -69,6 +69,15 @@
   (should (= (length (financial-chart-vwap-bands nil)) 5))
   (should-error (financial-chart-vwap-bands nil 0) :type 'financial-chart-invalid-indicator))
 
+(ert-deftest financial-chart-vwap-bands-zero-volume-and-calendar-pivot-keys ()
+  (let* ((bars (financial-chart-overlay-test--bars '((10 8 9 0) (12 7 11 0))))
+         (out (financial-chart-vwap-bands bars)))
+    (should (cl-every (lambda (series) (equal (plist-get series :values) '(nil nil))) out)))
+  (let ((time (eas-time-parse "2026-03-05")))
+    (should (= (financial-chart-pivot--key "day" time 0) (floor time 86400000)))
+    (should (= (financial-chart-pivot--key "month" time 0) (+ (* 12 2026) 3)))
+    (should (= (financial-chart-pivot--key "year" time 0) 2026))))
+
 (ert-deftest financial-chart-pivot-points-come-from-the-previous-period ()
   (should (equal (financial-chart-pivot-levels "classic" 12 6 9)
                  '(9.0 12.0 15.0 18.0 6.0 3.0 0.0)))

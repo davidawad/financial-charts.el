@@ -115,7 +115,11 @@
       (should (equal (plist-get err :shape) "valuation-stadium")))
     (let ((env (eas-agent "check" "valuation-stadium" :data (list :data bad))))
       (should (eq (plist-get env :ok) :false))
-      (should (equal (plist-get env :reason) "SHAPE_INVALID")))))
+      (should (equal (plist-get env :reason) "SHAPE_INVALID"))))
+  (let ((err (financial-chart-valuation-test--eas-error
+              (lambda () (financial-chart-valuation--lower "not a stadium")))))
+    (should (eq (car err) 'eas-shape-invalid))
+    (should (equal (plist-get (cddr err) :reason) "not_a_plist"))))
 
 ;;; Rows
 

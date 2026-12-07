@@ -734,5 +734,12 @@
     ;; The rendered text keeps one body or wick glyph per price column.
     (should (string-match-p "[█▒│]" (financial-chart-compose-render chart :width 80 :height 24)))))
 
+(ert-deftest financial-chart-series-get-normalizes-null-and-reads-plists ()
+  (should (null (financial-chart-series-get nil :close)))
+  (should (null (financial-chart-series-get [(:close 100)] :close)))
+  (should (null (financial-chart-series-get '(:close :null) :close)))
+  (should (null (financial-chart-series-get '(:close :false) :close)))
+  (should (= (financial-chart-series-get '(:close 100) :close) 100)))
+
 (provide 'financial-chart-eas-compose-test)
 ;;; financial-chart-eas-compose-test.el ends here

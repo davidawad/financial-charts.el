@@ -259,6 +259,20 @@
           (should (string-prefix-p "* Credit triangle" (buffer-string))))
       (kill-buffer buffer))))
 
+(ert-deftest financial-chart-valuation-drill-show-and-action-errors-are-structured ()
+  (let ((buffer (financial-chart-valuation-drill (financial-chart-valuation-test--fixture "cds")
+                                                 "cds.credit_triangle" t)))
+    (should (buffer-live-p buffer))
+    (kill-buffer buffer))
+  (let ((view (eas-view-open "valuation-stadium"
+                             :bindings (list :data (financial-chart-valuation-test--fixture "stock"))
+                             :id "valuation-error-test")))
+    (unwind-protect
+        (progn
+          (should-error (financial-chart-valuation--drill-action '(:row (:band "marker")) view))
+          (should-error (financial-chart-valuation--drill-action '(:row (:method "eq.nope")) view)))
+      (eas-view-close view))))
+
 (ert-deftest financial-chart-valuation-click-opens-the-drill-down ()
   (let ((view (eas-view-open "valuation-stadium"
                              :bindings (list :data (financial-chart-valuation-test--fixture "stock"))
@@ -279,6 +293,68 @@
                                         :action)
                              "valuation-drill")))
       (eas-view-close view))))
+
+(ert-deftest financial-chart-valuation-formatting-and-tree-helpers-cover-all-shapes ()
+  (let ((stock (financial-chart-valuation-test--fixture "stock")))
+    (should (equal (financial-chart-valuation--items [1 2]) '(1 2)))
+    (should-not (financial-chart-valuation--items :null))
+    (should (equal (financial-chart-valuation--items '(1 2)) '(1 2)))
+    (should (equal (financial-chart-valuation--stadium stock) stock))
+    (should (equal (financial-chart-valuation--stadium
+                    (list :contract "valuation.stadium/1" :ok t :data stock)) stock))
+    (let ((bad (copy-tree stock t)))
+      (setq bad (plist-put bad :rows 7))
+      (should (equal (financial-chart-valuation-test--invalid bad) '("not_a_list" nil "rows"))))
+    (should (equal (financial-chart-valuation--group "-1234567890") "-1,234,567,890"))
+    (should (equal (financial-chart-valuation--group "1,234567") "1,234,567"))
+    (should (equal (financial-chart-valuation--weights-text nil) ""))
+    (should (equal (financial-chart-valuation--weights-text 2.5) "2.5"))
+    (should (equal (financial-chart-valuation--weights-text "manual") "manual"))
+    (should (equal (financial-chart-valuation--weights-text '(:model 0.7 :confidence 0.3))
+                   "model 0.7, confidence 0.3"))
+    (should (equal (financial-chart-valuation--weights-text [1 "high"]) "1, high"))
+    (should (equal (financial-chart-valuation--weights-text '(1 "high")) "1, high"))
+    (should (equal (financial-chart-valuation--weights-text 'manual) "manual"))
+    (should (equal (financial-chart-valuation--missing-note '(:missing [(:name "eps") "assets (total)"]))
+                   "needs eps, assets"))
+    (should (equal (financial-chart-valuation--missing-note '(:reason "not available")) "not available"))
+    (should (equal (financial-chart-valuation--missing-note nil) "skipped"))
+    (should (equal (financial-chart-valuation--note '(:status "not_implemented")) "not implemented"))
+    (should (equal (financial-chart-valuation--note '(:status "error" :reason "failed")) "error: failed"))
+    (should (equal (financial-chart-valuation--scalar nil "usd") "nil"))
+    (should (equal (financial-chart-valuation--scalar 1234567 "usd") "1,234,567"))
+    (should (equal (financial-chart-valuation--scalar [1 2] "usd") "[1, 2]"))
+    (should (equal (financial-chart-valuation--scalar "custom" "usd") "custom"))
+    (should (equal (financial-chart-valuation--lookup
+                    '(:lines [(:key "revenue" :value 12)]
+                      :assumptions [(:name "growth" :value 0.1 :unit "rate")]
+                      :components [(:key "equity" :valuation (:value 55))]) "revenue") '(12)))
+    (should (equal (financial-chart-valuation--lookup
+                    '(:lines [] :assumptions [(:name "growth" :value 0.1 :unit "rate")]) "growth")
+                   '(0.1 . "rate")))
+    (should (equal (financial-chart-valuation--lookup
+                    '(:lines [] :assumptions [] :components [(:key "equity" :valuation (:value 55))]) "equity")
+                   '(55)))
+    (should (string-match-p "from missing"
+                            (string-join
+                             (financial-chart-valuation--tree-lines
+                              '(:value 1 :lines [(:key "output" :value 1 :formula "sum" :from ["missing"])])
+                              0 "example")
+                             "\n")))
+    (should-error (financial-chart-valuation--validate-detail "not an object" 0)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-valuation--validate-detail '(:value 1 :lines "bad") 0)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-valuation--validate-detail '(:value "bad") 0)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-valuation--validate-row "row" 0)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-valuation--validate-row '(:method "m") 0)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-valuation--validate-row
+                   '(:method "m" :status "ok" :approach "market" :unit "usd" :value 1 :high 2) 0)
+                  :type 'financial-chart-invalid-data)
+    (should (equal (financial-chart-valuation--row-name '(:method "fallback")) "fallback"))))
 
 (provide 'financial-chart-eas-valuation-test)
 ;;; financial-chart-eas-valuation-test.el ends here

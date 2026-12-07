@@ -206,5 +206,43 @@
   ;; A pane of annotations alone draws.
   (should (financial-chart-compose (financial-chart-annotation-test--chart [(:type "level" :y 1)] t))))
 
+(ert-deftest financial-chart-annotation-helper-contracts-accept-and-reject-their-inputs ()
+  (let ((financial-chart-annotation-handlers '(("custom" . ignore)))
+        (financial-chart-annotation-types nil))
+    (should (equal (financial-chart-annotation-register "custom" #'identity) '("custom")))
+    (should-not (financial-chart-annotation-register "custom" #'ignore))
+    (should (eq (cdr (assoc "custom" financial-chart-annotation-handlers)) #'ignore))
+    (should (member "custom" financial-chart-annotation-types))
+    (should (member "new" (financial-chart-annotation-register "new" #'identity)))
+    (should (member "new" financial-chart-annotation-types)))
+  (let ((index-ctx '(:x-type "index" :xs [0 1])))
+    (should (= (financial-chart-annotation--x index-ctx 1 "/at") 1))
+    (should (= (financial-chart-annotation--bar index-ctx 1 "/at") 1))
+    (should (equal (financial-chart-annotation--when index-ctx 1) "1"))
+    (should-error (financial-chart-annotation--x index-ctx "2026-01-01" "/at")
+                  :type 'financial-chart-invalid-chart)
+    (should-error (financial-chart-annotation--bar index-ctx 2 "/at")
+                  :type 'financial-chart-invalid-chart))
+  (let ((time-ctx '(:x-type "temporal" :xs [0 86400000])))
+    (should (= (financial-chart-annotation--x time-ctx "1970-01-02" "/at") 86400000))
+    (should (equal (financial-chart-annotation--when '(:x-type "temporal" :xs [86400000]) 0)
+                   "1970-01-02")))
+  (should (= (financial-chart-annotation--number '(:type "level" :y 3) :y "/a") 3))
+  (should (= (financial-chart-annotation--number '(:type "level") :y "/a" 2) 2))
+  (should-error (financial-chart-annotation--number '(:type "level" :y "bad") :y "/a")
+                :type 'financial-chart-invalid-chart)
+  (let ((encoding (financial-chart-annotation--encoding
+                   '(:x-type "temporal") '(:x "when" :y "price" :x2 "end" :y2 "top" :color "red"))))
+    (should (equal (plist-get encoding :x) (financial-chart-annotation--x-enc '(:x-type "temporal") "when")))
+    (should (equal (plist-get encoding :x2) '(:field "end")))
+    (should (equal (plist-get encoding :y2) '(:field "top")))
+    (should (equal (plist-get encoding :color) "red")))
+  (let ((err (should-error
+              (financial-chart-annotation--marker
+               '(:bars [(:low 0 :high 2)] :xs [0] :x-type "index" :up "green" :down "red")
+               '(:type "buy" :at []) "empty" "/price/annotations/0")
+              :type 'financial-chart-invalid-chart)))
+    (should (equal (plist-get (cddr err) :code) "INVALID_ANNOTATION"))))
+
 (provide 'financial-chart-eas-annotations-test)
 ;;; financial-chart-eas-annotations-test.el ends here

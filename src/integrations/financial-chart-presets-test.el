@@ -218,5 +218,19 @@
                                   :price (list :annotations (vector (list :type "volume-profile"))))))))
     (should (equal (plist-get (cddr err) :code) "NO_VOLUME"))))
 
+(ert-deftest financial-chart-presets-volume-profile-window-and-left-side-annotations ()
+  (let* ((bars (vconcat (financial-chart-presets-test--bars 20)))
+         (layer (financial-chart-presets-test--annotation-layer
+                 '(:type "volume-profile" :window 8 :bins 8 :side "left") 20 "-bins"))
+         (rows (append (plist-get (plist-get layer :data) :values) nil)))
+    (should rows)
+    (should (= (plist-get (car rows) :time) 12))
+    (should (>= (plist-get (car rows) :time2) (plist-get (car rows) :time)))
+    (let ((err (should-error
+                (financial-chart-compose
+                 (list :bars bars :price '(:annotations [(:type "volume-profile" :window 1)])))
+                :type 'financial-chart-invalid-chart)))
+      (should (equal (plist-get (cddr err) :code) "INVALID_ANNOTATION")))))
+
 (provide 'financial-chart-presets-test)
 ;;; financial-chart-presets-test.el ends here

@@ -68,11 +68,20 @@
     (should-error (financial-chart-support-resistance bars :tolerance -1)
                   :type 'financial-chart-invalid-indicator)))
 
+(ert-deftest financial-chart-patterns-support-params-preserve-explicit-options ()
+  (should-not (financial-chart-patterns--support-params nil nil nil nil))
+  (should (equal (financial-chart-patterns--support-params 2 nil 0.01 1.5)
+                 '(:left 2 :right 2 :tolerance 0.01 :atr 1.5)))
+  (should (equal (financial-chart-patterns--support-params nil 1 nil nil)
+                 '(:right 1))))
+
 (ert-deftest financial-chart-patterns-anchored-vwap-starts-at-the-anchor ()
   (let ((bars (list (financial-chart-patterns-test--bar 10 11 9 10 100)
                     (financial-chart-patterns-test--bar 10 13 11 12 100)
                     (financial-chart-patterns-test--bar 12 15 13 14 300))))
-    (should (equal (financial-chart-anchored-vwap bars 1) '(nil 12.0 13.5)))))
+    (should (equal (financial-chart-anchored-vwap bars 1) '(nil 12.0 13.5))))
+  (should-error (financial-chart-anchored-vwap nil -1)
+                :type 'financial-chart-invalid-indicator))
 
 (ert-deftest financial-chart-patterns-hammer-needs-its-downtrend ()
   (let* ((down (financial-chart-patterns-test--trend 'down 14))
@@ -99,6 +108,21 @@
                          (financial-chart-candle-patterns bars '("doji")))))
   (should-error (financial-chart-candle-patterns nil '("rising-hammer"))
                 :type 'financial-chart-invalid-indicator))
+
+(ert-deftest financial-chart-patterns-sort-results-by-index ()
+  (let ((indices '(("pattern.doji" . 3)
+                   ("pattern.hammer" . 1)
+                   ("pattern.bearish-harami" . 2))))
+    (cl-letf (((symbol-function 'financial-chart-patterns--detect)
+               (lambda (detector _bars _params)
+                 (list (list :index (cdr (assoc detector indices)) :direction "neutral")))))
+      (should (equal (financial-chart-candle-patterns nil '("doji" "hammer" "bearish-harami"))
+                     '((1 "hammer" neutral) (2 "bearish-harami" neutral) (3 "doji" neutral))))
+      (setq indices '(("pattern.doji" . 1)
+                      ("pattern.hammer" . 3)
+                      ("pattern.bearish-harami" . 2)))
+      (should (equal (financial-chart-candle-patterns nil '("doji" "hammer" "bearish-harami"))
+                     '((1 "doji" neutral) (2 "bearish-harami" neutral) (3 "hammer" neutral)))))))
 
 (provide 'financial-chart-patterns-test)
 ;;; financial-chart-patterns-test.el ends here

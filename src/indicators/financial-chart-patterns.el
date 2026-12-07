@@ -71,6 +71,18 @@ See the detector swing.zigzag; DEVIATION percent defaults to 5."
   (mapcar #'financial-chart-patterns--point
           (financial-chart-patterns--detect "swing.zigzag" bars (when deviation (list :deviation deviation)))))
 
+;; (financial-chart-patterns--support-params :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+(defun financial-chart-patterns--support-params (left right tolerance atr)
+  "Build detector parameters from LEFT, RIGHT, TOLERANCE and ATR."
+  (cl-check-type left (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type right (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type tolerance (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (cl-check-type atr (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
+  (append (when left (list :left left))
+          (when (or right left) (list :right (or right left)))
+          (when tolerance (list :tolerance tolerance))
+          (when atr (list :atr atr))))
+
 ;; (financial-chart-support-resistance :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (cl-defun financial-chart-support-resistance (bars &key left right tolerance atr (max 4) (min-touches 1))
   "Support and resistance levels of BARS as of the last bar, strongest first.
@@ -90,8 +102,7 @@ first and latest touch."
   (cl-check-type min-touches (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((events (financial-chart-patterns--detect
                   "level.auto-sr" bars
-                  (append (when left (list :left left)) (when (or right left) (list :right (or right left)))
-                          (when tolerance (list :tolerance tolerance)) (when atr (list :atr atr)))))
+                  (financial-chart-patterns--support-params left right tolerance atr)))
          (v (vconcat bars))
          (last-close (plist-get (aref v (1- (length v))) :close))
          (latest (make-hash-table))

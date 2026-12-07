@@ -50,13 +50,13 @@
              do (unless (and (consp curve) (stringp (car curve)))
                   (financial-chart-payoff-curves--invalid
                    i "label" "invalid_label" "expected (LABEL . PAYOFF) with a string label"))
-             (1value (condition-case err
+             (condition-case err
                  (financial-chart--validate-payoff (cdr curve))
                (financial-chart-invalid-data
-                (let ((inner (financial-chart-error-data err)))
-                  (1value (financial-chart-payoff-curves--invalid
+                (noreturn (let ((inner (financial-chart-error-data err)))
+                  (financial-chart-payoff-curves--invalid
                    i (format "payoff[%s].%s" (plist-get inner :index) (plist-get inner :field))
-                   (plist-get inner :code) "%s" (plist-get inner :message)))))))
+                   (plist-get inner :code) "%s" (plist-get inner :message))))))
              (let ((xs (financial-chart-series-xs (cdr curve))))
                (if have-grid
                    (unless (financial-chart-payoff-curves--same-grid-p grid xs)

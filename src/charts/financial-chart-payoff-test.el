@@ -36,7 +36,21 @@
                '(("T+0" . ((90 1) (100 "x")))))
               :type 'financial-chart-invalid-data)))
     (should (equal (plist-get (cddr err) :field) "payoff[1].y"))
-    (should (equal (plist-get (cddr err) :code) "not_a_number"))))
+    (should (equal (plist-get (cddr err) :code) "not_a_number")))
+  (let ((err (should-error
+              (financial-chart-payoff-curves--validate
+               '(("T+0" . (("bad" 1)))))
+              :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :field) "payoff[0].price")))
+  (let ((err (should-error
+              (financial-chart-payoff-curves--validate
+               '(("T+0" . ((100 1) (90 2)))))
+              :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :code) "price_not_ascending")))
+  (let ((err (should-error
+              (financial-chart-payoff-curves--validate '(("T+0" . (bad))))
+              :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :code) "invalid_point"))))
 
 (ert-deftest financial-chart-payoff-test-curves-check-container-label-and-json-shape ()
   (let ((err (should-error (financial-chart-payoff-curves--validate 7)

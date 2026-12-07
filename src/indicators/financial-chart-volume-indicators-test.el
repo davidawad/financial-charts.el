@@ -94,6 +94,12 @@
     (should (equal (plist-get series :timestamps) '(1000 2000 3000 4000)))
     (should (eq (plist-get series :unit) :volume))))
 
+(ert-deftest financial-chart-volume-number-applies-nonnegative-policy ()
+  (should (= (financial-chart--volume-number '(:volume -3) :volume) -3))
+  (should-not (financial-chart--volume-number '(:volume -3) :volume t))
+  (should (= (financial-chart--volume-number '(:volume 3) :volume t) 3))
+  (should-not (financial-chart--volume-number '(:volume "3") :volume)))
+
 (provide 'financial-chart-volume-indicators-test)
 ;;; financial-chart-volume-indicators-test.el ends here
 

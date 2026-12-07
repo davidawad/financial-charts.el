@@ -169,7 +169,9 @@ pixels."
   "VALUE when it is numeric, otherwise FALLBACK."
   (cl-check-type value (or null number string))
   (cl-check-type fallback number)
-  (if (numberp value) value fallback))
+  (if (numberp value)
+      (progn (cl-check-type value number) value)
+    fallback))
 
 ;; (financial-chart-labels-layer-obstacles :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-labels-layer-obstacles (scale layers)

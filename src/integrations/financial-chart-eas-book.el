@@ -56,6 +56,12 @@
 (require 'subr-x)
 (require 'eas)
 (require 'eas-stream)
+
+(eval-when-compile
+  (defvar eas-stream-clock)
+  (defvar eas-stream-use-timers)
+  (defvar eas-views)
+  (defvar eas-view-replaying))
 (require 'financial-chart-core)
 (require 'financial-chart-eas)
 

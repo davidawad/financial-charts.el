@@ -31,6 +31,8 @@
 (require 'seq)
 (require 'subr-x)
 (require 'eas)
+
+(eval-when-compile (defvar eas-views))
 (require 'financial-chart-detector-api)
 (require 'financial-chart-eas-palette)
 (require 'financial-chart-eas-readout)

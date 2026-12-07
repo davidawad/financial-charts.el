@@ -175,6 +175,8 @@ calculation, leaving nil through the next seed bar."
                        (setf (nth i result) sar))
                    (when (and (numberp sar) (numberp af) (numberp extreme)
                               (numberp older-low) (numberp older-high))
+                    (cl-check-type older-low number)
+                    (cl-check-type older-high number)
                     (let* ((sar-value (or sar 0))
                            (af-value (or af 0))
                            (extreme-value (or extreme 0))

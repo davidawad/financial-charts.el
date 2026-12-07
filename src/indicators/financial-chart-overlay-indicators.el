@@ -36,7 +36,8 @@
   "Signal `financial-chart-invalid-indicator' with FORMAT-STRING and ARGS."
   (cl-check-type format-string (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type args (or null list vector hash-table record))
-  (signal 'financial-chart-invalid-indicator (list (apply #'format format-string args))))
+  (1value
+   (signal 'financial-chart-invalid-indicator (list (apply #'format format-string args)))))
 
 ;; (financial-chart-overlay--period :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string symbol)) int))
 (defun financial-chart-overlay--period (value default name)

@@ -494,7 +494,7 @@ expiry (:seg :side :price :pnl), curve (:series :price :pnl), spot
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (apply #'financial-chart--invalid index field code fmt args))
+  (1value (apply #'financial-chart--invalid index field code fmt args)))
 
 ;; (financial-chart-risk-profile--check-date :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart-risk-profile--check-date (date field index)

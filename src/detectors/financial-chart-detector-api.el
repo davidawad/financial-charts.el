@@ -89,8 +89,9 @@ registration).  Memoized events are shared: do not modify them.")
   (cl-check-type code (or null string))
   (cl-check-type format-string (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type args (or null list vector hash-table record))
-  (signal 'financial-chart-invalid-detection
-          (list (apply #'format format-string args) :code code :path path)))
+  (1value
+   (signal 'financial-chart-invalid-detection
+           (list (apply #'format format-string args) :code code :path path))))
 
 ;; (financial-chart-register-detector :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-register-detector (name fn &rest metadata)

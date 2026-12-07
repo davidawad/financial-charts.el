@@ -29,7 +29,7 @@
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (apply #'financial-chart--invalid index "y" code fmt args))
+  (1value (apply #'financial-chart--invalid index "y" code fmt args)))
 
 ;; (financial-chart-returns--points :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-returns--points (series)

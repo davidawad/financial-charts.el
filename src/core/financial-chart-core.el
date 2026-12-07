@@ -49,13 +49,14 @@ error data is (MESSAGE :code CODE :index INDEX :field FIELD)."
   (cl-check-type code (or null string))
   (cl-check-type fmt (or null string))
   (cl-check-type args (or null list vector hash-table record))
-  (signal 'financial-chart-invalid-data
-          (list (if index
-                    (format "element %d%s: %s" index
-                            (if field (format " (%s)" field) "")
-                            (apply #'format fmt args))
-                  (apply #'format fmt args))
-                :code code :index index :field field)))
+  (1value
+   (signal 'financial-chart-invalid-data
+           (list (if index
+                     (format "element %d%s: %s" index
+                             (if field (format " (%s)" field) "")
+                             (apply #'format fmt args))
+                   (apply #'format fmt args))
+                 :code code :index index :field field))))
 
 ;; (financial-chart-error-data :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-error-data (err)

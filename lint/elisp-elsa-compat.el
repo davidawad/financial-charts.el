@@ -138,6 +138,14 @@
 ;; shared refinement is also still cleared after each `require' (from
 ;; financial-chart-el's Elsa extension, dot-aso2l).
 ;;
+;; With predicates narrowing again, (elsa-form-bool-vector-p form) made
+;; FORM a class, so (oset form reachable (elsa-state-get-reachability
+;; state)) was checked: the slot is `trinary', a `cl-defstruct', so
+;; (struct trinary), and Elsa annotates the getter as returning (class
+;; trinary), which a struct type rejected (herdr-core-el, dot-pazre).
+;; A `(class NAME)' naming a defstruct and no class is now accepted as,
+;; and accepts, `(struct NAME)'.
+;;
 ;; A lambda's (or local function's) body was analysed in the flow of
 ;; the form creating it, and its assignments leaked into that flow:
 ;; closures sharing a variable bound to nil saw it as nil, or as what a
@@ -731,6 +739,37 @@ one type predicate no longer changes every other bool type."
       (slot-makeunbound bool 'predicates)
       (dolist (lib elisp-elsa-compat--predicate-declarations)
         (load lib nil t)))))
+
+;;;; A defstruct annotated as a class
+
+(defun elisp-elsa-compat--struct-named (type)
+  "Return TYPE as a struct type when it is a class type naming a defstruct.
+That is a `(class NAME)' where NAME is a `cl-defstruct' and no
+`defclass'; otherwise nil."
+  (let ((name (and (elsa-class-type-p type) (oref type name))))
+    (and name
+         (get name 'elsa-defstruct)
+         (not (get name 'elsa-defclass))
+         (elsa-struct-type :name name))))
+
+(cl-defmethod elsa-type-accept ((this elsa-struct-type) (other elsa-class-type)
+                                &optional explainer)
+  "THIS accepts OTHER, a `(class NAME)' of a defstruct NAME, as `(struct NAME)'.
+Elsa's own annotations type `trinary', a `cl-defstruct', as (class
+trinary) (`elsa-state-get-reachability'), while a slot or argument of
+type `trinary' is (struct trinary)."
+  (let ((struct (elisp-elsa-compat--struct-named other)))
+    (if struct
+        (elsa-type-accept this struct explainer)
+      (cl-call-next-method))))
+
+(cl-defmethod elsa-type-accept ((this elsa-class-type) (other elsa-struct-type)
+                                &optional explainer)
+  "THIS, a `(class NAME)' of a defstruct NAME, accepts OTHER as `(struct NAME)'."
+  (let ((struct (elisp-elsa-compat--struct-named this)))
+    (if struct
+        (elsa-type-accept struct other explainer)
+      (cl-call-next-method))))
 
 ;;;; Closures
 

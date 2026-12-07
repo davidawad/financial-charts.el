@@ -62,15 +62,16 @@
   "Validate DATA with SHAPE's financial-chart validator, failing as eas data."
   (cl-check-type shape (or null symbol string function))
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
-  (let ((validator (plist-get (alist-get shape financial-chart-shapes) :validator)))
+  (let ((validator (plist-get (alist-get shape (1value financial-chart-shapes)) :validator)))
     (condition-case err
         (when (and data validator) (funcall validator data))
       (financial-chart-error
-       (noreturn
-        (let ((props (cddr err)))
-          (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
-                      :index (plist-get props :index) :field (plist-get props :field)
-                      :shape (symbol-name shape))))))))
+       (1value
+        (noreturn
+         (let ((props (cddr err)))
+           (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
+                       :index (plist-get props :index) :field (plist-get props :field)
+                       :shape (symbol-name shape)))))))))
 
 ;; (financial-chart-eas--series-rows :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-eas--series-rows (series &rest extra)

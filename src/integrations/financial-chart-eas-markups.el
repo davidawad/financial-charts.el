@@ -1042,20 +1042,23 @@ annotation types and bad detector parameters, each with its JSON path."
            for type = (financial-chart-series-get a :type)
            for spec = (assoc type financial-chart-markup-detectors)
            do (cond
-               ((not (member type financial-chart-annotation-types))
+               ((not (member type (1value financial-chart-annotation-types)))
                 (push (list :path (concat path "/type") :code "UNKNOWN_ANNOTATION"
                             :problem (format "Unknown annotation type %S" type))
                       problems))
                ((and spec (not (and (nth 3 spec) (financial-chart-series-get a (nth 3 spec)))))
                 (condition-case err
-                    (financial-chart-detector-params
-                     (nth 1 spec)
-                     (cl-loop for k in (nth 2 spec) when (plist-member a k)
-                              append (list k (plist-get a k))))
+                    (progn
+                      (financial-chart-detector-params
+                       (nth 1 spec)
+                       (cl-loop for k in (nth 2 spec) when (plist-member a k)
+                                append (list k (plist-get a k))))
+                      nil)
                   (financial-chart-invalid-detection
                    (push (list :path (concat path (string-remove-prefix "/params" (plist-get (cddr err) :path)))
                                :code "INVALID_ANNOTATION" :problem (cadr err))
-                         problems))))))))
+                         problems)
+                   t)))))))
     (setq problems (nreverse problems))
     (append (list :contract "chart/v1" :ok (if problems :false t))
             (when problems (list :reason (plist-get (car problems) :code)

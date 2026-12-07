@@ -669,10 +669,11 @@ Return the buffer, named *valuation: METHOD*."
             (index (or (plist-get props :index) :null))
             (field (or (plist-get props :field) :null))
             (reason (plist-get props :code)))
-       (noreturn
-        (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
-                    :index index :field field
-                    :shape "valuation-stadium" :reason reason))))))
+       (1value
+        (noreturn
+         (eas-signal "SHAPE_INVALID" (format "%s" (cadr err))
+                     :index index :field field
+                     :shape "valuation-stadium" :reason reason)))))))
 
 (eas-register-adapter
  "valuation-stadium"

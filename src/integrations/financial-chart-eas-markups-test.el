@@ -442,6 +442,28 @@ CHART adds top-level keys."
          (problems (plist-get (plist-get answer :data) :problems)))
     (should (eq (plist-get answer :ok) t))
     (should (equal problems [])))
+  (let ((answer (financial-chart-check-chart
+                 (list :bars (vconcat (financial-chart-markups-test--bars))
+                       :price '(:annotations [(:type "support-resistance" :left 2 :right 2)
+                                              (:type "fib-extension"
+                                                 :from ["2026-03-02" 100]
+                                                 :to ["2026-03-03" 101])
+                                              (:type "pitchfork"
+                                                 :points [["2026-03-02" 100]
+                                                          ["2026-03-03" 101]
+                                                          ["2026-03-04" 100]])
+                                              (:type "unknown-check-path")])))))
+    (should (eq (plist-get answer :ok) :false))
+    (should (equal (plist-get answer :reason) "UNKNOWN_ANNOTATION")))
+  (let* ((answer (financial-chart-check-chart
+                  (list :bars (vconcat (financial-chart-markups-test--bars))
+                        :price '(:annotations [(:type "zigzag" :deviation -1)
+                                               (:type "zigzag" :atr -2)]))))
+         (problems (plist-get (plist-get answer :data) :problems)))
+    (should (eq (plist-get answer :ok) :false))
+    (should (equal (mapcar (lambda (problem) (plist-get problem :code))
+                           (append problems nil))
+                   '("INVALID_ANNOTATION" "INVALID_ANNOTATION"))))
   ;; check: bars, presets, annotations, before computing.
   (should (eq (plist-get (financial-chart-check-chart (financial-chart-catalog-example "preset-swing-trader")) :ok) t))
   (let* ((bars (vconcat (financial-chart-markups-test--bars)))

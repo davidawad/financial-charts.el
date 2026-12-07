@@ -46,7 +46,8 @@
 (defun financial-chart-catalog--names (place)
   "Names of the studies that go in PLACE, comma separated."
   (cl-check-type place (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (mapconcat #'car (seq-filter (lambda (s) (eq (nth 1 s) place)) financial-chart-studies) ", "))
+  (mapconcat (1value #'car)
+             (seq-filter (lambda (s) (eq (nth 1 s) place)) financial-chart-studies) ", "))
 
 ;; (financial-chart-catalog--entry :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string)) mixed))
 (defun financial-chart-catalog--entry (item path)

@@ -299,7 +299,7 @@ BARS are its validated bars (some studies compute from them)."
   (let ((file (expand-file-name (format "%s.json" name) financial-chart-catalog-examples-directory)))
     (unless (file-readable-p file)
       (financial-chart-series-fail "" "NOT_FOUND" "No indicator example %s; examples: %s" name
-                                   (1value (string-join (financial-chart-catalog-examples) ", ")))
+                                   (1value (string-join (financial-chart-catalog-examples) ", "))))
     (eas-json-read-file file)))
 
 ;; (financial-chart-catalog-describe :: (function () mixed))

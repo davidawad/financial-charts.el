@@ -416,6 +416,41 @@ remediation) for a broken one."
       (should (string-match-p "nope.no.eval" (plist-get c :detail)))
       (should (> (length (plist-get c :remediation)) 0)))))
 
+(ert-deftest financial-chart-indicator-helpers-cover-unresolvable-and-live-probe-cases ()
+  (let* ((bars (financial-chart-test--bars 1))
+         (rows (financial-chart--compute-series
+                bars (vector (list :fn (lambda (_bars) [1]))))))
+    (should (equal (plist-get (car rows) :label) "Indicator"))
+    (should (equal (plist-get (car rows) :series) '(1))))
+  (should-error (financial-chart-ema (financial-chart-test--bars 2) 0)
+                :type 'wrong-type-argument)
+  (let ((financial-chart-preset-directories nil)
+        (bound (boundp 'financial-chart-presets-directory))
+        (value (and (boundp 'financial-chart-presets-directory)
+                    financial-chart-presets-directory)))
+    (unwind-protect
+        (progn
+          (makunbound 'financial-chart-presets-directory)
+          (should (string-suffix-p "/presets" (car (last (financial-chart--cohort-directories)))))
+          (should (listp (financial-chart--cohort-overlay-spec
+                          '(:face "price" :glyph "▲") #'identity nil nil))))
+      (when bound (set 'financial-chart-presets-directory value))))
+  (let ((missing (financial-chart--resolve-member '(:fn financial-chart-no-such-indicator)))
+        (unknown (financial-chart--resolve-member '(:name "unknown"))))
+    (should (eq (car missing) 'unresolvable))
+    (should (string-match-p "load financial-chart.el" (cdr missing)))
+    (should (eq (car unknown) 'unresolvable)))
+  (let ((financial-chart-recipe-evaluators
+         (cons '("test-missing-fn" :fn financial-chart-no-such-indicator :arg-keys nil)
+               financial-chart-recipe-evaluators)))
+    (should (eq (car (financial-chart--resolve-member '(:indicator "test-missing-fn")))
+                'unresolvable)))
+  (let ((financial-chart-indicator-catalog-function (lambda (_id) nil)))
+    (should (eq (plist-get (financial-chart--describe-member '(:indicator "not-live")) :catalog-live)
+                :false))
+    (should (eq (plist-get (financial-chart--describe-member '(:name "unknown")) :kind)
+                'unknown))))
+
 ;;; `financial-chart--invalid' call sites (fc-jyr)
 
 (defun financial-chart-test--invalid-calls (form)

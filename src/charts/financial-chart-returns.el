@@ -64,7 +64,7 @@
             (financial-chart-returns--invalid
              index "nonpositive_start" "the first price must be positive to establish a high-water mark"))
           (setq peak value))
-        (let ((high-water (or peak value)))
+        (let ((high-water peak))
           (when (> value high-water)
             (setq peak value
                   high-water value))

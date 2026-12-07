@@ -327,7 +327,9 @@ PARAMS-OF gives a detector's parameters."
 (ert-deftest financial-chart-harness-detector-lint-locates-invalid-metadata ()
   "The detector linter reports each missing or malformed metadata field."
   (let* ((financial-chart-detector-registry
-          '((broken . (:kind nil :definition "uncited" :lag wrong
+          '((healthy . (:kind pattern :definition "Example 2024" :lag 1
+                        :params nil :invariance (scale shift) :variants nil :example "/tmp"))
+            (broken . (:kind nil :definition "uncited" :lag wrong
                        :params ((:name count :type unknown :default 1))
                        :invariance (price)
                        :variants (((:missing 1) . (price)))
@@ -342,7 +344,11 @@ PARAMS-OF gives a detector's parameters."
                        ":invariance is not a subset of (scale shift)"
                        ":variants (:missing 1): broken takes no parameter \"missing\"; parameters: count"
                        ":example \"missing.json\" is not a readable file"))
-      (should (member message messages)))))
+      (should (member message messages)))
+    (let ((financial-chart-detector-registry
+           '((healthy . (:kind pattern :definition "Example 2024" :lag 1
+                         :params nil :invariance (scale shift) :variants nil :example "/tmp")))))
+      (should-not (financial-chart-detector-lint "/tmp")))))
 
 (ert-deftest financial-chart-harness-candle-ranges-and-moving-averages ()
   (let* ((bars (vector '(:open 2 :high 6 :low 1 :close 4)

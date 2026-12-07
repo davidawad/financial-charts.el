@@ -488,33 +488,35 @@ TradingView), a :lag, typed :params, an explicit :invariance and an
 :example file under ROOT (default `financial-chart-root')."
   (cl-check-type root (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let ((root (or root financial-chart-root)))
-    (cl-loop
-     for (name . e) in financial-chart-detector-registry
-     append
-     (delq nil
-           (list
-            (unless (plist-get e :kind) (cons name "no :kind"))
-            (unless (and (stringp (plist-get e :definition))
-                         (string-match-p "\\(?:(?[12][0-9]\\{3\\}\\)\\|TradingView\\|Pine" (plist-get e :definition)))
-              (cons name ":definition does not cite a source (a year or TradingView)"))
-            (let ((lag (plist-get e :lag)))
-              (unless (or (integerp lag) (eq lag 'variable)
-                          (and (symbolp lag) (cl-find lag (plist-get e :params) :key (lambda (s) (plist-get s :name)))))
-                (cons name ":lag is not an integer, a parameter or variable")))
-            (cl-loop for s in (plist-get e :params)
-                     unless (memq (plist-get s :type) financial-chart-detector-param-types)
-                     return (cons name (format "parameter %s has no valid :type" (plist-get s :name))))
-            (unless (and (plist-member e :invariance)
-                         (cl-subsetp (plist-get e :invariance) '(scale shift)))
-              (cons name ":invariance is not a subset of (scale shift)"))
-            (cl-loop for (params . inv) in (plist-get e :variants)
-                     for bad = (or (condition-case err (progn (financial-chart-detector-params name params) nil)
-                                     (financial-chart-invalid-detection (cadr err)))
-                                   (unless (cl-subsetp inv '(scale shift)) "invariance not a subset of (scale shift)"))
-                     when bad return (cons name (format ":variants %S: %s" params bad)))
-            (unless (and (stringp (plist-get e :example))
-                         (file-readable-p (expand-file-name (plist-get e :example) root)))
-              (cons name (format ":example %S is not a readable file" (plist-get e :example)))))))))
+    (apply #'append
+           (mapcar (lambda (entry)
+                     (let ((name (car entry)) (e (cdr entry)))
+                       (delq nil
+                             (list
+                              (unless (plist-get e :kind) (cons name "no :kind"))
+                              (unless (and (stringp (plist-get e :definition))
+                                           (string-match-p "\\(?:(?[12][0-9]\\{3\\}\\)\\|TradingView\\|Pine"
+                                                           (plist-get e :definition)))
+                                (cons name ":definition does not cite a source (a year or TradingView)"))
+                              (let ((lag (plist-get e :lag)))
+                                (unless (or (integerp lag) (eq lag 'variable)
+                                            (and (symbolp lag) (cl-find lag (plist-get e :params) :key (lambda (s) (plist-get s :name)))))
+                                  (cons name ":lag is not an integer, a parameter or variable")))
+                              (cl-loop for s in (plist-get e :params)
+                                       unless (memq (plist-get s :type) financial-chart-detector-param-types)
+                                       return (cons name (format "parameter %s has no valid :type" (plist-get s :name))))
+                              (unless (and (plist-member e :invariance)
+                                           (cl-subsetp (plist-get e :invariance) '(scale shift)))
+                                (cons name ":invariance is not a subset of (scale shift)"))
+                              (cl-loop for (params . inv) in (plist-get e :variants)
+                                       for bad = (or (condition-case err (progn (financial-chart-detector-params name params) nil)
+                                                       (financial-chart-invalid-detection (cadr err)))
+                                                     (unless (cl-subsetp inv '(scale shift)) "invariance not a subset of (scale shift)"))
+                                       when bad return (cons name (format ":variants %S: %s" params bad)))
+                              (unless (and (stringp (plist-get e :example))
+                                           (file-readable-p (expand-file-name (plist-get e :example) root)))
+                                (cons name (format ":example %S is not a readable file" (plist-get e :example))))))))
+                   financial-chart-detector-registry))))
 
 (provide 'financial-chart-detector-api)
 ;;; financial-chart-detector-api.el ends here

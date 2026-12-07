@@ -38,9 +38,9 @@
                                           "strike must be a positive finite number")))
            do (1value (dolist (field '(:delta :gamma :vega :theta))
                 (1value (unless (financial-chart--finite-p (plist-get row field))
-                  (1value (noreturn (financial-chart--invalid i (substring (symbol-name field) 1)
-                                                              "not_a_number"
-                                                              "%s must be a finite dollar exposure" field)))))))))
+                  (noreturn (financial-chart--invalid i (substring (symbol-name field) 1)
+                                                      "not_a_number"
+                                                      "%s must be a finite dollar exposure" field))))))))
   t)
 
 ;; (financial-chart-greeks--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

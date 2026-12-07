@@ -19,6 +19,18 @@
   "The `financial-chart-check' answer for KIND DATA PROPS (a plist or t)."
   (apply #'financial-chart-check kind data props))
 
+(defun financial-chart-validate-test--invalid-indicator (thunk)
+  "Return the error data when THUNK signals `financial-chart-invalid-indicator'."
+  (condition-case err
+      (progn (funcall thunk) nil)
+    (financial-chart-invalid-indicator err)))
+
+(defun financial-chart-validate-test--invalid-data (thunk)
+  "Return the error data when THUNK signals `financial-chart-invalid-data'."
+  (condition-case err
+      (progn (funcall thunk) nil)
+    (financial-chart-invalid-data err)))
+
 (defmacro financial-chart-validate-test--fails (expected kind data &rest props)
   "Assert KIND DATA PROPS fails with EXPECTED (:code :index :field) and a message."
   `(let ((failure (financial-chart-validate-test--failure ,kind ,data ,@props)))
@@ -130,14 +142,14 @@
       (should (stringp (financial-chart-render bars))))))
 
 (ert-deftest financial-chart-validate-test-normalized-indicator-series-errors-are-data ()
-  (let ((err (should-error (financial-chart-normalize-indicator-series '(:name x :values (1 "b")))
-                           :type 'financial-chart-invalid-indicator)))
+  (let ((err (financial-chart-validate-test--invalid-indicator
+              (lambda () (financial-chart-normalize-indicator-series '(:name x :values (1 "b")))))))
     (should (equal (financial-chart-error-data err)
                    '(:code "not_a_number" :index 1 :field "values"
                      :message "series x value 1 must be a number or nil, got \"b\""))))
-  (let ((err (should-error (financial-chart-normalize-indicator-series
-                            '(:name x :values (1 2) :timestamps (1)))
-                           :type 'financial-chart-invalid-indicator)))
+  (let ((err (financial-chart-validate-test--invalid-indicator
+              (lambda () (financial-chart-normalize-indicator-series
+                          '(:name x :values (1 2) :timestamps (1)))))))
     (should (equal (plist-get (cddr err) :code) "indicator_length"))
     (should (equal (plist-get (cddr err) :field) "timestamps"))))
 
@@ -146,10 +158,10 @@
   (financial-chart-validate-test--fails '("invalid_point" 1 nil) 'line '(1 "2" 3))
   (financial-chart-validate-test--fails '("not_a_number" 1 "y") 'area '((1 2) (2 "x")))
   (should (eq t (financial-chart-validate 'area '((1 2) (2 nil) (3 4)))))
-  (should-error (financial-chart--validate-labeled '(("A" . 1) . invalid))
-                :type 'financial-chart-invalid-data)
-  (should-error (financial-chart--validate-labeled '(("A" . "x")))
-                :type 'financial-chart-invalid-data)
+  (should (financial-chart-validate-test--invalid-data
+           (lambda () (financial-chart--validate-labeled '(("A" . 1) . invalid)))))
+  (should (financial-chart-validate-test--invalid-data
+           (lambda () (financial-chart--validate-labeled '(("A" . "x"))))))
   (should (equal (financial-chart--validate-payoff '((1 2) (2 3) (3 4)))
                  '((1 2) (2 3) (3 4))))
   (should-error (financial-chart--validate-scale '(1 2) 'invalid)

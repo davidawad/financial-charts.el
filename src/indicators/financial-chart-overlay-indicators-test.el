@@ -23,6 +23,12 @@
   "Values of output NAME among OUTPUTS."
   (plist-get (cl-find name outputs :key (lambda (o) (plist-get o :name))) :values))
 
+(defun financial-chart-overlay-test--signals-invalid-indicator (thunk)
+  "Return non-nil when THUNK signals `financial-chart-invalid-indicator'."
+  (condition-case nil
+      (progn (funcall thunk) nil)
+    (financial-chart-invalid-indicator t)))
+
 (ert-deftest financial-chart-ichimoku-lines-and-shifts ()
   (let* ((bars (financial-chart-overlay-test--bars
                 '((10 8 9) (12 9 11) (11 7 8) (13 10 12) (14 11 13))))
@@ -41,7 +47,10 @@
   (let ((series (financial-chart-indicator-evaluate
                  'ichimoku (plist-get (alist-get 'ohlc financial-chart-shapes) :example))))
     (should (equal (mapcar (lambda (s) (plist-get s :shift)) series) '(nil nil 26 26 -26))))
-  (should-error (financial-chart-ichimoku nil 0) :type 'financial-chart-invalid-indicator))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-ichimoku nil 0))))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-ichimoku nil nil nil nil 501)))))
 
 (ert-deftest financial-chart-envelopes-sit-percent-off-the-average ()
   (let ((out (financial-chart-envelopes (financial-chart-overlay-test--bars
@@ -54,7 +63,8 @@
     (should (equal (mapcar (lambda (v) (and v (/ (round (* v 100)) 100.0)))
                            (financial-chart-overlay-test--output out 'envelope-lower))
                    '(nil 13.5 22.5))))
-  (should-error (financial-chart-envelopes nil 20 -1) :type 'financial-chart-invalid-indicator))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-envelopes nil 20 -1)))))
 
 (ert-deftest financial-chart-vwap-bands-weight-deviation-by-volume ()
   ;; Typical prices 10 (volume 1) and 20 (volume 3): VWAP 17.5,
@@ -67,7 +77,8 @@
     (should (equal (financial-chart-overlay-test--output out 'vwap-upper-2) (list 10.0 (+ 17.5 (* 2 dev)) nil)))
     (should (equal (financial-chart-overlay-test--output out 'vwap-lower-2) (list 10.0 (- 17.5 (* 2 dev)) nil))))
   (should (= (length (financial-chart-vwap-bands nil)) 5))
-  (should-error (financial-chart-vwap-bands nil 0) :type 'financial-chart-invalid-indicator))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-vwap-bands nil 0)))))
 
 (ert-deftest financial-chart-vwap-bands-zero-volume-and-calendar-pivot-keys ()
   (let* ((bars (financial-chart-overlay-test--bars '((10 8 9 0) (12 7 11 0))))
@@ -105,10 +116,13 @@
                                                          'pivot-pp)
                    ;; 2026-01-29 is a Thursday: Thu..Sun, then Mon 02-02.
                    (append (make-list 4 nil) (make-list 2 (/ (+ 13 7 10) 3.0))))))
-  (should-error (financial-chart-pivot-points nil "nope") :type 'financial-chart-invalid-indicator)
-  (should-error (financial-chart-pivot-points (financial-chart-overlay-test--bars '((1 1 1))) nil "week")
-                :type 'financial-chart-invalid-indicator)
-  (should-error (financial-chart-pivot-points nil nil "fortnight") :type 'financial-chart-invalid-indicator))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-pivot-points nil "nope"))))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-pivot-points
+                       (financial-chart-overlay-test--bars '((1 1 1))) nil "week"))))
+  (should (financial-chart-overlay-test--signals-invalid-indicator
+           (lambda () (financial-chart-pivot-points nil nil "fortnight")))))
 
 (ert-deftest financial-chart-supertrend-trails-and-flips ()
   (let* ((rows (append (cl-loop for i below 8 collect (list (+ 101 i) (+ 99 i) (+ 100 i)))

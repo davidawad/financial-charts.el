@@ -502,12 +502,19 @@
                    :above "lime" :below "rose")
                  '(nil . nil)))
          (colour (plist-get (plist-get layer :encoding) :color))
+         (fallback (plist-get (plist-get
+                              (financial-chart-compose--series-layer
+                               '(:x-type "quantitative" :up "green" :down "red")
+                               '(:id "momentum" :column "momentum" :style "histogram") '(nil . nil))
+                              :encoding) :color))
          (fills (financial-chart-styles-fill-layers
                  '(:x-type "quantitative" :up "green" :down "red")
                  '((:time 0 :a 2 :b 1 :lo 1 :seg 0))
                  '(:above "lime" :below "rose") "test"))
          (marks (mapcar (lambda (fill) (plist-get (plist-get fill :mark) :color)) fills)))
     (should (equal colour '(:condition (:test "datum.momentum >= 0" :value "lime") :value "rose")))
+    (should (equal fallback '(:datum nil :type "nominal" :title :null
+                              :scale (:domain [] :range []))))
     (should (equal marks '("lime" "rose")))))
 
 (ert-deftest financial-chart-compose-text-group-uses-hit-spans-and-reports-index ()

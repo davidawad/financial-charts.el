@@ -302,7 +302,11 @@
     (should (> (plist-get row :pushes) 0))
     (should (> (plist-get row :frames) 0))
     (dolist (key '(:fps :busy :probe-worst))
-      (should (numberp (plist-get row key))))))
+      (should (numberp (plist-get row key))))
+    (let ((svg (financial-chart-book-bench-soak 2 'svg "ladder"
+                                                :seconds 0.05 :hz 40 :deltas 1)))
+      (should (equal (plist-get svg :backend) "svg"))
+      (should (> (plist-get svg :frames) 0)))))
 
 (ert-deftest financial-chart-book-bench-reports-format-results ()
   (cl-letf (((symbol-function 'financial-chart-book-bench-soak)

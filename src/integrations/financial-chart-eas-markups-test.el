@@ -324,7 +324,11 @@ CHART adds top-level keys."
     (should-not (equal (financial-chart-bars-id (car (financial-chart-compose--bars (list :bars bars))))
                        (financial-chart-bars-id (cdr (car (financial-chart-compose--bars (list :bars bars)))))))
     (should (eq (plist-get (financial-chart-summarize-verb chart) :ok) t))
-    (should (equal (plist-get (financial-chart-summarize-verb (list :bars [])) :reason) "NO_BARS"))))
+    (should (equal (plist-get (financial-chart-summarize-verb (list :bars [])) :reason) "NO_BARS")))
+  (let* ((chart (financial-chart-catalog-example "fibonacci"))
+         (digest (financial-chart-summarize chart)))
+    (should (plist-get (plist-get digest :fib) :nearest))
+    (should (string-match-p "Nearest Fibonacci level" (plist-get digest :text)))))
 
 (ert-deftest financial-chart-summarize-state-helpers-cover-thresholds-and-slopes ()
   (should-not (financial-chart-summarize--adx-state nil nil))
@@ -486,6 +490,8 @@ CHART adds top-level keys."
       (should (= (plist-get (car rows) :y) expected)))))
 
 (ert-deftest financial-chart-markups-clip-row-clips-both-endpoints ()
+  (should (= (financial-chart-markup--clip-x 0.0 10.0 0.0 10.0 5.0) 5))
+  (should (= (financial-chart-markup--clip-x 3 10 5 5 9) 3))
   (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 0 :y2 10) 2 8)
                  '(:time 2.0 :time2 8.0 :y 2 :y2 8)))
   (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 10 :y2 0) 2 8)

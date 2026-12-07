@@ -614,6 +614,16 @@ A view of trend.auto-lines: the newest support and resistance line."
 
 ;;; Channels and pitchforks
 
+;; (financial-chart-markup--clip-x :: (function (number number number number number) number))
+(defun financial-chart-markup--clip-x (x1 x2 y1 y2 y)
+  "The x coordinate at price Y on the segment X1/Y1 to X2/Y2."
+  (cl-check-type x1 number)
+  (cl-check-type x2 number)
+  (cl-check-type y1 number)
+  (cl-check-type y2 number)
+  (cl-check-type y number)
+  (if (= y1 y2) x1 (+ x1 (* (- x2 x1) (/ (- y y1) (- y2 y1))))))
+
 ;; (financial-chart-markup--clip-row :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-markup--clip-row (row lo hi)
   "Segment ROW (:time :time2 :y :y2) cut to prices LO..HI, or nil when
@@ -623,7 +633,7 @@ none of it lies there."
   (cl-check-type hi (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((x1 (float (plist-get row :time))) (x2 (float (plist-get row :time2)))
          (y1 (float (plist-get row :y))) (y2 (float (plist-get row :y2)))
-         (at (lambda (y) (if (= y1 y2) x1 (+ x1 (* (- x2 x1) (/ (- y y1) (- y2 y1))))))))
+         (at (lambda (y) (financial-chart-markup--clip-x x1 x2 y1 y2 y))))
     (cond ((or (and (< y1 lo) (< y2 lo)) (and (> y1 hi) (> y2 hi))) nil)
           (t (let ((c1 (cond ((< y1 lo) (cons (funcall at lo) lo)) ((> y1 hi) (cons (funcall at hi) hi)) (t (cons x1 y1))))
                    (c2 (cond ((< y2 lo) (cons (funcall at lo) lo)) ((> y2 hi) (cons (funcall at hi) hi)) (t (cons x2 y2)))))

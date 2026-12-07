@@ -51,7 +51,7 @@
                                (financial-chart--finite-p value))
                     (noreturn (financial-chart--invalid i "contribution" "not_a_number"
                                                         ":contribution must be a finite signed number"))))
-                  (1value (setq sum (+ sum value))))))
+                  (setq sum (+ sum value)))))
     (1value (unless (<= (abs (- sum total)) (* 1e-8 (max 1 (abs total))))
       (noreturn (financial-chart--invalid nil "portfolio-vol" "contributions_do_not_sum"
                                           "signed contributions sum to %s, not portfolio volatility %s; correct the rows or total"

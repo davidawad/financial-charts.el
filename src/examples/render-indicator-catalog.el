@@ -25,10 +25,10 @@
 (defun render-indicator-catalog--bars (n)
   "N synthetic weekday bars from 2026-02-02, a seeded random walk."
   (cl-check-type n (or null number))
-  (let ((seed 20261007) (close (+ 100.0 0)) (day (eas-time-ms 2026 2 2)) bars)
+  (let ((seed 20261007) (close 100.0) (day (1value (eas-time-ms 2026 2 2))) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
-      (dotimes (i n)
+      (dotimes (i n bars)
         (let* ((drift (* 1.1 (sin (/ i 11.0))))
                (open close)
                (next (/ (fround (* (+ open drift (* 2.6 (- (rand) 0.5))) 100)) 100))

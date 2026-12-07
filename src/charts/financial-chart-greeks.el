@@ -19,7 +19,7 @@
   (cl-check-type data (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (1value (unless (proper-list-p data)
     (financial-chart--invalid nil nil "not_a_list" "Greeks data must be a list of row plists")))
-  (cl-loop for row in data for i from 0
+  (1value (cl-loop for row in data for i from 0
            do (1value (unless (and (proper-list-p row) (cl-evenp (length row))
                            (keywordp (car row)))
                 (financial-chart--invalid i nil "not_a_plist"
@@ -38,9 +38,9 @@
                                           "strike must be a positive finite number")))
            do (1value (dolist (field '(:delta :gamma :vega :theta))
                 (1value (unless (financial-chart--finite-p (plist-get row field))
-                  (noreturn (financial-chart--invalid i (substring (symbol-name field) 1)
-                                                     "not_a_number"
-                                                     "%s must be a finite dollar exposure" field)))))))
+                  (1value (noreturn (financial-chart--invalid i (substring (symbol-name field) 1)
+                                                              "not_a_number"
+                                                              "%s must be a finite dollar exposure" field)))))))))
   t)
 
 ;; (financial-chart-greeks--values :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))

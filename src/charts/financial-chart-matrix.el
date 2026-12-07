@@ -25,7 +25,9 @@
   "Whether VALUE is a finite list or a non-string vector."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (or (proper-list-p value)
-      (and (vectorp value) (not (stringp value)))))
+      (if (vectorp value)
+          (if (stringp value) (1value nil) (1value t))
+        nil)))
 
 ;; (financial-chart-matrix--validate :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-matrix--validate (data)

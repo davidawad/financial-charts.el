@@ -33,7 +33,7 @@
     (1value (unless (proper-list-p rows)
       (noreturn (financial-chart--invalid nil "contributions" "not_a_list"
                                           ":contributions must be a list of row plists"))))
-    (cl-loop for row in rows for i from 0
+    (1value (cl-loop for row in rows for i from 0
              do (1value (unless (and (proper-list-p row) (cl-evenp (length row))
                              (keywordp (car row)))
                   (noreturn (financial-chart--invalid i nil "not_a_plist"
@@ -51,7 +51,7 @@
                                (financial-chart--finite-p value))
                     (noreturn (financial-chart--invalid i "contribution" "not_a_number"
                                                         ":contribution must be a finite signed number"))))
-                  (1value (setq sum (+ sum value)))))
+                  (1value (setq sum (+ sum value))))))
     (1value (unless (<= (abs (- sum total)) (* 1e-8 (max 1 (abs total))))
       (noreturn (financial-chart--invalid nil "portfolio-vol" "contributions_do_not_sum"
                                           "signed contributions sum to %s, not portfolio volatility %s; correct the rows or total"

@@ -84,9 +84,9 @@
            do (unless (and (consp p) (or (stringp (car p)) (symbolp (car p)) (numberp (car p))))
                 (financial-chart--invalid i "label" "invalid_label"
                                           "expected (LABEL . NUMBER) with a string or symbol LABEL, got %S" p))
-           (unless (financial-chart--finite-p (cdr p))
-             (financial-chart--invalid i "value" "not_a_number"
-                                       "expected (LABEL . NUMBER), got %S" p))))
+           (1value (unless (financial-chart--finite-p (cdr p))
+                     (financial-chart--invalid i "value" "not_a_number"
+                                               "expected (LABEL . NUMBER), got %S" p)))))
 
 ;; (financial-chart--validate-bar :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number)) mixed))
 (defun financial-chart--validate-bar (bar i)

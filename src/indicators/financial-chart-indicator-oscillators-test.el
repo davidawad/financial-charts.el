@@ -69,7 +69,10 @@
     (should (memq 'stochastic names))
     (should (memq 'williams-r names))
     (should (memq 'ultimate-oscillator names)))
-  (should-error (financial-chart-stochastic nil 0) :type 'wrong-type-argument))
+  (should-error (financial-chart-stochastic nil 0) :type 'wrong-type-argument)
+  (should-error (financial-chart-stochastic nil 1.5) :type 'wrong-type-argument)
+  (should-error (financial-chart-williams-r nil -2) :type 'wrong-type-argument)
+  (should-error (financial-chart-ultimate-oscillator nil 0) :type 'wrong-type-argument))
 
 (provide 'financial-chart-indicator-oscillators-test)
 ;;; financial-chart-indicator-oscillators-test.el ends here

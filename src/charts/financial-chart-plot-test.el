@@ -51,7 +51,8 @@
            (err (should-error (financial-chart-register-kind 'test-unknown
                                                               :shape 'absent :template "line")
                               :type 'financial-chart-error)))
-      (should (string-match-p (regexp-quote (mapconcat #'car shapes ", "))
+      (should (string-match-p
+               (regexp-quote (mapconcat (lambda (entry) (symbol-name (car entry)) shapes) ", "))
                               (cadr err))))))
 
 ;; --- pure helpers ---------------------------------------------------------------
@@ -121,8 +122,8 @@
         (should (= 33 (plist-get props :width)))
         (should (= 14 (plist-get props :height)))
         (should (= 900 (plist-get props :pixel-width))))
-      (let ((financial-chart-plot-width 47)
-            (props (financial-chart-plot--fit-props nil)))
+      (let* ((financial-chart-plot-width 47)
+             (props (financial-chart-plot--fit-props nil)))
         (should (= 47 (plist-get props :width)))
         (should (= 14 (plist-get props :height)))
         (should (= 900 (plist-get props :pixel-width)))))

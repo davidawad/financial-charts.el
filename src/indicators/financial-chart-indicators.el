@@ -265,9 +265,13 @@ built-in members, its pane series as catalog members when they name a
                                      :fn)
                       :args params))
               (when face (list :face face)))))))
-    (append (mapcar member (append (plist-get (plist-get preset :price) :series) nil))
-            (cl-loop for pane across (or (plist-get preset :panes) [])
-                     append (mapcar member (append (plist-get pane :series) nil))))))
+    (seq-concatenate
+     'list
+     (mapcar (1value member)
+             (append (plist-get (plist-get preset :price) :series) (1value nil)))
+     (seq-mapcat (lambda (pane)
+                   (mapcar (1value member) (append (plist-get pane :series) (1value nil))))
+                 (or (plist-get preset :panes) [])))))
 
 ;; (financial-chart--cohorts :: (function () mixed))
 (defun financial-chart--cohorts ()
@@ -437,8 +441,9 @@ Pure: uses static classification, not the live catalog."
 oscillator (RSI-style 0-100) rather than a price-scale series.  Probes
 `bounds'/`unit', so overlay safety comes from the record itself."
   (cl-check-type value (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (or (and (alist-get 'bounds value) t)
-      (and (member (alist-get 'unit value) '("1" "index" "score" "percent")) t)))
+  (or (and (alist-get (1value 'bounds) value) t)
+      (and (member (alist-get (1value 'unit) value)
+                   (1value '("1" "index" "score" "percent"))) t)))
 
 ;; (financial-chart--probe-catalog-member :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart--probe-catalog-member (id)

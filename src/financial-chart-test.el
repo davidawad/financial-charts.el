@@ -410,6 +410,7 @@ naming the member and the fix."
   (should-not (financial-chart--catalog-value-oscillator-p
                (alist-get 'value (alist-get 'attributes
                                             financial-chart-test--sma-record))))
+  (should (financial-chart--catalog-value-oscillator-p '((unit . "percent"))))
   (let ((financial-chart-indicator-cohorts
          '((c :doc "d"
               :members ((:indicator "finance.market.rsi-14" :params (:period 14)))))))
@@ -445,6 +446,28 @@ function is configured, never erroring."
       (should (= (plist-get mr :oscillators) 1))
       (should (= (plist-get mr :excluded) 0)))))
 
+(ert-deftest financial-chart-preset-members-map-price-and-recipe-series ()
+  (let ((members
+         (financial-chart--preset-members
+          '(:price (:series [(:indicator "sma" :params [5] :face "red")
+                             (:indicator "ema" :params [3] :face "green")])
+            :panes [(:series [(:recipe "finance.market.rsi-14"
+                                      :params [7] :face "blue")])]))))
+    (should (= (length members) 3))
+    (should (eq (plist-get (car members) :fn) #'financial-chart-sma))
+    (should (equal (plist-get (car members) :args) '(5)))
+    (should (eq (plist-get (car members) :face) 'red))
+    (should (eq (plist-get (cadr members) :fn) #'financial-chart-ema))
+    (should (equal (plist-get (cadr members) :args) '(3)))
+    (should (eq (plist-get (cadr members) :face) 'green))
+    (should (equal (plist-get (nth 2 members) :indicator) "finance.market.rsi-14"))
+    (should (equal (plist-get (nth 2 members) :params) '(:period 7)))
+    (should (eq (plist-get (nth 2 members) :face) 'blue))
+    (should-not (financial-chart--preset-members '(:price (:series []))))
+    (should (equal (financial-chart--preset-members
+                    '(:price (:series [(:indicator "rsi" :params [2])])) )
+                    '((:fn financial-chart-rsi :args (2)))))))
+
 (ert-deftest financial-chart-cohort-doctor-checks-pass-and-fail ()
   "The cohort doctor rows pass for resolvable cohorts and fails (with a
 remediation) for a broken one."
@@ -452,11 +475,28 @@ remediation) for a broken one."
     (should (cl-every (lambda (c) (eq (plist-get c :status) 'pass)) checks))
     )
   (let ((financial-chart-indicator-cohorts
-         '((broken :doc "d" :members ((:indicator "nope.no.eval" :params nil))))))
-    (let ((c (car (financial-chart-cohort-doctor-checks))))
-      (should (eq (plist-get c :status) 'fail))
-      (should (string-match-p "nope.no.eval" (plist-get c :detail)))
-      (should (> (length (plist-get c :remediation)) 0)))))
+         '((broken-a :doc "d" :members ((:indicator "nope.no.eval" :params nil)))
+           (broken-b :doc "d" :members ((:indicator "another.no.eval" :params nil))))))
+    (let* ((checks (financial-chart-cohort-doctor-checks))
+           (a (seq-find (lambda (row) (equal (plist-get row :name) "cohort:broken-a")) checks))
+           (b (seq-find (lambda (row) (equal (plist-get row :name) "cohort:broken-b")) checks)))
+      (should (eq (plist-get a :status) 'fail))
+      (should (string-match-p "nope.no.eval" (plist-get a :detail)))
+      (should (string-match-p "another.no.eval" (plist-get b :detail)))
+      (should (> (length (plist-get a :remediation)) 0)))))
+
+(ert-deftest financial-chart-cohort-summary-counts-distinct-member-outcomes ()
+  (let ((financial-chart-indicator-cohorts
+         '((many :doc "mixed" :members
+                 ((:fn financial-chart-rsi :args (2))
+                  (:fn financial-chart-rsi :args (3))
+                  (:indicator "unknown.one" :params nil)
+                  (:indicator "unknown.two" :params nil))))))
+    (let ((summary (cdr (assq 'many (financial-chart-list-cohorts)))))
+      (should (= (plist-get summary :members) 4))
+      (should (= (plist-get summary :resolvable) 2))
+      (should (= (plist-get summary :oscillators) 2))
+      (should (= (plist-get summary :unresolvable) 2)))))
 
 (ert-deftest financial-chart-indicator-helpers-cover-unresolvable-and-live-probe-cases ()
   (let* ((bars (financial-chart-test--bars 1))

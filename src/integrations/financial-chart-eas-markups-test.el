@@ -160,6 +160,9 @@ CHART adds top-level keys."
     ;; Median line from the first point through the middle of the others.
     (should (= (length fork) 3))
     (should (= (plist-get (car fork) :y) 114))
+    (should (financial-chart-markups-test--named
+             (financial-chart-markups-test--layers [(:type "pitchfork" :deviation 4)])
+             "price-annotation-0"))
     (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/through"
       (financial-chart-markups-test--layers [(:type "channel" :from ["2026-05-08" 104] :to ["2026-06-01" 117])]))
     (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/points"
@@ -407,6 +410,12 @@ CHART adds top-level keys."
   (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 0.0 :y2 20.0) 5.0 15.0)
                  '(:time 2.5 :time2 7.5 :y 5.0 :y2 15.0)))
   (should-not (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 30.0 :y2 40.0) 5.0 15.0))
+  (should (equal (financial-chart-markup--clip-row '(:time 0 :time2 10 :y 8.0 :y2 8.0) 5.0 15.0)
+                 '(:time 0.0 :time2 10.0 :y 8.0 :y2 8.0)))
+  (let ((layers (financial-chart-markups-test--layers
+                 [(:type "channel" :from ["2026-05-08" 104] :to ["2026-06-01" 117]
+                   :offset 5 :extend "both" :label "channel")])))
+    (should (financial-chart-markups-test--named layers "price-annotation-0-label")))
   (let* ((bars (financial-chart-markups-test--bars))
          (v (append bars nil))
          (lo (apply #'min (mapcar (lambda (b) (plist-get b :low)) v)))
@@ -419,6 +428,109 @@ CHART adds top-level keys."
     (should (cl-every (lambda (y) (<= lo y hi)) (funcall ys (financial-chart-markups-test--layers (vector a)))))
     (should (cl-some (lambda (y) (> y hi))
                      (funcall ys (financial-chart-markups-test--layers (vector (append a '(:clip :false)))))))))
+
+(ert-deftest financial-chart-markups-cover-automatic-geometry-branches ()
+  (let* ((bars (vector '(:high 10 :low 3 :close 6) '(:high 8 :low 5 :close 6)
+                       '(:high 12 :low 1 :close 6)))
+         (ctx (list :bars bars :xs [0 1 2] :x-type "ordinal")))
+    (cl-letf (((symbol-function 'financial-chart-markup--events)
+               (lambda (&rest _) '((:index 0 :evidence (:side "low") :geometry (:y 3)))))
+              ((symbol-function 'financial-chart-markup--segments)
+               (lambda (_ctx name rows &rest _) (list :name name :rows rows)))
+              ((symbol-function 'financial-chart-markup--labels) (lambda (&rest _) nil)))
+      (let* ((layers (financial-chart-markup--zigzag ctx '(:deviation 4) "zig" "/price/annotations/0"))
+             (running (car layers)))
+        (should (equal (plist-get running :name) "zig-running"))
+        (should (= (plist-get (car (plist-get running :rows) ) :y2) 12))))
+    (cl-letf (((symbol-function 'financial-chart-markup--events)
+               (lambda (&rest _) '((:index 0 :evidence (:side "high") :geometry (:y 10)))))
+              ((symbol-function 'financial-chart-markup--segments)
+               (lambda (_ctx name rows &rest _) (list :name name :rows rows)))
+              ((symbol-function 'financial-chart-markup--labels) (lambda (&rest _) nil)))
+      (let* ((bars (vector '(:high 10 :low 3 :close 6) '(:high 8 :low 5 :close 6)
+                           '(:high 12 :low 1 :close 6)))
+             (ctx (list :bars bars :xs [0 1 2] :x-type "ordinal"))
+             (running (car (financial-chart-markup--zigzag ctx '(:deviation 4) "zig" "/price"))))
+        (should (= (plist-get (car (plist-get running :rows)) :y2) 1))))
+  (cl-letf (((symbol-function 'financial-chart-markup--events) (lambda (&rest _) nil)))
+    (let ((err (should-error (financial-chart-markup--channel '(:bars []) '(:window 30) "channel" "/price")
+                             :type 'financial-chart-invalid-chart)))
+      (should (equal (plist-get (cddr err) :path) "/price/window"))))))
+
+(ert-deftest financial-chart-markups-cover-geometry-and-automatic-input-edges ()
+  (should (= (financial-chart-markup--line '(2 . 8) '(2 . 11) 99) 11))
+  (let ((err (should-error
+              (financial-chart-markup--points nil '(:type "pitchfork") :points "/price/annotations/0" 3
+                                              (lambda () nil))
+              :type 'financial-chart-invalid-chart)))
+    (should (equal (plist-get (cddr err) :path) "/price/annotations/0/points"))
+    (should (string-match-p "too few pivots" (cadr err))))
+  (let ((bars (financial-chart-markups-test--bars)))
+    ;; Scalar pattern names are accepted as a convenience; since/trend are
+    ;; independently optional detector controls.
+    (should-not (financial-chart-markup--patterns
+                 (list :bars bars :xs (vconcat (number-sequence 0 (1- (length bars)))) :x-type "ordinal")
+                 '(:only "doji" :since 1 :trend 0 :labels "none") "patterns" "/price/annotations/0"))
+    (should-not (financial-chart-markup--patterns
+                 (list :bars bars :xs (vconcat (number-sequence 0 (1- (length bars)))) :x-type "ordinal")
+                 '(:only "morning-star" :trend 0 :labels "none") "patterns" "/price/annotations/0"))
+    (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/only"
+      (financial-chart-markups-test--layers [(:type "patterns" :only 7)]))
+    (financial-chart-markups-test--fails "INVALID_ANNOTATION" "/price/annotations/0/trend"
+      (financial-chart-markups-test--layers [(:type "patterns" :trend -1)]))
+    ;; Detector driven measured moves fall back to the latest confirmed ABC.
+    (should (financial-chart-markups-test--named
+             (financial-chart-markups-test--layers [(:type "measured-move" :deviation 4)])
+             "price-annotation-0"))
+    ;; Both automatic VWAP anchors and a bounded window are usable.
+    (dolist (anchor '("low" "high"))
+      (should (financial-chart-markups-test--named
+               (financial-chart-markups-test--layers
+                (vector (list :type "anchored-vwap" :anchor anchor :window 30)))
+               "price-annotation-0")))
+    ;; Explicit detector options are forwarded and affect the selection.
+    (should (financial-chart-markups-test--named
+             (financial-chart-markups-test--layers [(:type "support-resistance" :left 2 :right 2
+                                                      :atr 1.5 :tolerance 0.2 :window 20 :touches 1)])
+             "price-annotation-0-support"))
+    (should-not (financial-chart-chart-events
+             (list :bars bars :price '(:annotations [(:type "patterns" :only ["morning-star"] :trend 0)]))))
+    (should (= (plist-get (financial-chart-markup--constant-event
+                           '((:open 1 :high 2 :low 0 :close 1) (:open 1 :high 2 :low 0 :close 2))
+                           '(:type "buy" :at [1 2]) "/price/annotations/0")
+                          :index)
+               1)))
+  (should (= (plist-get (financial-chart-markup--constant-event
+                         '((:open 1 :high 2 :low 0 :close 1) (:open 1 :high 2 :low 0 :close 2))
+                         '(:type "buy" :at 7) "/price/annotations/0")
+                        :index)
+             1)))
+
+(ert-deftest financial-chart-detect-main-covers-plain-json-and-option-fallbacks ()
+  (let ((command-line-args-left '("--detector" "sma" "--bars" "bars.json" "--since" "latest"))
+        call output)
+    (cl-letf (((symbol-function 'eas-json-read-file) (lambda (_) '[(:close 1) (:close 2)]))
+              ((symbol-function 'financial-chart-compose--bars) (lambda (chart) (list (plist-get chart :bars))))
+              ((symbol-function 'financial-chart-detect-verb)
+               (lambda (&rest args) (setq call args) '(:contract "chart/v1" :ok t)))
+              ((symbol-function 'eas-json-encode) #'prin1-to-string))
+      (with-temp-buffer
+        (let ((standard-output (current-buffer)))
+          (financial-chart-detect-main)
+          (setq output (buffer-string)))))
+    (should (equal call '("sma" [(:close 1) (:close 2)] nil "latest" nil)))
+    (should (string-match-p "chart/v1" output)))
+  (let ((command-line-args-left '("--detector" "sma" "--bars" "bars.json")) output)
+    (cl-letf (((symbol-function 'eas-json-read-file) (lambda (_) '[(:close 1)]))
+              ((symbol-function 'financial-chart-compose--bars) (lambda (chart) (list (plist-get chart :bars))))
+              ((symbol-function 'financial-chart-detect-verb) (lambda (&rest _) (signal 'error (list 17))))
+              ((symbol-function 'eas-json-encode) #'prin1-to-string)
+              ((symbol-function 'kill-emacs) (lambda (&optional _) nil)))
+      (with-temp-buffer
+        (let ((standard-output (current-buffer)))
+          (financial-chart-detect-main)
+          (setq output (buffer-string)))))
+    (should (string-match-p "peculiar error" output))))
 
 (ert-deftest financial-chart-detect-main-parses-detector-options-and-prints-envelope ()
   (let ((command-line-args-left '("--detector" "sma" "--bars" "bars.json"

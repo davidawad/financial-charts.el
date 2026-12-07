@@ -114,11 +114,17 @@
 (defun financial-chart-video-feed-snapshot (feed)
   "FEED's book as a snapshot for `financial-chart-book-make'."
   (cl-check-type feed (satisfies financial-chart-video-feed-p))
-  (cl-flet ((side (s table) (vconcat (mapcar (lambda (tick) (vector (financial-chart-video--price tick)
-                                                                   (gethash tick table)))
-                                             (financial-chart-video--levels table s)))))
-    (list :bids (side :bids (financial-chart-video-feed-bids feed))
-          :asks (side :asks (financial-chart-video-feed-asks feed)))))
+  (list :bids (financial-chart-video--side-snapshot :bids (financial-chart-video-feed-bids feed))
+        :asks (financial-chart-video--side-snapshot :asks (financial-chart-video-feed-asks feed))))
+
+;; (financial-chart-video--side-snapshot :: (function (symbol hash-table) mixed))
+(defun financial-chart-video--side-snapshot (side table)
+  "TABLE's sorted levels for SIDE as the vectors expected by a book snapshot."
+  (cl-check-type side symbol)
+  (cl-check-type table hash-table)
+  (vconcat (mapcar (lambda (tick) (vector (financial-chart-video--price tick)
+                                         (gethash tick table)))
+                   (financial-chart-video--levels table side))))
 
 ;; (financial-chart-video--delta :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-video--delta (op side tick &optional size)

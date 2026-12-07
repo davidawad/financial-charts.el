@@ -172,6 +172,7 @@
   (should (equal (financial-chart-video--face-attrs 'eas-axis)
                  (list (plist-get financial-chart-video-text-colors :axis) nil nil)))
   (should (equal (financial-chart-video--face-attrs 'some-face) '(nil nil nil)))
+  (should (equal (financial-chart-video--face-attrs 4) '(nil nil nil)))
   (let ((attrs (financial-chart-video--face-attrs '(:background "black" :weight bold))))
     (should-not (nth 0 attrs))
     (should (equal (nth 1 attrs) "black"))

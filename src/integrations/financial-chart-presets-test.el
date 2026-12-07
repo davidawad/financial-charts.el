@@ -232,5 +232,47 @@
                 :type 'financial-chart-invalid-chart)))
       (should (equal (plist-get (cddr err) :code) "INVALID_ANNOTATION")))))
 
+(ert-deftest financial-chart-presets-helper-forms-keep-origins-and-reject-bad-shapes ()
+  (should-not (financial-chart-presets--names nil "/preset"))
+  (should (equal (financial-chart-presets--names "trend" "/preset")
+                 '(("trend" . "/preset"))))
+  (should (equal (financial-chart-presets--names ["trend" "volume"] "/preset")
+                 '(("trend" . "/preset/0") ("volume" . "/preset/1"))))
+  (should-error (financial-chart-presets--names ["trend" 4] "/preset")
+                :type 'financial-chart-invalid-chart)
+  (should-error (financial-chart-presets--names 4 "/preset")
+                :type 'financial-chart-invalid-chart)
+  (should (equal (financial-chart-presets--entry-id :series "sma") "series:sma"))
+  (should (equal (financial-chart-presets--entry-id :series
+                                                    '(:indicator "macd" :params (:fast 2) :output "hist"))
+                 (format "series:macd%s.hist" (eas-json-encode (eas-json-canonical '(:fast 2))))))
+  (should-not (financial-chart-presets--entry-id :series '(:label "unkeyed")))
+  (should (equal (financial-chart-presets--entry-id :studies "rsi") "study:rsi[]"))
+  (should (string-prefix-p ":studies:" (financial-chart-presets--entry-id :studies '(:name "custom"))))
+  (let* ((tagged (financial-chart-presets--tag
+                  '(:series ["sma" (:indicator "ema")] :studies ["rsi"] :custom [1]) "preset:unit"))
+         (series (append (plist-get tagged :series) nil))
+         (studies (append (plist-get tagged :studies) nil)))
+    (should (equal (plist-get (car series) :indicator) "sma"))
+    (should (equal (plist-get (car series) :origin) "preset:unit"))
+    (should (equal (plist-get (car studies) :study) "rsi"))
+    (should (equal (aref (plist-get tagged :custom) 0) 1)))
+  (should (equal (plist-get (financial-chart-presets--merge
+                             '(:theme "dark") '(:theme (:color "blue"))) :theme)
+                 '(:color "blue" :base "dark")))
+  (should-error (financial-chart-presets--apply '(:presets []) nil)
+                :type 'financial-chart-invalid-chart))
+
+(ert-deftest financial-chart-presets-lint-reports-an-invalid-file-fragment ()
+  (let ((dir (make-temp-file "financial-chart-presets-lint" t)))
+    (unwind-protect
+        (let ((financial-chart-preset-directories nil)
+              (financial-chart-presets-directory dir))
+          (with-temp-file (expand-file-name "broken.json" dir)
+            (insert "{\"preset/v1\":\"broken\",\"doc\":\"test\",\"preset\":\"missing\"}"))
+          (should (cl-some (lambda (entry) (equal (car entry) "broken"))
+                           (financial-chart-presets-lint))))
+      (delete-directory dir t))))
+
 (provide 'financial-chart-presets-test)
 ;;; financial-chart-presets-test.el ends here

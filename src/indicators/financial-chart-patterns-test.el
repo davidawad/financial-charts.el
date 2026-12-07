@@ -109,6 +109,26 @@
   (should-error (financial-chart-candle-patterns nil '("rising-hammer"))
                 :type 'financial-chart-invalid-indicator))
 
+(ert-deftest financial-chart-patterns-name-catalog-follows-registered-detectors ()
+  (let ((financial-chart-detector-registry
+         '((pattern.alpha . (:mark (:label "Alpha") :direction bullish)))))
+    (should (equal (financial-chart-candle-pattern-list) '("alpha")))
+    (should (equal (financial-chart-candle-pattern-names)
+                   '(("alpha" "Alpha" bullish))))
+    (cl-letf (((symbol-function 'financial-chart-patterns--detect)
+               (lambda (_detector _bars _params) nil)))
+      (should-not (financial-chart-candle-patterns nil nil)))
+    (setq financial-chart-detector-registry
+          '((pattern.beta . (:mark (:label "Beta") :direction bearish))
+            (pattern.zeta . (:mark (:label "Zeta") :direction neutral))))
+    (should (equal (financial-chart-candle-pattern-list) '("beta" "zeta")))
+    (should (equal (financial-chart-candle-pattern-names)
+                   '(("beta" "Beta" bearish)
+                     ("zeta" "Zeta" neutral))))
+    (cl-letf (((symbol-function 'financial-chart-patterns--detect)
+               (lambda (_detector _bars _params) nil)))
+      (should-not (financial-chart-candle-patterns nil nil)))))
+
 (ert-deftest financial-chart-patterns-sort-results-by-index ()
   (let ((indices '(("pattern.doji" . 3)
                    ("pattern.hammer" . 1)
@@ -122,7 +142,13 @@
                       ("pattern.hammer" . 3)
                       ("pattern.bearish-harami" . 2)))
       (should (equal (financial-chart-candle-patterns nil '("doji" "hammer" "bearish-harami"))
-                     '((1 "doji" neutral) (2 "bearish-harami" neutral) (3 "hammer" neutral)))))))
+                     '((1 "doji" neutral) (2 "bearish-harami" neutral) (3 "hammer" neutral))))
+      (setq indices '(("pattern.doji" . 2)))
+      (should (equal (financial-chart-candle-patterns nil '("doji"))
+                     '((2 "doji" neutral))))
+      (cl-letf (((symbol-function 'financial-chart-patterns--detect)
+                 (lambda (_detector _bars _params) nil)))
+        (should-not (financial-chart-candle-patterns nil '("doji")))))))
 
 (provide 'financial-chart-patterns-test)
 ;;; financial-chart-patterns-test.el ends here

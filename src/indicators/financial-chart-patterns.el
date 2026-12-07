@@ -151,11 +151,12 @@ takes them.  DIRECTION is `bullish', `bearish' or `neutral'."
   (cl-check-type bars (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (cl-check-type names (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type params (or null list hash-table vector string symbol))
-  (dolist (name names)
-    (unless (member name (financial-chart-candle-pattern-list))
-      (signal 'financial-chart-invalid-indicator
-              (list (format "Unknown candlestick pattern %S; patterns: %s" name
-                            (string-join (financial-chart-candle-pattern-list) ", "))))))
+  (1value
+   (dolist (name names)
+     (unless (member name (financial-chart-candle-pattern-list))
+       (signal 'financial-chart-invalid-indicator
+               (list (format "Unknown candlestick pattern %S; patterns: %s" name
+                             (string-join (financial-chart-candle-pattern-list) ", ")))))))
   (sort (cl-loop for name in (or names (financial-chart-candle-pattern-list))
                  for detector = (concat "pattern." name)
                  append (mapcar (lambda (e) (list (plist-get e :index) name (intern (plist-get e :direction))))

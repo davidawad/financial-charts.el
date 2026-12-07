@@ -38,7 +38,14 @@
   (let ((failure (eas-data-check "payoff" '((1 2) ("x" 3)))))
     (should (equal (plist-get failure :code) "SHAPE_INVALID"))
     (should (equal (plist-get failure :index) 1))
-    (should (equal (plist-get failure :shape) "payoff"))))
+    (should (equal (plist-get failure :shape) "payoff")))
+  (dolist (case '((payoff ((1 2) ("x" 3)))
+                  (series ((1 . "x")))))
+    (should (equal (plist-get (cddr (financial-chart-eas-test--eas-error
+                                    (lambda ()
+                                      (financial-chart-eas--validate (car case) (cadr case)))))
+                             :shape)
+                   (symbol-name (car case))))))
 
 (ert-deftest financial-chart-eas-adapter-examples-validate ()
   (dolist (name '("series" "payoff" "labeled" "matrix" "order-book" "payoff-curves" "multi-series"))

@@ -52,7 +52,7 @@
                                                               :shape 'absent :template "line")
                               :type 'financial-chart-error)))
       (should (string-match-p (regexp-quote (mapconcat #'car shapes ", "))
-                              (cadr err)))))
+                              (cadr err))))))
 
 ;; --- pure helpers ---------------------------------------------------------------
 

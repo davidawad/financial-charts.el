@@ -88,7 +88,7 @@
   (should (financial-chart-detector-lint "/missing-detector-examples")))
 
 (ert-deftest financial-chart-harness-registry-lint-varies-per-entry-checks ()
-  (let* ((base (car financial-chart-detector-registry))
+  (let* ((base (assq 'profile.volume financial-chart-detector-registry))
          (bad-param (copy-sequence (cdr base)))
          (bad-variant (copy-sequence (cdr base)))
          (bad-invariance (copy-sequence (cdr base)))
@@ -117,6 +117,14 @@
       (should (member '(bad-lag . ":lag is not an integer, a parameter or variable") problems))
       (should (member '(bad-lag-type . ":lag is not an integer, a parameter or variable") problems))
       (should (> (length problems) 5)))))
+
+(ert-deftest financial-chart-harness-ma-cross-rejects-reversed-periods ()
+  (let ((err (should-error (financial-chart-setups--crosses
+                            (financial-chart-harness-test--bars 30)
+                            '(:fast 20 :slow 10))
+                           :type 'financial-chart-invalid-detection)))
+    (should (equal (plist-get (cddr err) :code) "INVALID_PARAM"))
+    (should (equal (plist-get (cddr err) :path) "/params/fast"))))
 
 (ert-deftest financial-chart-harness-registry-lint-validates-lag-forms ()
   (should (financial-chart-detector--lag-valid-p 0 nil))

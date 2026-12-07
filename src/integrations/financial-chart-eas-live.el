@@ -237,7 +237,7 @@ The rows are the view's current data, so pushed bars are included."
 (defun financial-chart-markups-doctor-checks ()
   "Health rows of the markups tower: (:name :status :detail :remediation)."
   (let* ((lint (financial-chart-detector-lint))
-         (oracle-file (expand-file-name "test/fixtures/detectors/talib.json" financial-chart-root))
+         (oracle-file (1value (expand-file-name "test/fixtures/detectors/talib.json" financial-chart-root)))
          (presets (financial-chart-presets-lint))
          (evidence (and (boundp 'financial-chart-evidence-directory)
                         (symbol-value 'financial-chart-evidence-directory))))
@@ -250,9 +250,12 @@ The rows are the view's current data, so pushed bars are included."
      (if (not (file-readable-p oracle-file))
          (list :name "markups:oracle" :status 'skip :detail "no TA-Lib goldens (a package install has none)"
                :remediation "test/oracles/talib-goldens in a checkout")
-       (let* ((gold (eas-json-read-file oracle-file))
-              (bars (seq-take (eas-json-read-file (expand-file-name "oracle-bars.json" (file-name-directory oracle-file)))
-                              1000))
+       (let* ((gold (1value (eas-json-read-file oracle-file)))
+              (bars (1value (seq-take
+                             (1value (eas-json-read-file
+                                      (1value (expand-file-name "oracle-bars.json"
+                                                                (1value (file-name-directory oracle-file))))))
+                             1000)))
               (bad (cl-loop for name in (financial-chart-detector-names)
                             for e = (financial-chart-detector name)
                             for o = (plist-get e :oracle)

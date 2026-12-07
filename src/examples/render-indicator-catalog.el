@@ -28,7 +28,8 @@
   (let ((seed 20261007) (close 100.0) (day (1value (eas-time-ms 2026 2 2))) bars)
     (cl-flet ((rand () (setq seed (mod (+ (* seed 1103515245) 12345) 2147483648))
                 (/ seed 2147483648.0)))
-      (dotimes (i n bars)
+      (let ((i 0))
+       (while (< i n)
         (let* ((drift (* 1.1 (sin (/ i 11.0))))
                (open close)
                (next (/ (fround (* (+ open drift (* 2.6 (- (rand) 0.5))) 100)) 100))
@@ -40,8 +41,9 @@
                       :volume (+ 700000 (round (* 1100000 (rand)))))
                 bars)
           (setq day (+ day (* 86400000 (if (= (mod i 5) 4) 3 1))))
-          (setq close next)))
-      (nreverse bars))))
+          (setq close next))
+        (setq i (1+ i)))
+       (nreverse bars)))))
 
 ;; (render-indicator-catalog--charts :: mixed)
 (defconst render-indicator-catalog--charts

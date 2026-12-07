@@ -28,6 +28,16 @@
       (should (equal (plist-get error :code) "contributions_do_not_sum"))
       (should (equal (plist-get error :field) "portfolio-vol")))))
 
+(ert-deftest financial-chart-risk-contribution-requires-finite-total-and-list-rows ()
+  (let ((bad-total (copy-tree financial-chart-risk-contribution-test--data))
+        (bad-rows (copy-tree financial-chart-risk-contribution-test--data)))
+    (setf (plist-get bad-total :portfolio-vol) 1.0e+INF)
+    (setf (plist-get bad-rows :contributions) '(row . invalid))
+    (should (equal (plist-get (financial-chart-check 'risk-contribution bad-total) :code)
+                   "not_a_number"))
+    (should (equal (plist-get (financial-chart-check 'risk-contribution bad-rows) :code)
+                   "not_a_list"))))
+
 (ert-deftest financial-chart-risk-contribution-groups-through-bars-adapter ()
   (let* ((rows (plist-get (financial-chart-eas-bindings
                            'risk-contribution financial-chart-risk-contribution-test--data

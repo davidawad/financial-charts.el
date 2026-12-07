@@ -66,6 +66,7 @@
                                         '((:open 1 :high 2 :low 0 :close 1 :volume "lots"))))
 
 (ert-deftest financial-chart-validate-test-time-strictly-increases ()
+  (should (numberp (financial-chart--time-ms "2026-01-02T14:30:00Z")))
   (let ((bars (financial-chart-validate-test--bars 4)))
     (setf (plist-get (nth 2 bars) :time) (plist-get (nth 1 bars) :time))
     (financial-chart-validate-test--fails '("time_not_increasing" 2 "time") 'ohlc bars))
@@ -98,6 +99,9 @@
     (should (financial-chart-validate-indicator-series
              (list :name 'sma :values [nil 1 2] :timestamps (mapcar (lambda (b) (plist-get b :time)) bars))
              bars))
+    (should-error (financial-chart-validate-indicator-series
+                   (list :name 'sma :values '(1 2 3) :timestamps '(1 2)) bars)
+                  :type 'financial-chart-invalid-data)
     (let ((err (should-error (financial-chart-validate-indicator-series '(1 2) bars "SMA 3")
                              :type 'financial-chart-invalid-data)))
       (should (equal (financial-chart-error-data err)
@@ -142,6 +146,8 @@
   (financial-chart-validate-test--fails '("invalid_point" 1 nil) 'line '(1 "2" 3))
   (financial-chart-validate-test--fails '("not_a_number" 1 "y") 'area '((1 2) (2 "x")))
   (should (eq t (financial-chart-validate 'area '((1 2) (2 nil) (3 4)))))
+  (should-error (financial-chart--validate-labeled '(("A" . 1) . invalid))
+                :type 'financial-chart-invalid-data)
   (financial-chart-validate-test--fails '("price_not_ascending" 2 "price") 'payoff
                                         '((90 1) (110 2) (100 3)))
   (financial-chart-validate-test--fails '("not_a_number" 0 "pnl") 'payoff '((90 nil)))

@@ -43,6 +43,63 @@
         (should (equal (plist-get r :universe) ["T"]))
         (should (equal (plist-get r :bars_ids) (vector (financial-chart-bars-id bars))))))))
 
+(ert-deftest financial-chart-evaluate-splits-by-time-and-wraps-verb-results ()
+  (let* ((bars (vconcat (financial-chart-evaluate-test--bars 30)))
+         (timed (vconcat
+                 (cl-loop for bar across bars for i from 1
+                          collect (plist-put (copy-sequence bar) :time (format "2026-01-%02d" i))))))
+    (should (= (financial-chart-evaluate--split-index timed "2026-01-11") 10))
+    (should (= (financial-chart-evaluate--split-index timed "2027-01-01") (length timed)))
+    (should (= (financial-chart-evaluate--split-index timed nil) (floor (* 0.7 (length timed)))))
+    (financial-chart-evaluate-test--with-detector
+        (lambda (_bars _params) nil)
+      (setf (plist-get (financial-chart-detector 'test.fires) :params)
+            '((:name threshold :type integer :default 2)))
+      (let* ((ok (financial-chart-evaluate-verb '("test.fires") (list (cons "T" timed))
+                                                :params '(:threshold 5)
+                                                :horizons '(1) :draws 5
+                                                :in-sample-end "2026-01-10"))
+             (bad (cl-letf (((symbol-function 'financial-chart-evaluate)
+                             (lambda (&rest _args)
+                               (signal 'financial-chart-invalid-detection
+                                       '("bad input" :code "INVALID_TEST")))))
+                    (financial-chart-evaluate-verb '("test.fires") nil))))
+        (should (equal (plist-get ok :contract) "chart/v1"))
+        (should (eq (plist-get ok :ok) t))
+        (should (= (length (plist-get ok :data)) 1))
+        (should (eq (plist-get bad :ok) :false))
+        (should (equal (plist-get bad :reason) "INVALID_TEST"))))))
+
+(ert-deftest financial-chart-evaluate-recognizes-a-significant-edge ()
+  (let ((bars (vconcat
+               (cl-loop for i from 0 below 100
+                        collect (list :open (+ 100 i) :high (+ 102 i)
+                                      :low (+ 99 i) :close (+ 101 i)))))
+        (financial-chart-detector-registry (copy-sequence financial-chart-detector-registry)))
+    (financial-chart-register-detector
+     'test.fires
+     (lambda (_bars _params)
+       (cl-loop for i from 0 below 95 by 2
+                collect (list :index i :confirmed i :direction 'bullish :strength 1
+                              :geometry (list :at i :y (+ 100 i)) :evidence nil)))
+     :kind 'pattern :direction 'both :params nil :lag 0 :lookback 0 :needs '(open high low close)
+     :definition "A test detector (2026)." :invariance '(scale shift)
+     :example "examples/indicators/patterns.json")
+    (should
+     (equal
+      (plist-get
+       (cl-letf (((symbol-function 'financial-chart-evaluate--draw-means)
+                  (lambda (_sets _dirs _horizon _costs draws _rng)
+                    (make-list draws -0.01)))
+                 ((symbol-function 'financial-chart-reality-check)
+                  (lambda (_periods _boot) '(:model-p (0.0))))
+                 ((symbol-function 'financial-chart-spa)
+                  (lambda (_periods _boot) '(:model-p (0.0)))))
+         (car (financial-chart-evaluate '("test.fires") (list (cons "T" bars))
+                                        :horizons '(1) :in-sample-end 0.1 :draws 10)))
+       :verdict)
+      "edge"))))
+
 (ert-deftest financial-chart-evaluate-costs-shorts-and-the-baseline ()
   (let ((bars (vconcat (financial-chart-evaluate-test--bars 400))))
     (financial-chart-evaluate-test--with-detector
@@ -72,6 +129,8 @@
                                                   :draws 100 :directory dir))
                (again (financial-chart-evaluate '("pattern.bullish-marubozu" "swing.pivot") universe :draws 100)))
           (should (= (length (directory-files dir nil "\\.json\\'")) 2))
+          (financial-chart-evaluate '("swing.pivot") universe :draws 100 :directory dir)
+          (should (= (length (financial-chart-evidence-records "swing.pivot" dir)) 2))
           ;; Same inputs and seed: the same numbers.
           (should (equal (mapcar (lambda (r) (plist-get r :reality_check_p)) records)
                          (mapcar (lambda (r) (plist-get r :reality_check_p)) again)))
@@ -120,7 +179,11 @@
     (should (< (abs (- (plist-get (car adjusted) :close) 49.0)) 1e-12))
     (should (< (abs (- (plist-get (cadr adjusted) :close) 50.0)) 1e-12)))
   (should-error (financial-chart-adjust-bars '((:time 1 :open 1 :high 1 :low 1 :close 1)) '((:time "x" :split 2)))
-                :type 'financial-chart-invalid-detection))
+                :type 'financial-chart-invalid-detection)
+  (should-error (financial-chart-adjust-bars '((:time 1 :open 1 :high 1 :low 1 :close 1)) '((:time 1)))
+                :type 'financial-chart-invalid-detection)
+  (should (= (length (financial-chart-adjust-bars
+                      '((:time 1 :open 1 :high 1 :low 1 :close 1)) '((:time 5 :split 2)))) 1)))
 
 (ert-deftest financial-chart-evaluate-stationary-bootstrap ()
   ;; Mean block 1: every index restarts (iid); a huge mean block never

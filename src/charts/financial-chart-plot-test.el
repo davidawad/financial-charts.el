@@ -143,7 +143,7 @@
           (should (= 14 (plist-get props :height)))
           (should (= 900 (plist-get props :pixel-width)))
           (should (= 777 (plist-get (financial-chart-plot--fit-props '(:pixel-width 777))
-                                    :pixel-width)))
+                                    :pixel-width))))
         (setq window-width 120)
         (let ((props (financial-chart-plot--fit-props nil)))
           (should (= 110 (plist-get props :width)))

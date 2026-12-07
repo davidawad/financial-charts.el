@@ -101,7 +101,7 @@
 ;; (financial-chart-theme-names :: (function () mixed))
 (defun financial-chart-theme-names ()
   "Names of the shipped themes."
-  (mapcar #'car financial-chart-themes))
+  (1value (mapcar #'car financial-chart-themes)))
 
 ;; (financial-chart-theme--object :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil string) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-theme--object (theme path seen)
@@ -113,26 +113,26 @@ SEEN holds the names being resolved, to refuse a cycle."
   (cond
    ((stringp theme)
     (when (member theme seen)
-      (financial-chart-series-fail path "THEME_CYCLE" "Theme %s is its own base" theme))
+      (1value (financial-chart-series-fail path "THEME_CYCLE" "Theme %s is its own base" theme)))
     (let ((entry (assoc theme financial-chart-themes)))
       (unless entry
-        (financial-chart-series-fail path "UNKNOWN_THEME" "Unknown theme %S; themes: %s" theme
-                                     (mapconcat #'identity (financial-chart-theme-names) ", ")))
+        (1value (financial-chart-series-fail path "UNKNOWN_THEME" "Unknown theme %S; themes: %s" theme
+                                             (1value (mapconcat #'identity (financial-chart-theme-names) ", ")))))
       (financial-chart-theme--object (cdr entry) path (cons theme seen))))
    ((and (listp theme) (keywordp (car theme)))
     (dolist (pair (seq-partition theme 2))
       (let ((k (car pair)))
         (unless (memq k financial-chart-theme-keys)
-          (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name k) 1))
-                                       "INVALID_THEME" "Unknown theme key %s; keys: %s"
-                                       (substring (symbol-name k) 1)
-                                       (mapconcat (lambda (key) (substring (symbol-name key) 1))
-                                                  financial-chart-theme-keys ", ")))))
+          (1value (financial-chart-series-fail (format "%s/%s" path (substring (symbol-name k) 1))
+                                               "INVALID_THEME" "Unknown theme key %s; keys: %s"
+                                               (substring (symbol-name k) 1)
+                                               (1value (mapconcat (lambda (key) (substring (symbol-name key) 1))
+                                                                  financial-chart-theme-keys ", ")))))))
     (let ((palette (plist-get theme :palette)))
       (when (and palette (not (and (sequencep palette) (not (stringp palette))
                                    (seq-every-p #'stringp palette))))
-        (financial-chart-series-fail (concat path "/palette") "INVALID_THEME"
-                                     "A theme's palette is an array of colours, got %S" palette)))
+        (1value (financial-chart-series-fail (concat path "/palette") "INVALID_THEME"
+                                             "A theme's palette is an array of colours, got %S" palette))))
     (let ((base (plist-get theme :base)))
       (append (apply #'append
                      (mapcar (lambda (pair)
@@ -141,9 +141,10 @@ SEEN holds the names being resolved, to refuse a cycle."
                                    (list k (if (eq k :palette) (append v nil) v)))))
                              (seq-partition theme 2)))
               (and base (financial-chart-theme--object base (concat path "/base") seen)))))
-   (t (financial-chart-series-fail path "INVALID_THEME"
-                                   "A theme is a name (%s) or an object, got %S"
-                                   (mapconcat #'identity (financial-chart-theme-names) ", ") theme))))
+   (t (1value (financial-chart-series-fail path "INVALID_THEME"
+                                           "A theme is a name (%s) or an object, got %S"
+                                           (1value (mapconcat #'identity (financial-chart-theme-names) ", "))
+                                           theme)))))
 
 ;; (financial-chart-theme-resolve :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil symbol string)) mixed))
 (defun financial-chart-theme-resolve (theme &optional backend)

@@ -58,6 +58,18 @@
       (should (member (plist-get (cddr err) :code) '("UNKNOWN_THEME" "INVALID_THEME")))
       (should (string-prefix-p "/theme" (plist-get (cddr err) :path))))))
 
+(ert-deftest financial-chart-theme-describe-returns-json-ready-theme-rows ()
+  (let* ((themes (financial-chart-theme-describe))
+         (dark (seq-find (lambda (theme) (equal (plist-get theme :name) "dark"))
+                         (append themes nil)))
+         (terminal (seq-find (lambda (theme) (equal (plist-get theme :name) "terminal"))
+                             (append themes nil))))
+    (should (vectorp themes))
+    (should (= (length themes) (length financial-chart-themes)))
+    (should (stringp (plist-get (aref themes 0) :doc)))
+    (should (vectorp (plist-get dark :palette)))
+    (should (equal (aref (plist-get terminal :palette) 0) "blue"))))
+
 (ert-deftest financial-chart-theme-halo-follows-the-background ()
   (should (equal (financial-chart-theme-halo (financial-chart-theme-resolve "gruvbox")) "#282828"))
   (should (equal (financial-chart-theme-halo (financial-chart-theme-resolve "transparent")) "none"))
@@ -89,6 +101,21 @@
     (should (equal (financial-chart-theme-call '(:palette ("not-a-hex"))
                                                (lambda (_theme) financial-chart-studies-ribbon-colors))
                    '("preserve")))))
+
+(ert-deftest financial-chart-theme-object-distinguishes-object-shapes-and-palettes ()
+  (should (equal (financial-chart-theme--object '(:up "green") "/theme" nil)
+                 '(:up "green")))
+  (should (equal (plist-get (financial-chart-theme--object '(:base "gruvbox" :up "green")
+                                                         "/theme" nil)
+                           :up)
+                 "green"))
+  (should (equal (financial-chart-theme--object '(:palette []) "/theme" nil)
+                 '(:palette nil)))
+  (dolist (palette '(7 [7]))
+    (should-error (financial-chart-theme--object (list :palette palette) "/theme" nil)
+                  :type 'financial-chart-invalid-chart))
+  (should-error (financial-chart-theme--object '(up "green") "/theme" nil)
+                :type 'financial-chart-invalid-chart))
 
 ;;; Compose
 

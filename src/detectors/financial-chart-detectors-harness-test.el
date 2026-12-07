@@ -77,6 +77,15 @@
   (dolist (example (delete-dups (mapcar (lambda (e) (plist-get (cdr e) :example)) financial-chart-detector-registry)))
     (should (financial-chart-compose (expand-file-name example financial-chart-root)))))
 
+(ert-deftest financial-chart-harness-registry-lint-reports-malformed-entry ()
+  (let ((financial-chart-detector-registry '((broken . nil))))
+    (should (equal (mapcar #'cdr (financial-chart-detector-lint))
+                   '("no :kind"
+                     ":definition does not cite a source (a year or TradingView)"
+                     ":lag is not an integer, a parameter or variable"
+                     ":invariance is not a subset of (scale shift)"
+                     ":example nil is not a readable file")))))
+
 (ert-deftest financial-chart-harness-events-are-event-v1 ()
   (let ((bars (financial-chart-harness-test--bars 800)))
     (dolist (name (financial-chart-detector-names))

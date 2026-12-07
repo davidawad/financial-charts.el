@@ -487,9 +487,9 @@ Return (:contract \"chart/v1\" :ok t :data (:events [...]) :next [...]
   (cl-check-type params (or null number symbol string list vector hash-table marker buffer process window overlay char-table cons record function))
   (cond ((integerp lag) 'integer)
         ((eq lag 'variable) 'variable)
-        ((and (symbolp lag)
-              (cl-find lag params :key (lambda (s) (plist-get s :name))))
-         'parameter)))
+        ((symbolp lag)
+         (if (cl-find lag params :key (lambda (s) (plist-get s :name)))
+             'parameter nil))))
 
 ;; (financial-chart-detector-lint :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-detector-lint (&optional root)

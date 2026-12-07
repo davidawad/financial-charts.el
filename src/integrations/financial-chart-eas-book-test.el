@@ -287,8 +287,11 @@
 
 (ert-deftest financial-chart-book-bench-expands-the-requested-matrix ()
   (let ((rows (financial-chart-book-bench :levels '(2 3) :backends '(text svg)
-                                          :templates '("ladder") :frames 1 :deltas 1)))
+                                          :templates '("ladder") :frames 1 :deltas 1))
+        (defaulted (financial-chart-book-bench :levels '(1) :backends '(text)
+                                               :templates '("ladder"))))
     (should (= (length rows) 4))
+    (should (= (length defaulted) 1))
     (should (equal (mapcar (lambda (row) (list (plist-get row :levels)
                                                (plist-get row :backend)))
                            rows)

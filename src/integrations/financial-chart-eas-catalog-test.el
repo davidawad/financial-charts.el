@@ -325,7 +325,10 @@
                 :type 'financial-chart-invalid-chart)))
       (should (equal (list (plist-get (cddr err) :code)
                            (plist-get (cddr err) :path))
-                     '("LENGTH_MISMATCH" "/study/values/value"))))))
+                     '("LENGTH_MISMATCH" "/study/values/value"))))
+    (should-error (financial-chart-catalog--validate-supplied-values
+                   '(:value 1) '("value") bars "/study")
+                  :type 'financial-chart-invalid-chart)))
 
 (ert-deftest financial-chart-catalog-expand-passes-through-non-plist-pane ()
   (let* ((bars (vconcat (financial-chart-catalog-test--bars)))
@@ -333,8 +336,10 @@
     (should (equal (plist-get chart :panes) ["opaque"]))))
 
 (ert-deftest financial-chart-catalog-names-and-missing-example-vary ()
-  (should-not (equal (financial-chart-catalog--names 'price)
-                     (financial-chart-catalog--names 'pane)))
+  (let ((financial-chart-studies '(("price-one" price nil ignore "price")
+                                   ("pane-one" pane nil ignore "pane"))))
+    (should-not (equal (financial-chart-catalog--names 'price)
+                       (financial-chart-catalog--names 'pane))))
   (should-error (financial-chart-catalog-example "missing-coverage-example")
                 :type 'financial-chart-invalid-chart))
 

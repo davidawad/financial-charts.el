@@ -274,6 +274,70 @@
   (should-error (financial-chart-3d-options-bindings "nope" '(:rows [(:dte 1)])) :type 'financial-chart-invalid-data)
   (should-error (financial-chart-3d-options-bindings "pop-surface" '(:rows [])) :type 'financial-chart-invalid-data))
 
+(ert-deftest financial-chart-3d-options-grid-adapter-validates-and-selects-latest ()
+  (let* ((rows [(:spot 90 :dte 30 :delta 0.2)
+                (:spot 100 :dte 0 :delta 0.5)])
+         (out (list :metric "opt.greeks_grid" :title "AAPL" :params '(:spot 101)
+                    :rows rows))
+         (series (vector (list :as_of "old" :output
+                                              '(:metric "opt.greeks_grid" :params (:spot 99)
+                                                :rows [(:spot 80 :dte 10)]))
+                              (list :as_of "new" :output out))))
+    (should (equal (plist-get (financial-chart-3d-options--from-grid "greeks-surface" out nil) :spot) 101))
+    (should (= (length (plist-get (financial-chart-3d-options--from-grid "greeks-surface" series nil) :data)) 2))
+    (should-error (financial-chart-3d-options--from-grid "greeks-surface"
+                                                         '(:metric "opt.payoff_grid" :rows []) nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-options--from-grid "greeks-surface" '(:metric "opt.greeks_grid" :rows [(:dte 1)]) nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-options--from-grid "greeks-surface" '(:rows []) nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-options--from-grid "greeks-surface" '(not-an-envelope) nil)
+                  :type 'financial-chart-invalid-data)
+    (should (plist-get (financial-chart-3d-options--from-grid "greeks-surface"
+                  '(:metric opt.greeks_grid :rows [(:spot 1 :dte 1)]) nil) :data))))
+
+(ert-deftest financial-chart-3d-options-density-points-covers-quantile-bands ()
+  (let* ((out '(:price_grid [80 90 100 110 120] :spot 100
+                :rows [(:expiry "near" :dte 30 :density [0.01 0.02 0.03 0.02 0.01]
+                        :quantiles (:p05 85 :p10 88 :p25 95 :p50 100 :p75 105 :p90 112 :p95 115))
+                       (:expiry "empty" :dte 0 :reason "empty")] ))
+         (points (financial-chart-3d-options--density-points out))
+         (data (append (plist-get points :data) nil)))
+    (should (= (length data) 5))
+    (should (equal (mapcar (lambda (p) (plist-get p :quantile_band)) data)
+                   '("below p05" "p05-p25" "p25-p75" "p75-p95" "above p95")))
+    (should (string-match-p "empty" (plist-get points :subtitle)))
+    (should (= (plist-get (car (last data)) :cumulative) 0.8))
+    (should-error (financial-chart-3d-options--density-points
+                   '(:price_grid [1 2] :rows [(:expiry "x" :density [1])]))
+                  :type 'financial-chart-invalid-data)
+    (should (equal (plist-get (financial-chart-3d-options--from-density nil
+                   '(:price_grid [1] :rows []) '(:title "Density")) :title)
+                   "Density"))))
+
+(ert-deftest financial-chart-3d-options-at-and-with-day-vary-by-input ()
+  (should (equal (financial-chart-3d-options--at '(0 10 20) [0 10 20] 5) '(0.5 . 5.0)))
+  (should-not (financial-chart-3d-options--at '(0) [1] 5))
+  (should (equal (financial-chart-3d-options--at '(1 1) [4 9] 1) '(0 . 4)))
+  (should (equal (append (financial-chart-3d-options-with-day
+                          '((:dte 20) (:dte 5 :day 9) (:dte "unknown"))) nil)
+                 '((:dte 20 :day 0) (:dte 5 :day 9) (:dte "unknown"))))
+  (should (equal (append (financial-chart-3d-options-with-day '((:dte 2) (:dte 1))) nil)
+                 '((:dte 2 :day 0) (:dte 1 :day 1))))
+  (let ((rows '((:x 1 :z 2 :y 4) (:x 2 :z 2 :y 4)
+                (:x 1 :z 1 :y 1) (:x 2 :z 1 :y 2))))
+    (should (seq-some (lambda (primitive) (equal (plist-get primitive :type) "heightfield"))
+                      (append (financial-chart-3d-options--surface nil rows :x "x" :z "z" :y "y") nil)))))
+
+(ert-deftest financial-chart-3d-options-show-uses-3d-when-available ()
+  (let (call)
+    (cl-letf (((symbol-function 'financial-chart-3d-available-p) (lambda () t))
+              ((symbol-function 'financial-chart-3d-open)
+               (lambda (&rest args) (setq call args) 'view)))
+      (should (eq (financial-chart-3d-options-show "pop-surface" '(:data [])) 'view))
+      (should (equal call '("pop-surface" :bindings (:data []) :show t))))))
+
 ;;; Without graphics.el: the 2D templates
 
 (ert-deftest financial-chart-3d-options-2d-fallback ()

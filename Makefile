@@ -6,6 +6,8 @@ EAS ?= ../../Personal/emacs/eas.el
 SRC_DIRS := src src/core src/indicators src/detectors src/charts src/integrations src/examples
 LOAD_PATHS := -L $(EAS)/src $(foreach dir,$(SRC_DIRS),-L $(dir))
 SOURCES := $(shell find src -type f -name '*.el' ! -name '*-test.el' ! -path '*/.elsa/*' -print)
+SOURCES_3D := $(filter src/financial-chart-3d%.el,$(SOURCES))
+SOURCES_2D := $(filter-out $(SOURCES_3D),$(SOURCES))
 PACKAGE_LOAD_PATHS := $(foreach dir,$(wildcard .deps/elpa/*),-L $(dir))
 
 ERT = $(EMACS) -Q --batch $(LOAD_PATHS) -L test $(foreach t,$(1),-l $(t)) \
@@ -49,7 +51,12 @@ branch-coverage: deps-3d
 	  --eval '(require (quote testcover))' \
 	  -l lint/elisp-branch-coverage.el \
 	  -f elisp-branch-coverage-batch --min 100 --missing \
-	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES) --test $(COVERAGE_TESTS)
+	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES_2D) --test $(TESTS)
+	FINANCIAL_CHART_BRANCH_COVERAGE=1 $(EMACS) -Q --batch $(LOAD_PATHS) -L test -L $(GRAPHICS_DIR)/lisp \
+	  --eval '(require (quote testcover))' \
+	  -l lint/elisp-branch-coverage.el \
+	  -f elisp-branch-coverage-batch --min 100 --missing \
+	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES_3D) --test $(TESTS_3D)
 
 # elsa-files isolates owned files when Emacs 30 dependency workers fail.
 types:

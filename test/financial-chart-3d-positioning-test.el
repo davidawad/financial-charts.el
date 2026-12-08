@@ -75,6 +75,12 @@ BINDINGS default to its example."
                     (:expiry "a" :strike 10 :call_oi 0 :put_oi 0)))
                  '((:expiry "b" :max_pain 10) (:expiry "a" :max_pain 10)))))
 
+(ert-deftest financial-chart-3d-positioning-max-pain-keeps-fractional-strike ()
+  (should (= (plist-get (car (financial-chart-3d-positioning-max-pain
+                              '((:expiry "fractional" :strike 1.5 :call_oi 0 :put_oi 0))))
+                        :max_pain)
+             1.5)))
+
 (ert-deftest financial-chart-3d-positioning-fixture-max-pain-is-the-chains ()
   ;; The fixture's opt.max_pain rows are what its chain gives.
   (let ((fixture (financial-chart-3d-positioning-test--fixture "oi")))
@@ -107,6 +113,91 @@ BINDINGS default to its example."
     ;; Puts dominate below 585, calls above: spot sits in positive gamma.
     (should (< 580 flip 585))
     (should (< flip (plist-get fixture :spot)))))
+
+(ert-deftest financial-chart-3d-positioning-metric-adapters-validate-and-bind ()
+  (let* ((oi (vector '(:expiry "2026-12-18"
+                       :input (:strikes [90 100] :call_open_interest [2 1] :put_open_interest [1 3])
+                       :output (:strike 100))))
+         (pain (financial-chart-3d-positioning--from-max-pain nil oi '(:spot 99)))
+         (stats (financial-chart-3d-positioning--from-chain-stats nil
+                  (vector '(:expiry "2026-12-18" :input (:strikes [90] :call_open_interest [2])
+                            :output (:contract_count 2 :min_iv 0.2 :max_iv 0.4))) '(:spot 99)))
+         (gex (financial-chart-3d-positioning--from-gex nil
+                (vector '(:expiry "2026-12-18" :side "call"
+                          :input (:underlying_price 100 :strikes [100] :gamma [1] :open_interest [100]
+                                  :dealer_position "long")
+                          :output (:underlying_price 100 :gex 1000000))) nil))
+         (skew (financial-chart-3d-positioning--from-skew nil
+                  (vector '(:date "2026-12-08" :tenor 30 :output (:rr25 0.03 :bf25 0.01))) nil))
+         (vrp (financial-chart-3d-positioning--from-vrp nil
+                (vector '(:date "2026-12-08" :iv_rank (:value 45) :calendar_ratio 1.2
+                          :output (:implied_vol 0.3 :realized_vol 0.2))) nil)))
+    (should (= (length (plist-get pain :data)) 2))
+    (should (= (plist-get pain :spot) 99))
+    (should (string-match-p "2 contracts over 1 expiries; IV 20.0% to 40.0%"
+                            (plist-get stats :description)))
+    (should (= (plist-get (aref (plist-get gex :data) 0) :call_gex) 1.0))
+    (should (= (plist-get (aref (plist-get skew :data) 0) :rr25) 3.0))
+    (should (= (plist-get (aref (plist-get vrp :data) 0) :vrp) 10.0))
+    (should (equal (plist-get (aref (plist-get vrp :data) 0) :iv_rank) 45))
+    (should-error (financial-chart-3d-positioning--entries [(:output nil)] nil '(:expiry) "expiry")
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--oi-rows [(:expiry "x" :input nil :output nil)] nil)
+                  :type 'financial-chart-invalid-data)
+    (should (= (plist-get (car (financial-chart-3d-positioning--oi-rows
+                                [(:expiry "x" :input (:strikes [1] :put_open_interest [2]) :output nil)] nil)) :call_oi)
+               0))
+    (should-error (financial-chart-3d-positioning--from-max-pain nil
+                   [(:expiry "x" :input (:strikes [1] :call_open_interest [1]) :output nil)] '(:spot 1))
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-max-pain nil oi nil)
+                  :type 'financial-chart-invalid-data)
+    (should (= (plist-get (financial-chart-3d-positioning--from-gex nil
+                   [(:expiry "x" :strike 100 :input (:underlying_price 100) :output (:gex 1000000))] nil) :spot)
+               100))
+    (should-error (financial-chart-3d-positioning--from-gex nil
+                   [(:expiry "x" :input (:underlying_price 100) :output (:gex 1))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-gex nil
+                   [(:expiry "x" :input (:underlying_price 100 :strikes [100] :gamma [1] :open_interest [1])
+                     :output (:underlying_price 100 :gex 1))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-gex nil
+                   [(:expiry "x" :input (:underlying_price 100 :strikes [100] :gamma [1] :open_interest [1])
+                     :output (:underlying_price 100 :gex nil))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-gex nil
+                   [(:expiry "x" :strike 100 :output (:gex 1))] nil)
+                  :type 'financial-chart-invalid-data)
+    (let* ((entries [(:expiry "x" :side "call"
+                      :input (:underlying_price 100 :strikes [100] :gamma [1] :open_interest [100]
+                              :dealer_position "long")
+                      :output (:gex 1000000))
+                     (:expiry "x" :side "put"
+                      :input (:underlying_price 100 :strikes [100] :gamma [1] :open_interest [100])
+                      :output (:underlying_price 100 :gex -1000000))])
+           (cells (plist-get (financial-chart-3d-positioning--from-gex nil entries nil) :data)))
+      (should (= (plist-get (aref cells 0) :call_gex) 1.0))
+      (should (= (plist-get (aref cells 0) :put_gex) -1.0)))
+    (should-error (financial-chart-3d-positioning--from-skew nil
+                   [(:date "x" :tenor 30 :output (:rr25 0.1))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-skew nil
+                   [(:output (:rr25 0.1 :bf25 0.2))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-vrp nil
+                   [(:date "x" :output (:implied_vol 0.1))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-positioning--from-vrp nil
+                   [(:output (:implied_vol 0.1 :realized_vol 0.2))] nil)
+                  :type 'financial-chart-invalid-data)
+    (should (null (financial-chart-3d-positioning-gamma-flip
+                   '((:strike 1 :call_gex 1 :put_gex 1)
+                     (:strike 2 :call_gex 2 :put_gex 1)))))
+    (should (= (financial-chart-3d-positioning-gamma-flip
+                '((:strike 1 :call_gex 1 :put_gex 1)
+                  (:strike 2 :call_gex 2 :put_gex 2)
+                  (:strike 3 :call_gex 3 :put_gex 1))) 2))))
 
 ;;; fc-strikes3d
 
@@ -154,6 +245,9 @@ BINDINGS default to its example."
     (let ((flip (aref (aref (plist-get (financial-chart-3d-positioning-test--prim gex "flip") :segments) 0) 0))
           (spot (aref (aref (plist-get (financial-chart-3d-positioning-test--prim gex "spot") :segments) 0) 0)))
       (should (< flip spot)))
+    (let* ((graphics (plist-put (financial-chart-3d-positioning-test--graphics "options-oi") :flip 585))
+           (prims (financial-chart-3d-positioning--strikes-mark graphics rows)))
+      (should (financial-chart-3d-positioning-test--prim prims "flip")))
     (should-not (financial-chart-3d-positioning-test--prim gex "max-pain"))))
 
 ;;; fc-skew3d

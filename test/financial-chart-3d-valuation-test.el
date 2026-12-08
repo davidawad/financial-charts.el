@@ -126,6 +126,38 @@
              (should (< (abs (- (plist-get a :growth) (plist-get b :growth))) 1.5e-4)))
     (should (= (length (plist-get example :data)) (* 12 13)))))
 
+(ert-deftest financial-chart-3d-valuation-metric-adapters-cover-valid-and-invalid-rows ()
+  (let* ((dcf (vector '(:as_of "2026-01-01" :price 10
+                        :output [(:wacc 0.1 :terminal_growth 0.02 :value_per_share 12)
+                                 (:wacc 0.1 :terminal_growth 0.03 :value_per_share nil)])
+                      '(:as_of "2026-06-01" :price 11
+                        :output [(:wacc 0.1 :terminal_growth 0.02 :value_per_share 14)])))
+         (dcf-bindings (financial-chart-3d-valuation--from-dcf nil dcf nil))
+         (kelly (financial-chart-3d-valuation--from-kelly-growth nil
+                  [(:edge 0.1 :fraction 0.5 :growth 0.04 :inputs (:model "binary" :sigma 0.2 :odds 1))
+                   (:edge 0.2 :fraction 0.4 :growth nil)] '(:floor -2)))
+         (series (financial-chart-3d-valuation--from-kelly-growth nil
+                   [(:edge 0.1 :fraction 0.2 :output (:value 0.03))
+                    (:edge 0.2 :fraction 0.3 :output (:value nil))] nil)))
+    (should (= (length (plist-get dcf-bindings :data)) 2))
+    (should (= (plist-get dcf-bindings :price) 11))
+    (should (= (plist-get (aref (plist-get dcf-bindings :data) 0) :value_per_share) 12.0))
+    (should (equal (plist-get kelly :model) "binary"))
+    (should (= (plist-get (aref (plist-get kelly :data) 1) :growth) -2.0))
+    (should (= (plist-get (aref (plist-get series :data) 1) :growth) -1.0))
+    (should-error (financial-chart-3d-valuation--from-dcf nil
+                   [(:output [(:terminal_growth 0.02 :value_per_share 1)])] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-valuation--from-dcf nil
+                   [(:output [(:wacc 0.1 :terminal_growth 0.02 :value_per_share nil)])] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-valuation--from-dcf nil
+                   [(:output [(:wacc 0.1 :terminal_growth 0.02 :value_per_share 1)])] nil)
+                  :type 'financial-chart-invalid-data)
+    (should-error (financial-chart-3d-valuation--from-kelly-growth nil
+                   [(:output [(:growth 0.1)])] nil)
+                  :type 'financial-chart-invalid-data)))
+
 ;;; Kelly
 
 (ert-deftest financial-chart-3d-valuation-kelly-growth ()
@@ -149,7 +181,8 @@
   (should (equal (plist-get (car (last (financial-chart-3d-kelly-surface :model "binary" :edges '(0.1)
                                                                           :fractions '(0.5 1.0) :floor -2.0)))
                             :growth)
-                 -2.0)))
+                 -2.0))
+  (should (= (length (financial-chart-3d-kelly-surface :model "binary" :edges '(0.1))) (* 20 1))))
 
 ;;; The marks
 
@@ -182,6 +215,14 @@
     (should (> (length contour) 4))
     (seq-doseq (s contour)
       (should (< (abs (- (aref s 1) (aref (aref plane 0) 1))) 0.1)))))
+
+(ert-deftest financial-chart-3d-valuation-surface-mark-falls-back-for-one-cell ()
+  (let* ((graphics (financial-chart-3d-valuation-test--graphics "dcf-sensitivity"))
+         (prims (financial-chart-3d-valuation--surface-mark
+                 graphics [(:wacc 0.1 :terminal_growth 0.02 :value_per_share 12)]))
+         (surface (financial-chart-3d-valuation-test--prim prims "surface")))
+    (should (equal (plist-get surface :type) "segments"))
+    (should-not (plist-get surface :segments))))
 
 (ert-deftest financial-chart-3d-valuation-revenue-traces-the-median ()
   (let* ((prims (financial-chart-3d-valuation-test--prims "revenue-surface"))

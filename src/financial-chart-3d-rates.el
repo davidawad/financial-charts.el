@@ -1252,7 +1252,7 @@ sit on the surface's dates and tenors."
   "Entry E as a history entry: its fields but :output, the output at KEY."
   (cl-check-type e (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type key (or null symbol string list))
-  (append (cl-loop for (k v) on e by #'cddr unless (eq k :output) append (list k v))
+  (append (cl-loop for (k v) on e by (1value #'cddr) unless (eq k :output) append (list k v))
           (list key (plist-get e :output))))
 
 ;; (financial-chart-3d-rates--dated :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil symbol string (list mixed))) mixed))

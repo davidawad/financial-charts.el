@@ -415,6 +415,30 @@
                  (financial-chart-3d-test--json-rows
                   (financial-chart-3d-book-history (financial-chart-3d--example-snapshot) 39)))))
 
+(ert-deftest financial-chart-3d-demo-book-streams-and-stops ()
+  (let ((callback nil) (timer 'timer) (pushed nil) (cancelled nil) (live t)
+        (view (eas-view--make :id "fc3d-test-demo"))
+        (batches '([(:op "update")])))
+    (cl-letf (((symbol-function 'financial-chart-3d--example-snapshot) (lambda () 'snapshot))
+              ((symbol-function 'financial-chart-3d-book-deltas) (lambda (_snapshot _steps) batches))
+              ((symbol-function 'financial-chart-3d-book-open) (lambda (&rest _) view))
+              ((symbol-function 'get-buffer) (lambda (_) (get-buffer-create " *fc3d-demo*")))
+              ((symbol-function 'buffer-live-p) (lambda (_) live))
+              ((symbol-function 'run-with-timer)
+               (lambda (_delay _interval fn) (setq callback fn) timer))
+              ((symbol-function 'cancel-timer) (lambda (value) (setq cancelled value)))
+              ((symbol-function 'financial-chart-3d-book-push)
+               (lambda (_view delta) (setq pushed delta))))
+      (should (eq (financial-chart-3d-demo-book 1 0.1) view))
+      (funcall callback)
+      (should (equal pushed [(:op "update")]))
+      (setq batches nil)
+      (funcall callback)
+      (should (eq cancelled timer))
+      (setq batches '([(:op "update")]) cancelled nil live nil)
+      (funcall callback)
+      (should (eq cancelled timer)))))
+
 ;;; Without graphics.el
 
 (ert-deftest financial-chart-3d-unavailable-is-a-clear-error ()
@@ -527,7 +551,14 @@
                            :heights [[1 2] [3 4]])
                           (:id "fallback" :type "points")))) 15))
     (cl-letf (((symbol-function 'graphics-anim-bounds) (lambda (_) [0 1 2 3 4 5])))
-      (should (= (length (financial-chart-3d--points '((:type "points")))) 8)))))
+      (should (= (length (financial-chart-3d--points '((:type "points")))) 8))
+      (cl-letf (((symbol-function 'graphics-anim-bounds) (lambda (_) nil)))
+        (should-not (financial-chart-3d--points '((:type "points"))))))
+    (should (equal (financial-chart-3d--points
+                    '((:id "line" :type "segments" :segments [[0 1 2 3]])
+                      (:id "axes" :type "segments" :segments [[0 0 0 0]])
+                      (:type "heightfield" :x [0 2] :z [10 12] :base 1 :y_scale 2 :heights [[1]])))
+                   '([1.0 3.0 11.0] [2.0 3.0 0.0] [0.0 1.0 0.0])))))
 
 (ert-deftest financial-chart-3d-drawdown-and-camera-adapters-retain-values ()
   (let ((calls 0)

@@ -212,6 +212,12 @@
     (let* ((adapted (eas-data-from "invest/cds-term" (vector output)))
            (data-rows (append (plist-get adapted :rows) nil)))
       (should (equal (plist-get (car data-rows) :shape_note) "widening")))
+    (should-error
+     (financial-chart-3d-rates-cds-term-rows
+      (plist-put (copy-sequence output) :buckets
+                 [(:label "0-2y" :from_years 0 :to_years 2 :conditional_pd 0.02)])
+      "auto")
+     :type 'financial-chart-invalid-data)
     (let* ((geometry (financial-chart-3d-rates--cds-term-geometry
                       '(:encoding (:x (:field "tenor") :z (:field "as_of") :y (:field "value")))
                       (append rows '((:row_kind "bucket" :as_of "2026-10-30"

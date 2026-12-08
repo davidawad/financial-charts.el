@@ -257,15 +257,14 @@
          (financial-chart-root root)
          (file (expand-file-name "docs/3d.md" root)))
     (make-directory (file-name-directory file) t)
-    (cl-letf (((symbol-function 'financial-chart-3d-variants) (lambda () nil)))
-      (unwind-protect
-          (progn
-            (financial-chart-3d-write-gallery)
-            (should (file-readable-p file))
-            (should (string-match-p "3D financial charts" (with-temp-buffer
-                                                              (insert-file-contents file)
-                                                              (buffer-string)))))
-        (delete-directory root t)))))
+    (unwind-protect
+        (progn
+          (financial-chart-3d-write-gallery)
+          (should (file-readable-p file))
+          (should (string-match-p "3D financial charts" (with-temp-buffer
+                                                            (insert-file-contents file)
+                                                            (buffer-string)))))
+      (delete-directory root t))))
 
 (ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
   (let ((directory (make-temp-file "fc3d-examples" t)))

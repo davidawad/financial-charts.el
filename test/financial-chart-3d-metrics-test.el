@@ -379,6 +379,13 @@ value of each enum slot and each of
                                                         :output))))
                    "missing_date"))))
 
+(ert-deftest financial-chart-3d-unknown-metric-messages-cover-both-cases ()
+  (should (equal (financial-chart-3d--unknown-metric-message "opt.risk_neutral_density" "payoff"
+                                                              '("density-surface"))
+                 "opt.risk_neutral_density does not feed payoff; it feeds density-surface"))
+  (should (equal (financial-chart-3d--unknown-metric-message "missing.metric" "payoff" nil)
+                 "missing.metric feeds no 3D template; see `financial-chart-3d-metric-templates'")))
+
 (ert-deftest financial-chart-3d-metric-registry-merges-duplicate-metrics ()
   (cl-letf (((symbol-function 'financial-chart-3d--metric-adapters)
              (lambda () '(("metric.a" "first" ignore)

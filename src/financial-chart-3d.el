@@ -1774,6 +1774,17 @@ Metric ids are `invest metric run' ids; every pair is one
     (1value (nreverse alist))))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
+;; (financial-chart-3d--unknown-metric-message :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) (or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) (or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function)) string))
+(defun financial-chart-3d--unknown-metric-message (metric-id template feeds)
+  "Explain why METRIC-ID does not feed TEMPLATE, given its FEEDS."
+  (cl-check-type metric-id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type template (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type feeds (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (if feeds
+      (format "%s does not feed %s; it feeds %s" metric-id template (string-join feeds ", "))
+    (format "%s feeds no 3D template%s%s; see `financial-chart-3d-metric-templates'" metric-id "" "")))
+
+;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-bindings-from-metric (template metric-id output &rest args)
   "Bindings for TEMPLATE from OUTPUT, what `invest metric run METRIC-ID' emits.
 OUTPUT is the metric's JSON parsed as eas parses it (plists with
@@ -1800,13 +1811,8 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
     (unless adapter
       (let ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates)))))
         (noreturn
-         (signal 'financial-chart-invalid-data
-                 (list (if feeds
-                           (format "%s does not feed %s; it feeds %s"
-                                   metric-id template (string-join feeds ", "))
-                         (format "%s feeds no 3D template%s%s; see `financial-chart-3d-metric-templates'"
-                                 metric-id "" ""))
-                       :code "unknown_metric" :index nil :field "metric")))))
+         (financial-chart--invalid nil "metric" "unknown_metric" "%s"
+                                   (financial-chart-3d--unknown-metric-message metric-id template feeds)))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

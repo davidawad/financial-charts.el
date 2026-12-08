@@ -443,7 +443,7 @@ PRICES themselves."
                  collect (financial-chart-3d-market--round (+ (car prices) (* i tick)) 6))
       (reverse prices))))
 
-;; (financial-chart-3d-market--book-half-extent :: (function (number integer) number))
+;; (financial-chart-3d-market--book-half-extent :: (function (number int) number))
 (defun financial-chart-3d-market--book-half-extent (half-extent count)
   "Half extent of one cell in a grid COUNT cells wide."
   (cl-check-type half-extent number)

@@ -1799,12 +1799,14 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
                            (financial-chart-3d--metric-adapters))))
     (unless adapter
       (let ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates)))))
-        (noreturn (financial-chart--invalid
-         nil "metric" "unknown_metric"
-         (if feeds
-             "%s does not feed %s; it feeds %s"
-           "%s feeds no 3D template%s%s; see `financial-chart-3d-metric-templates'")
-         metric-id (if feeds template "") (if feeds (string-join feeds ", ") "")))))
+        (noreturn
+         (signal 'financial-chart-invalid-data
+                 (list (if feeds
+                           (format "%s does not feed %s; it feeds %s"
+                                   metric-id template (string-join feeds ", "))
+                         (format "%s feeds no 3D template%s%s; see `financial-chart-3d-metric-templates'"
+                                 metric-id "" ""))
+                       :code "unknown_metric" :index nil :field "metric")))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

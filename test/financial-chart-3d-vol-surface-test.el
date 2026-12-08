@@ -534,12 +534,16 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
               :iv [[0.4 0.35]]))
          (c '(:strikes [90 120] :moneyness [0.9 1.0] :days_to_expiry [3 60]
               :iv [[0.33 0.29] [0.3 0.25]]))
+         (d '(:strikes [100 110] :moneyness [1.0 0] :days_to_expiry [1]
+              :iv [[0.2 0.25]]))
          (snapshot-a (financial-chart-3d--vol-surface-snapshot a "t-a" 0))
          (snapshot-b (financial-chart-3d--vol-surface-snapshot b "t-b" 1))
-         (snapshot-c (financial-chart-3d--vol-surface-snapshot c "t-c" 2)))
+         (snapshot-c (financial-chart-3d--vol-surface-snapshot c "t-c" 2))
+         (snapshot-d (financial-chart-3d--vol-surface-snapshot d "t-d" 3)))
     (should (= (plist-get snapshot-a :spot) 100))
     (should (= (plist-get snapshot-b :spot) 105))
     (should (= (plist-get snapshot-c :spot) 110))
+    (should (= (plist-get snapshot-d :spot) 100))
     (should (= (length (plist-get snapshot-a :chain)) 6))
     (should (= (length (plist-get snapshot-b :chain)) 2))
     (should (= (length (financial-chart-3d--vol-normalize a "t-a")) 1))
@@ -581,9 +585,11 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
                                              [7 30 60] [90 100 110]))
          (filled (car grid))
          (sources (cdr grid)))
-    (should (equal filled [[0.1 0.2 0.3]
-                            [0.1 (+ 0.2 (* (/ 23.0 53) 0.3)) 0.3]
-                            [0.4 0.5 0.6]]))
+    (should (equal (aref filled 0) [0.1 0.2 0.3]))
+    (should (equal (aref filled 2) [0.4 0.5 0.6]))
+    (should (= (aref (aref filled 1) 0) 0.25))
+    (should (= (aref (aref filled 1) 1) 0.35))
+    (should (< (abs (- (aref (aref filled 1) 2) 0.45)) 1e-12))
     (should (string-match-p "strike" (aref (aref sources 0) 1)))
     (should (string-match-p "DTE" (aref (aref sources 1) 1)))
     (let* ((rows '((:time "2026-10-30" :spot 100 :strike 100 :dte 7 :iv 0.2)

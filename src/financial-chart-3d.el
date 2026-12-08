@@ -1812,12 +1812,11 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
   (let ((adapter (seq-find (lambda (a) (and (equal (car a) metric-id) (equal (nth 1 a) template)))
                            (financial-chart-3d--metric-adapters))))
     (unless adapter
-      (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
-             (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
-        (noreturn
-         (let ((failure (funcall #'financial-chart--invalid
-                                 nil "metric" "unknown_metric" "%s" message)))
-           failure))))
+      (noreturn
+       (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
+              (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
+         (funcall #'financial-chart--invalid
+                  nil "metric" "unknown_metric" "%s" message))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

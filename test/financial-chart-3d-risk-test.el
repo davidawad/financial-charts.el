@@ -117,7 +117,7 @@
 
 (ert-deftest financial-chart-3d-risk-normalizers-and-correlation-adapter ()
   (should (eq (financial-chart-3d-risk--key "date") :date))
-  (should (eq (financial-chart-3d-risk--key :date) :date))
+  (should (eq (financial-chart-3d-risk--key :one) :one))
   (should (eq (financial-chart-3d-risk--key "other") :other))
   (should (= (financial-chart-3d-risk--opt nil "missing" 7) 7))
   (should (= (financial-chart-3d-risk--opt '(:value :null) "value" 7) 7))
@@ -141,7 +141,7 @@
   (should (equal (financial-chart-3d-risk--matrix-values '(:correlation [[1]])) [[1]]))
   (should (equal (financial-chart-3d-risk--matrix-values '(:values [[1]])) [[1]]))
   (should (= (financial-chart-3d-risk--need 3 0 "value" "missing" "missing") 3))
-  (should (= (financial-chart-3d-risk--need 4 0 "value" "missing" "missing") 4))
+  (should (equal (financial-chart-3d-risk--need "present" 0 "value" "missing" "missing") "present"))
   (should-error (financial-chart-3d-risk--need nil 0 "value" "missing" "missing")
                 :type 'financial-chart-invalid-data)
   (should-not (financial-chart-3d-risk-quantile [] 0.5))
@@ -307,6 +307,7 @@
     (should (<= (length bars) (* 4 17)))
     (let* ((shared-graphics (plist-put (plist-put (copy-sequence graphics) :bins 17) :scale "shared"))
            (shared (financial-chart-3d-risk--histogram-mark shared-graphics rows)))
+      (should (equal (plist-get shared-graphics :scale) "shared"))
       (should (> (length (plist-get (financial-chart-3d-risk-test--prim shared "bars") :boxes)) 0)))))
 
 (ert-deftest financial-chart-3d-risk-ribbons-default-color-when-sharpe-is-missing ()
@@ -315,7 +316,7 @@
                  (:date "2026-01-01" :series "B" :value 2)
                  (:date "2026-02-01" :series "B" :value 3)))
          (prims (financial-chart-3d-risk--ribbons-mark nil rows)))
-    (should (> (length (plist-get (financial-chart-3d-risk-test--prim prims "surface") :vertices)) 0))))
+    (should (> (length (plist-get (financial-chart-3d-risk-test--prim prims "slabs") :vertices)) 0))))
 
 ;;; Frontier
 

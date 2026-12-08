@@ -477,6 +477,29 @@ PARAMS-OF gives a detector's parameters."
     (should (equal (mapcar (lambda (event) (plist-get event :direction)) falling-atr)
                    '(bearish bullish)))))
 
+(ert-deftest financial-chart-harness-retracement-window-recomputes-expired-extremes ()
+  (let* ((bars [(:high 100 :low 95) (:high 90 :low 80) (:high 95 :low 85)])
+         (events (financial-chart-swing--retracements bars 2 '(0 0.5 1))))
+    ;; At the last bar, the original high is outside the window and the
+    ;; rolling extrema must be recomputed from bars 1 and 2.
+    (should (= (length events) 3))
+    (should (= (plist-get (car (last events)) :index) 2))
+    (should (equal (plist-get (plist-get (car (last events)) :geometry) :from) '(1 . 80)))
+    (should (equal (plist-get (plist-get (car (last events)) :geometry) :to) '(2 . 95)))))
+
+(ert-deftest financial-chart-harness-auto-sr-picks-nearest-of-multiple-clusters ()
+  (let* ((bars [(:high 100 :low 100) (:high 90 :low 90) (:high 100 :low 100)
+                (:high 110 :low 110) (:high 100 :low 100) (:high 105 :low 105)
+                (:high 100 :low 100)])
+         (events (financial-chart-swing--auto-sr bars '(:left 1 :right 1 :tolerance 0.15)))
+         (joined-event (nth 2 events)))
+    ;; The 100 trough is within the band of both prior clusters (90 and
+    ;; 110), so the detector must compare their distances and choose one.
+    (should (= (length events) 4))
+    (should (= (plist-get joined-event :index) 4))
+    (should (memq (plist-get (plist-get joined-event :evidence) :cluster) '(0 1)))
+    (should (= (plist-get (plist-get joined-event :evidence) :pivots) 2))))
+
 (ert-deftest financial-chart-harness-three-methods-checks-both-range-edges ()
   "The middle-bar range checks accept a close inside either first-bar edge."
   (let ((rising

@@ -59,7 +59,7 @@ branch-coverage: deps-3d
 	  --eval '(require (quote testcover))' \
 	  -l lint/elisp-branch-coverage.el \
 	  -f elisp-branch-coverage-batch --min 100 --missing \
-	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES_3D) --test $(TESTS_3D)
+	  --selector t --src $(SOURCES_3D) --test $(TESTS_3D)
 
 # elsa-files isolates owned files when Emacs 30 dependency workers fail.
 types:

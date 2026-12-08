@@ -252,6 +252,22 @@
             (should (file-readable-p (expand-file-name name (expand-file-name "3d" examples))))))
       (delete-directory root t))))
 
+(ert-deftest financial-chart-3d-write-gallery-uses-default-paths ()
+  (let* ((root (make-temp-file "fc3d-gallery-default" t))
+         (financial-chart-root root)
+         (financial-chart-3d-golden-directory (expand-file-name "goldens" root))
+         (file (expand-file-name "docs/3d.md" root)))
+    (make-directory (file-name-directory file) t)
+    (cl-letf (((symbol-function 'financial-chart-3d-variants) (lambda () nil)))
+      (unwind-protect
+          (progn
+            (financial-chart-3d-write-gallery)
+            (should (file-readable-p file))
+            (should (string-match-p "3D financial charts" (with-temp-buffer
+                                                              (insert-file-contents file)
+                                                              (buffer-string)))))
+        (delete-directory root t)))))
+
 (ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
   (let ((directory (make-temp-file "fc3d-examples" t)))
     (unwind-protect
@@ -352,6 +368,8 @@
     (puthash (financial-chart-3d--name "ohlc") previous eas-views)
     (cl-letf (((symbol-function 'financial-chart-3d--ensure) #'ignore)
               ((symbol-function 'graphics-eas-ensure-core) #'ignore)
+              ((symbol-function 'financial-chart-3d-variants) (lambda () '("ohlc")))
+              ((symbol-function 'completing-read-multiple) (lambda (&rest _) '("ohlc")))
               ((symbol-function 'delete-other-windows) #'ignore)
               ((symbol-function 'window-total-width) (lambda () 80))
               ((symbol-function 'window-total-height) (lambda () 24))
@@ -363,7 +381,8 @@
               ((symbol-function 'financial-chart-3d--close) (lambda (view) (setq closed view)))
               ((symbol-function 'financial-chart-3d-open) (lambda (&rest _) fresh))
               ((symbol-function 'graphics-eas-show) (lambda (view &rest _) (setq shown view))))
-      (financial-chart-3d-gallery '("ohlc"))
+      (let ((current-prefix-arg '(4))) (call-interactively #'financial-chart-3d-gallery))
+      (let ((current-prefix-arg nil)) (call-interactively #'financial-chart-3d-gallery))
       (should (eq selected pane))
       (should (eq closed previous))
       (should (eq shown fresh)))))
@@ -509,10 +528,29 @@
       (financial-chart-3d-book-close view)))
   (should-error (financial-chart-3d-book-open nil :template "nope") :type 'financial-chart-invalid-book))
 
+(ert-deftest financial-chart-3d-book-open-uses-template-id-by-default ()
+  (let ((view (financial-chart-3d-book-open (financial-chart-3d--example-snapshot) :template "ladder")))
+    (unwind-protect
+        (should (equal (eas-view-id view) "fc3d/book:ladder"))
+      (financial-chart-3d-book-close view))))
+
 (ert-deftest financial-chart-3d-depth-live-example-is-generated ()
   (should (equal (append (plist-get (financial-chart-3d-test--json "examples/3d/depth-live.data.json") :data) nil)
                  (financial-chart-3d-test--json-rows
                   (financial-chart-3d-book-history (financial-chart-3d--example-snapshot) 39)))))
+
+(ert-deftest financial-chart-3d-depth-mark-builds-row-tooltips ()
+  (let ((seen nil))
+    (cl-letf (((symbol-function 'graphics-eas-primitives) (lambda (&rest _) '(primitive)))
+              ((symbol-function 'financial-chart-3d--tip-built-in)
+               (lambda (_primitives rows tip)
+                 (setq seen (funcall tip (car rows)))
+                 '(decorated))))
+      (should (equal (financial-chart-3d--depth-mark
+                      '(:encoding (:x "price" :y "size" :color "side"))
+                      '((:price 101 :size 3 :side "ask")))
+                     '(decorated)))
+      (should (equal seen (financial-chart-3d-tip "ask 101.00" "cumulative size 3.00"))))))
 
 (ert-deftest financial-chart-3d-demo-book-streams-and-stops ()
   (let ((callback nil) (timer 'timer) (pushed nil) (cancelled nil) (live t)
@@ -688,6 +726,13 @@
     (should (equal (plist-get fit :target) [1.0 0.0 -0.0]))
     (should (> (plist-get fit :distance) 0.0)))
   (should (equal (financial-chart-3d-num 'unset) "unset")))
+
+(ert-deftest financial-chart-3d-drawdown-preserves-unhandled-primitives ()
+  (let ((primitive '(:id "kept" :type "custom" :payload [1 2 3])))
+    (cl-letf (((symbol-function 'graphics-eas-primitives) (lambda (&rest _) (list primitive))))
+      (should (equal (append (financial-chart-3d--drawdown-mark
+                              '(:encoding (:x "date" :y "close")) '((:date 1 :close 10))) nil)
+                     (list primitive))))))
 
 (ert-deftest financial-chart-3d-metric-helper-shapes-are-preserved ()
   (should (equal (financial-chart-3d-metric-entries '(:as_of "today"))

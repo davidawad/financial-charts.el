@@ -213,6 +213,45 @@
                        24))))
       (delete-directory directory t))))
 
+(ert-deftest financial-chart-3d-write-goldens-uses-defaults ()
+  (let* ((directory (make-temp-file "fc3d-goldens-default" t))
+         (financial-chart-3d-golden-directory directory)
+         (financial-chart-3d-golden-phases '((1.0 . "")))
+         (frame (make-vector 0 nil)))
+    (cl-letf (((symbol-function 'financial-chart-3d--ensure) #'ignore)
+              ((symbol-function 'graphics-ensure-core) #'ignore)
+              ((symbol-function 'financial-chart-3d-variants) (lambda () '("ohlc")))
+              ((symbol-function 'financial-chart-3d-frame) (lambda (&rest _) frame))
+              ((symbol-function 'graphics-frame-write-file)
+               (lambda (file _frame _width _height) (with-temp-file file (insert "frame"))))
+              ((symbol-function 'graphics-eas-braille-text) (lambda (&rest _) "text")))
+      (unwind-protect
+          (progn
+            (financial-chart-3d-write-goldens)
+            (should (file-readable-p (expand-file-name "ohlc.frame" directory)))
+            (should (equal (with-temp-buffer
+                             (insert-file-contents (expand-file-name "ohlc.txt" directory))
+                             (buffer-string)) "text"))
+            (should (equal (financial-chart-3d--capitalize "") "")))
+        (delete-directory directory t)))))
+
+(ert-deftest financial-chart-3d-write-examples-uses-default-directory ()
+  (let* ((root (make-temp-file "fc3d-examples-default" t))
+         (financial-chart-root root)
+         (source financial-chart-test-root)
+         (examples (expand-file-name "examples" root)))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "order-book" examples) t)
+          (copy-file (expand-file-name "examples/payoff.data.json" source)
+                     (expand-file-name "payoff.data.json" examples))
+          (copy-file (expand-file-name "examples/order-book/book.json" source)
+                     (expand-file-name "book.json" (expand-file-name "order-book" examples)))
+          (financial-chart-3d-write-examples)
+          (dolist (name '("payoff.data.json" "payoff-curves.data.json" "depth-live.data.json"))
+            (should (file-readable-p (expand-file-name name (expand-file-name "3d" examples))))))
+      (delete-directory root t))))
+
 (ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
   (let ((directory (make-temp-file "fc3d-examples" t)))
     (unwind-protect
@@ -573,6 +612,15 @@
     (should-error (financial-chart-3d--candles '(:encoding (:x "time")) layout
                                                 '((:time "bad" :open 1 :high 2 :low 0 :close nil)))
                   :type 'error)))
+
+(ert-deftest financial-chart-3d-candles-cover-flat-range-and-invalid-volume ()
+  (let* ((rows '((:time "same" :open 10 :high 10 :low 10 :close 10 :volume "unknown")))
+         (layout (financial-chart-3d--candle-layout '(:encoding (:x "time")) rows nil))
+         (primitives (financial-chart-3d--candles '(:encoding (:x "time")) layout rows)))
+    (should (= (plist-get layout :hi) 11.0))
+    (should (= (plist-get layout :lo) 10.0))
+    (should (= (plist-get layout :vmax) 0.0))
+    (should (= (length (plist-get (nth 2 primitives) :boxes)) 1))))
 
 (ert-deftest financial-chart-3d-binding-and-example-writer-results-are-usable ()
   (let* ((greeks (financial-chart-3d-bindings "greeks-by-strike" [(:strike 100 :delta 0.5)]))

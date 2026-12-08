@@ -379,5 +379,17 @@ value of each enum slot and each of
                                                         :output))))
                    "missing_date"))))
 
+(ert-deftest financial-chart-3d-metric-registry-merges-duplicate-metrics ()
+  (cl-letf (((symbol-function 'financial-chart-3d--metric-adapters)
+             (lambda () '(("metric.a" "first" ignore)
+                          ("metric.a" "second" ignore)
+                          ("metric.b" "only" ignore)))))
+    (should (equal (financial-chart-3d-metric-templates)
+                   '(("metric.a" "first" "second") ("metric.b" "only")))))
+  (let ((err (should-error (financial-chart-3d-bindings-from-metric
+                            "payoff" "opt.risk_neutral_density" nil)
+                           :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (cddr err) :code) "unknown_metric"))))
+
 (provide 'financial-chart-3d-metrics-test)
 ;;; financial-chart-3d-metrics-test.el ends here

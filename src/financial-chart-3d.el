@@ -1671,10 +1671,10 @@ buffer stops it."
   (interactive)
   (cl-check-type steps (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type interval (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let* ((snapshot (1value (financial-chart-3d--example-snapshot)))
+  (let* ((snapshot (financial-chart-3d--example-snapshot))
          (batches (financial-chart-3d-book-deltas snapshot (or steps 240)))
          (view (financial-chart-3d-book-open snapshot :id "fc3d/book-demo" :show t))
-         (buffer (get-buffer (1value (format "*graphics-eas %s*" (eas-view-id view)))))
+         (buffer (get-buffer (format "*graphics-eas %s*" (eas-view-id view))))
          (timer nil))
     (setq timer (run-with-timer
                  0 (or interval 0.2)
@@ -1772,8 +1772,8 @@ Metric ids are `invest metric run' ids; every pair is one
       (let ((cell (assoc metric alist)))
         (1value (if cell
                     (progn (nconc cell (list template)) nil)
-                  (progn (push (list metric template) alist) nil)))))
-    (1value (nreverse alist))))
+                  (1value (progn (push (list metric template) alist) nil)))))
+    (1value (nreverse alist)))))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 ;; (financial-chart-3d--unknown-metric-message :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) (or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) (or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function)) string))
@@ -1813,8 +1813,8 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
     (unless adapter
       (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
              (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
-        (noreturn
-         (financial-chart--invalid nil "metric" "unknown_metric" "%s" message))))
+        (let ((data (list message :code "unknown_metric" :index nil :field "metric")))
+          (noreturn (signal 'financial-chart-invalid-data data)))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

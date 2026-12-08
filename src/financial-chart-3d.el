@@ -116,7 +116,7 @@
   "The registry name of variant NAME (\"ohlc\" or \"fc3d/ohlc\")."
   (cl-check-type name (or null string symbol))
   (let ((prefix (1value (concat financial-chart-3d-namespace "/"))))
-    (if (string-prefix-p prefix name) name (concat prefix name))))
+    (if (string-prefix-p (1value prefix) name) name (concat (1value prefix) name))))
 
 ;; (financial-chart-3d--base :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-3d--base (name)
@@ -1768,11 +1768,12 @@ The groups are `financial-chart-3d-metric-adapter-groups'."
 Metric ids are `invest metric run' ids; every pair is one
 `financial-chart-3d-bindings-from-metric' call."
   (let (alist)
-    (pcase-dolist (`(,metric ,template ,_) (financial-chart-3d--metric-adapters))
-      (let ((cell (assoc metric alist)))
-        (if cell
-            (nconc cell (list template))
-          (push (list metric template) alist))))
+    (1value
+     (pcase-dolist (`(,metric ,template ,_) (financial-chart-3d--metric-adapters))
+       (let ((cell (assoc metric alist)))
+         (if cell
+             (nconc cell (list template))
+           (push (list metric template) alist)))))
     (nreverse alist)))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -1813,8 +1814,10 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
     (unless adapter
       (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
              (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
-        (noreturn (funcall #'financial-chart--invalid
-                           nil "metric" "unknown_metric" "%s" message))))
+        (noreturn
+         (let ((failure (funcall #'financial-chart--invalid
+                                 nil "metric" "unknown_metric" "%s" message)))
+           failure))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

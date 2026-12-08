@@ -28,6 +28,11 @@ melpa-check:
 clean:
 	find src -name '*.elc' -delete
 
+# One line per test file. Keep this before COVERAGE_TESTS, which is an
+# immediate assignment.
+TESTS_3D := test/financial-chart-3d-test.el
+TESTS_3D += $(sort $(filter-out test/financial-chart-3d-test.el,$(wildcard test/financial-chart-3d*-test.el)))
+
 # Coverage and static-analysis gates.  Keep the file set aligned with the
 # package sources and ERT suite above.
 coverage: deps-3d
@@ -92,9 +97,6 @@ deps-3d:
 	  git -C $(EAS3D_DIR) checkout -q --detach $$rev
 	$(MAKE) -C $(GRAPHICS_DIR) module EAS_DIR=$(CURDIR)/$(EAS3D_DIR)/src
 
-# One line per test file.
-TESTS_3D := test/financial-chart-3d-test.el
-TESTS_3D += $(sort $(filter-out test/financial-chart-3d-test.el,$(wildcard test/financial-chart-3d*-test.el)))
 COVERAGE_TESTS := $(TESTS) $(TESTS_3D)
 COVERAGE_ERT_SELECTOR := (not (member financial-chart-harness-events-are-event-v1 financial-chart-harness-no-look-ahead financial-chart-harness-price-invariance financial-chart-harness-determinism financial-chart-harness-talib-oracle financial-chart-presets-every-shipped-preset-expands-and-renders))
 

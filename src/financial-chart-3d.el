@@ -108,14 +108,14 @@
 ;; (financial-chart-3d-variants :: (function () mixed))
 (defun financial-chart-3d-variants ()
   "Names of the 3D variants (\"ohlc\", ...), one per financial-chart template."
-  (mapcar #'file-name-base
-          (directory-files financial-chart-3d-templates-directory nil "\\.json\\'")))
+  (1value (mapcar #'file-name-base
+                  (directory-files financial-chart-3d-templates-directory nil "\\.json\\'"))))
 
 ;; (financial-chart-3d--name :: (function ((or nil string symbol)) mixed))
 (defun financial-chart-3d--name (name)
   "The registry name of variant NAME (\"ohlc\" or \"fc3d/ohlc\")."
   (cl-check-type name (or null string symbol))
-  (let ((prefix (concat financial-chart-3d-namespace "/")))
+  (let ((prefix (1value (concat financial-chart-3d-namespace "/"))))
     (if (string-prefix-p prefix name) name (concat prefix name))))
 
 ;; (financial-chart-3d--base :: (function ((or nil string symbol)) mixed))
@@ -1771,7 +1771,7 @@ Metric ids are `invest metric run' ids; every pair is one
     (pcase-dolist (`(,metric ,template ,_) (financial-chart-3d--metric-adapters))
       (let ((cell (assoc metric alist)))
         (if cell (nconc cell (list template)) (push (list metric template) alist))))
-    (nreverse alist)))
+    (1value (nreverse alist))))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-bindings-from-metric (template metric-id output &rest args)

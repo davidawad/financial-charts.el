@@ -128,6 +128,38 @@
     (should (equal (financial-chart-3d-futures-rows rows) rows))
     (should (equal (financial-chart-3d-futures-rows (append rows nil)) rows))))
 
+(ert-deftest financial-chart-3d-futures-metric-adapter-checks-shapes-and-arguments ()
+  (let* ((rows [(:kind "spot" :time "2026-10-31" :price 7580.07)])
+         (input (financial-chart-3d-futures-test--es-output))
+         (plain (financial-chart-3d-futures--from-metric "futures-curve" input nil))
+         (measured (financial-chart-3d-futures--from-metric
+                    "futures-curve" input '(:title "ES curve" :measure "basis"))))
+    (should (equal (financial-chart-3d-futures--normalized
+                    (list :schema "data/v1" :rows rows))
+                   (list (aref rows 0))))
+    (should (equal (financial-chart-3d-futures--normalized (list :values rows))
+                   (list (aref rows 0))))
+    (should-not (financial-chart-3d-futures--normalized (aref rows 0)))
+    (should-not (financial-chart-3d-futures--normalized ["not a futures row"]))
+    (should-not (plist-member plain :measure))
+    (should (equal (plist-get measured :title) "ES curve"))
+    (should (equal (plist-get measured :measure) "basis")))
+  (cl-letf (((symbol-function 'financial-chart-3d-metric-entries)
+             (lambda (_output) 'not-a-list)))
+    (should-error (financial-chart-3d-futures--metric-rows nil nil)
+                  :type 'wrong-type-argument))
+  (cl-letf (((symbol-function 'financial-chart-3d-metric-entries)
+             (lambda (_output) (list (list :output '(:contracts [])))))
+            ((symbol-function 'financial-chart-3d-metric-list)
+             (lambda (_value) [(:years 1.0 :price 10)])))
+    (should-error (financial-chart-3d-futures--metric-rows nil nil)
+                  :type 'wrong-type-argument))
+  (let ((err (should-error (financial-chart-3d-futures-rows
+                            '(:as_of "2026-10-31" :contracts [(:years 1.0)]))
+                           :type 'financial-chart-invalid-data)))
+    (should (equal (plist-get (financial-chart-error-data err) :field) "price"))
+    (should (equal (plist-get (financial-chart-error-data err) :code) "missing_price"))))
+
 (ert-deftest financial-chart-3d-futures-single-snapshot-opens-in-3d ()
   ;; The live repro: one real output (years only), with and without the
   ;; spot and as_of it was run on, through the full 3D open.

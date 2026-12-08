@@ -146,9 +146,9 @@ Loading it registers this package's marks (`financial-chart-3d-marks')."
   "Load graphics.el or signal `financial-chart-3d-unavailable'."
   (unless (financial-chart-3d-available-p)
     (signal 'financial-chart-3d-unavailable
-            (list (concat "3D charts need graphics.el, which is not on `load-path': clone "
-                          "gitlab.com/davidawad/graphics-el, build its Rust module (make module) "
-                          "and add its lisp/ to `load-path' (2D charts need none of it)")
+            (list (1value (concat "3D charts need graphics.el, which is not on `load-path': clone "
+                                  "gitlab.com/davidawad/graphics-el, build its Rust module (make module) "
+                                  "and add its lisp/ to `load-path' (2D charts need none of it)"))
                   :code "GRAPHICS_MISSING"
                   :feature (symbol-name financial-chart-3d-graphics-feature)))))
 

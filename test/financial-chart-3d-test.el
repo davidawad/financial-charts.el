@@ -587,6 +587,14 @@
     (should-error (financial-chart-3d-book-open (financial-chart-3d--example-snapshot))
                   :type 'financial-chart-3d-unavailable)))
 
+(ert-deftest financial-chart-3d-unavailable-errors-name-the-feature ()
+  (let (messages)
+    (dolist (feature '(fc3d-missing-one fc3d-missing-two))
+      (let ((financial-chart-3d-graphics-feature feature))
+        (let ((err (should-error (financial-chart-3d--ensure) :type 'financial-chart-3d-unavailable)))
+          (push (plist-get (cddr err) :feature) messages))))
+    (should (equal (nreverse messages) '("fc3d-missing-one" "fc3d-missing-two")))))
+
 (ert-deftest financial-chart-3d-loads-and-draws-2d-without-graphics ()
   (let* ((eas (file-name-directory (locate-library "eas")))
          (root financial-chart-test-root)
@@ -619,8 +627,18 @@
 (ert-deftest financial-chart-3d-helper-branches-preserve-input-shapes ()
   (should (equal (financial-chart-3d--name "ohlc") "fc3d/ohlc"))
   (should (equal (financial-chart-3d--name "fc3d/ohlc") "fc3d/ohlc"))
+  (should (equal (financial-chart-3d--name "payoff") "fc3d/payoff"))
   (should (eq (financial-chart-3d--key :time) :time))
   (should (eq (financial-chart-3d--key "time") :time))
+  (should (eq (financial-chart-3d--key "close") :close))
+  (let ((directory (make-temp-file "fc3d-variants" t)))
+    (unwind-protect
+        (progn
+          (with-temp-file (expand-file-name "first.json" directory))
+          (with-temp-file (expand-file-name "second.json" directory))
+          (let ((financial-chart-3d-templates-directory directory))
+            (should (equal (financial-chart-3d-variants) '("first" "second")))))
+      (delete-directory directory t)))
   (should (equal (financial-chart-3d--field '(:encoding (:x "date")) "x" "time") :date))
   (should (equal (financial-chart-3d--field '(:encoding (:x (:field "close"))) "x" "time") :close))
   (should (equal (financial-chart-3d--field '(:encoding (:x 7)) "x" "time") :time))
@@ -630,6 +648,8 @@
   (let ((graphics-eas-mark-params '(:time 2)))
     (should (= (financial-chart-3d--phase '(:timeline (:duration 10))) 0.2))
     (should (= (financial-chart-3d--phase '(:timeline (:duration 10 :param "time"))) 0.2)))
+  (let ((graphics-eas-mark-params '(:elapsed 5)))
+    (should (= (financial-chart-3d--phase '(:timeline (:duration 10 :param "elapsed"))) 0.5)))
   (should (= (financial-chart-3d--phase '(:timeline (:duration 0))) 1.0)))
 
 (ert-deftest financial-chart-3d-candle-and-profile-boundaries-are-drawn ()
@@ -666,7 +686,15 @@
     (unwind-protect
         (progn
           (should (equal (plist-get greeks :data) [(:strike 100 :delta 0.5)]))
+          (should (equal (plist-get (financial-chart-3d-bindings
+                                     "greeks-by-strike" [(:strike 100 :delta 0.5) (:strike 110 :delta 0.2)]) :data)
+                         [(:strike 100 :delta 0.5) (:strike 110 :delta 0.2)]))
           (should (>= (length (plist-get payoff :surface)) 2))
+          (should-not (equal (plist-get payoff :surface)
+                             (plist-get (financial-chart-3d-bindings
+                                         "payoff" (list :data '((90 -5) (100 0) (110 5))
+                                                         :vol 0.4 :days [10]))
+                                        :surface)))
           (should (equal (length (financial-chart-3d-metric-templates))
                          (length (delete-dups (mapcar #'car (financial-chart-3d--metric-adapters))))))
           (should (eq (financial-chart-3d-write-examples directory) nil))

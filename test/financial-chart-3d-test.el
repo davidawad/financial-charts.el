@@ -255,7 +255,6 @@
 (ert-deftest financial-chart-3d-write-gallery-uses-default-paths ()
   (let* ((root (make-temp-file "fc3d-gallery-default" t))
          (financial-chart-root root)
-         (financial-chart-3d-golden-directory (expand-file-name "goldens" root))
          (file (expand-file-name "docs/3d.md" root)))
     (make-directory (file-name-directory file) t)
     (cl-letf (((symbol-function 'financial-chart-3d-variants) (lambda () nil)))

@@ -222,7 +222,7 @@
                  graphics '((:wacc 0.1 :terminal_growth 0.02 :value_per_share 12))))
          (surface (financial-chart-3d-valuation-test--prim prims "surface")))
     (should (equal (plist-get surface :type) "segments"))
-    (should (equal (plist-get surface :segments) [])))
+    (should (equal (plist-get surface :segments) []))))
 
 (ert-deftest financial-chart-3d-valuation-revenue-traces-the-median ()
   (let* ((prims (financial-chart-3d-valuation-test--prims "revenue-surface"))

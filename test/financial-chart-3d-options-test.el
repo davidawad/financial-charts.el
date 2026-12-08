@@ -325,10 +325,16 @@
                  '((:dte 20 :day 0) (:dte 5 :day 9) (:dte "unknown"))))
   (should (equal (append (financial-chart-3d-options-with-day '((:dte 2) (:dte 1))) nil)
                  '((:dte 2 :day 0) (:dte 1 :day 1))))
+  (should (equal (append (financial-chart-3d-options-with-day '((:dte "unknown"))) nil)
+                 '((:dte "unknown"))))
   (let ((rows '((:x 1 :z 2 :y 4) (:x 2 :z 2 :y 4)
                 (:x 1 :z 1 :y 1) (:x 2 :z 1 :y 2))))
     (should (seq-some (lambda (primitive) (equal (plist-get primitive :type) "heightfield"))
-                      (append (financial-chart-3d-options--surface nil rows :x "x" :z "z" :y "y") nil)))))
+                      (append (financial-chart-3d-options--surface nil rows :x "x" :z "z" :y "y") nil)))
+    (should (seq-some (lambda (primitive) (equal (plist-get primitive :type) "heightfield"))
+                      (append (financial-chart-3d-options--surface
+                               nil '((:x 1 :z 2 :y 2) (:x 2 :z 2 :y 2) (:x 1 :z 1 :y 2) (:x 2 :z 1 :y 2))
+                               :x "x" :z "z" :y "y") nil)))))
 
 (ert-deftest financial-chart-3d-options-show-uses-3d-when-available ()
   (let (call)

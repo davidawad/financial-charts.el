@@ -118,6 +118,7 @@
 (ert-deftest financial-chart-3d-risk-normalizers-and-correlation-adapter ()
   (should (eq (financial-chart-3d-risk--key "date") :date))
   (should (eq (financial-chart-3d-risk--key :date) :date))
+  (should (eq (financial-chart-3d-risk--key "other") :other))
   (should (= (financial-chart-3d-risk--opt nil "missing" 7) 7))
   (should (= (financial-chart-3d-risk--opt '(:value :null) "value" 7) 7))
   (should (= (financial-chart-3d-risk--opt '(:value 3) "value" 7) 3))
@@ -140,6 +141,7 @@
   (should (equal (financial-chart-3d-risk--matrix-values '(:correlation [[1]])) [[1]]))
   (should (equal (financial-chart-3d-risk--matrix-values '(:values [[1]])) [[1]]))
   (should (= (financial-chart-3d-risk--need 3 0 "value" "missing" "missing") 3))
+  (should (= (financial-chart-3d-risk--need 4 0 "value" "missing" "missing") 4))
   (should-error (financial-chart-3d-risk--need nil 0 "value" "missing" "missing")
                 :type 'financial-chart-invalid-data)
   (should-not (financial-chart-3d-risk-quantile [] 0.5))
@@ -302,7 +304,18 @@
     (should (= (length var) 12))
     ;; Each lane's tallest bar is the height.
     (should (= (apply #'max (mapcar (lambda (b) (aref b 4)) bars)) 2.4))
-    (should (<= (length bars) (* 4 17)))))
+    (should (<= (length bars) (* 4 17)))
+    (let* ((shared-graphics (plist-put (plist-put (copy-sequence graphics) :bins 17) :scale "shared"))
+           (shared (financial-chart-3d-risk--histogram-mark shared-graphics rows)))
+      (should (> (length (plist-get (financial-chart-3d-risk-test--prim shared "bars") :boxes)) 0)))))
+
+(ert-deftest financial-chart-3d-risk-ribbons-default-color-when-sharpe-is-missing ()
+  (let* ((rows '((:date "2026-01-01" :series "A" :value 1)
+                 (:date "2026-02-01" :series "A" :value 2)
+                 (:date "2026-01-01" :series "B" :value 2)
+                 (:date "2026-02-01" :series "B" :value 3)))
+         (prims (financial-chart-3d-risk--ribbons-mark nil rows)))
+    (should (> (length (plist-get (financial-chart-3d-risk-test--prim prims "surface") :vertices)) 0))))
 
 ;;; Frontier
 
@@ -335,7 +348,11 @@
     (should (equal (append (plist-get choices :tooltips) nil)
                    '("Minimum variance  risk 4.000%  return 6.000%"
                      "Maximum Sharpe  risk 7.000%  return 9.000%"
-                     "Current portfolio  risk 6.000%  return 5.500%")))))
+                     "Current portfolio  risk 6.000%  return 5.500%")))
+    (let* ((row '(:kind "method" :risk 3 :return 4))
+           (unlabelled (financial-chart-3d-risk--efficient-frontier-mark graphics (list row)))
+           (tips (append (plist-get (financial-chart-3d-risk-test--prim unlabelled "methods") :tooltips) nil)))
+      (should (equal tips '("method  risk 3.000%  return 4.000%"))))))
 
 ;;; Without graphics.el
 

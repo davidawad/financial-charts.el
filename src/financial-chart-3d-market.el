@@ -443,6 +443,13 @@ PRICES themselves."
                  collect (financial-chart-3d-market--round (+ (car prices) (* i tick)) 6))
       (reverse prices))))
 
+;; (financial-chart-3d-market--book-half-extent :: (function (number integer) number))
+(defun financial-chart-3d-market--book-half-extent (half-extent count)
+  "Half extent of one cell in a grid COUNT cells wide."
+  (cl-check-type half-extent number)
+  (cl-check-type count integer)
+  (* 0.42 (if (> count 1) (/ (* 2 half-extent) (1- count)) half-extent)))
+
 ;; (financial-chart-3d-market--liquidity-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d-market--liquidity-mark (graphics rows)
   "Primitives of the fc-liquidity3d mark: GRAPHICS over book ROWS.
@@ -539,8 +546,8 @@ traced over it, \"ridges\" one line per price."
        (cond ((not (and (>= k 2) (>= (length grid) 2)))
               (list :id "surface" :type "segments" :segments []))
              ((equal style "walls")
-              (let* ((hx (* 0.42 (if (> nx 1) (/ (* 2 w) (1- nx)) w)))
-                     (hz (* 0.42 (if (> (length grid) 1) (/ (* 2 d) (1- (length grid))) d)))
+              (let* ((hx (financial-chart-3d-market--book-half-extent w nx))
+                     (hz (financial-chart-3d-market--book-half-extent d (length grid)))
                      (sizes (sort (cl-loop for row across heights append (seq-filter #'cl-plusp row)) #'<))
                      (least (* (financial-chart-3d--opt graphics "wall" 3)
                                (if sizes (nth (/ (length sizes) 2) sizes) 0)))
@@ -812,15 +819,18 @@ gives its last observation)."
                                                                                       (format "S%d" (1+ i))))
                                         (or (financial-chart-3d-metric-list
                                              (financial-chart-3d-metric-get (plist-get e :output) :value :relative_series))
-                                            (financial-chart--invalid i "relative_series" "missing_series"
-                                                                      "ta.rel_strength output needs value.relative_series")))))
+                                            (noreturn
+                                             (financial-chart--invalid i "relative_series" "missing_series"
+                                                                       "ta.rel_strength output needs value.relative_series"))))))
          (n (length (cdar series)))
-         (ratio (or (plist-get args :ratio) (if (>= n 14) 10 (max 1 (/ (1+ n) 2)))))
-         (momentum (or (plist-get args :momentum) (if (>= n 14) 5 (max 1 (- n ratio -1))))))
-    (cl-loop for s in series for i from 0
-             unless (= (length (cdr s)) n)
-             do (financial-chart--invalid i "relative_series" "length_mismatch"
-                                         "every symbol's relative_series needs %d observations" n))
+         (ratio (or (plist-get args :ratio) (if (>= n 14) (1value 10) (max 1 (/ (1+ n) 2)))))
+         (momentum (or (plist-get args :momentum) (if (>= n 14) (1value 5) (max 1 (- n ratio -1))))))
+    (1value
+     (cl-loop for s in series for i from 0
+              unless (= (length (cdr s)) n)
+              do (noreturn
+                  (financial-chart--invalid i "relative_series" "length_mismatch"
+                                            "every symbol's relative_series needs %d observations" n))))
     (list :data (vconcat (financial-chart-3d-rrg-rows series (make-list n 1.0)
                                                       :dates (plist-get args :dates)
                                                       :ratio ratio :momentum momentum)))))

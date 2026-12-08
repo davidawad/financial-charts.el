@@ -352,6 +352,25 @@
       (funcall callback)
       (should (eq cancelled timer)))))
 
+(ert-deftest financial-chart-3d-market-liquidity-open-replaces-a-book-and-shows-it ()
+  (let* ((snapshot (car (financial-chart-3d-market-liquidity-snapshots :steps 1 :levels 1)))
+         (book (financial-chart-book-make snapshot))
+         (id "fc3d-market-test-replace")
+         (first (financial-chart-3d-liquidity-open snapshot :levels 1 :history 2 :id id))
+         (second nil) (shown nil))
+    (unwind-protect
+        (progn
+          (cl-letf (((symbol-function 'graphics-eas-show) (lambda (view) (setq shown view))))
+            (setq second (financial-chart-3d-liquidity-open book :id id :show t)))
+          (should (eas-view-p second))
+          (should-not (eq first second))
+          (should (eq shown second))
+          (should (eq (plist-get (financial-chart-3d-market--liquidity-live second) :view) second))
+          (should (eq (plist-get (financial-chart-3d-market--liquidity-live id) :view) second))
+          (should-error (financial-chart-3d-market--liquidity-live "fc3d-market-test-not-live")
+                        :type 'financial-chart-invalid-book))
+      (when second (financial-chart-3d-liquidity-close second)))))
+
 (ert-deftest financial-chart-3d-market-helper-edge-shapes-are-stable ()
   (should (equal (financial-chart-3d-market--keys '("b" nil 2 "a" 2)) '("b" 2 "a")))
   (should (equal (financial-chart-3d-market--colors '(:colors (:Tech "#123456")) '(Tech "Other"))
@@ -359,6 +378,8 @@
   (should (equal (financial-chart-3d-market--tick-grid '(1 1 2)) '(2 1 1)))
   (should (equal (financial-chart-3d-market--tick-grid (number-sequence 0 401))
                  (reverse (number-sequence 0 401))))
+  (should (= (financial-chart-3d-market--book-half-extent 10 1) 4.2))
+  (should (= (financial-chart-3d-market--book-half-extent 10 2) 8.4))
   (should (= (length (financial-chart-3d-market-liquidity-snapshots :steps 75 :levels 1)) 75))
   (let* ((field '(:id "field" :heights [[0 5] [5 10]] :x [0 1] :z [0 1]
                   :base 2 :y_scale 2 :color_range [0 10] :low_color "#0000ff"
@@ -375,7 +396,11 @@
     (let ((single (financial-chart-3d-market--surface
                    nil '(:id "single" :heights [[3]] :x [4 4] :z [5 5]
                          :color_range [2 2] :low_color "#000000" :high_color "#ffffff"))))
-      (should (equal (plist-get single :segments) []))))
+      (should (equal (plist-get single :segments) [])))
+    (let* ((one-row '(:id "one-row" :heights [[3 7]] :x [4 8] :z [5 5]
+                      :color_range [0 10] :low_color "#000000" :high_color "#ffffff"))
+           (across-one-row (financial-chart-3d-market--surface nil one-row t)))
+      (should (= (length (plist-get across-one-row :segments)) 1))))
   (should-error (financial-chart-3d-market--session-of '(:time nil)) :type 'error)
   (should-error
    (financial-chart-3d-market--from-rel-strength "rrg" [(:symbol "AAA" :output (:value nil))] nil)
@@ -385,6 +410,17 @@
   (should (plist-get (financial-chart-3d-market--from-rel-strength
                       "rrg" [(:symbol "AAA" :output (:value (:relative_series [1 2 3 4])))] nil)
                      :data))
+  (let* ((long-output [(:symbol "AAA" :output (:value (:relative_series [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16])))])
+         (long (financial-chart-3d-market--from-rel-strength "rrg" long-output nil))
+         (long-explicit (financial-chart-3d-market--from-rel-strength
+                         "rrg" long-output '(:ratio 3 :momentum 2)))
+         (tiny (financial-chart-3d-market--from-rel-strength
+                "rrg" [(:symbol "AAA" :output (:value (:relative_series [1 2])))] nil))
+         (short (financial-chart-3d-market--from-rel-strength
+                 "rrg" [(:symbol "AAA" :output (:value (:relative_series [1 2 3 4])))] '(:ratio 2 :momentum 1))))
+    (should-not (equal (plist-get long :data) (plist-get short :data)))
+    (should-not (equal (plist-get tiny :data) (plist-get short :data)))
+    (should-not (equal (plist-get long :data) (plist-get long-explicit :data))))
   (let* ((bar '(:time "2026-10-19" :high 12 :low 10 :close 11 :volume 0))
          (rows (financial-chart-3d-session-profile (list bar) :bins 2
                                                    :session (lambda (_) "selected"))))

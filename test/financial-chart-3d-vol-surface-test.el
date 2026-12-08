@@ -532,10 +532,14 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
               :days_to_expiry [7 30] :iv [[0.3 0.2 0.24] [0.22 0.2 0.18]]))
          (b '(:underlying_price 105 :strikes [100 110] :days_to_expiry [2]
               :iv [[0.4 0.35]]))
+         (c '(:strikes [90 120] :moneyness [0.9 1.0] :days_to_expiry [3 60]
+              :iv [[0.33 0.29] [0.3 0.25]]))
          (snapshot-a (financial-chart-3d--vol-surface-snapshot a "t-a" 0))
-         (snapshot-b (financial-chart-3d--vol-surface-snapshot b "t-b" 1)))
+         (snapshot-b (financial-chart-3d--vol-surface-snapshot b "t-b" 1))
+         (snapshot-c (financial-chart-3d--vol-surface-snapshot c "t-c" 2)))
     (should (= (plist-get snapshot-a :spot) 100))
     (should (= (plist-get snapshot-b :spot) 105))
+    (should (= (plist-get snapshot-c :spot) 110))
     (should (= (length (plist-get snapshot-a :chain)) 6))
     (should (= (length (plist-get snapshot-b :chain)) 2))
     (should (= (length (financial-chart-3d--vol-normalize a "t-a")) 1))
@@ -567,16 +571,29 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
                                                    :strike :strikePrice)
                    110)))
   (should (equal (financial-chart-3d--vol-at [90 100 110] [0.3 0.2 0.25] 95) '(0.5 . 0.25)))
+  (should (equal (financial-chart-3d--vol-at [90 100 110] [0.3 0.2 0.25] 105) '(1.5 . 0.225)))
   (should (equal (financial-chart-3d--vol-at [90 100 110] [0.3 0.2 0.25] 120) '(2.0 . 0.25)))
+  (should (equal (financial-chart-3d--vol-at [90] [0.3] 95) '(0.0 . 0.3)))
   (should (equal (financial-chart-3d--vol-fill [nil 2 nil]) [2 2 2]))
   (should (equal (financial-chart-3d--vol-fill [0 nil nil 3]) [0 1.0 2.0 3]))
   (should (equal (financial-chart-3d--vol-fill [nil nil]) [nil nil]))
-  (let* ((grid (financial-chart-3d--vol-grid [[0.1 nil 0.3] [nil nil nil]] [7 30] [90 100 110]))
+  (let* ((grid (financial-chart-3d--vol-grid [[0.1 nil 0.3] [nil nil nil] [0.4 0.5 0.6]]
+                                             [7 30 60] [90 100 110]))
          (filled (car grid))
          (sources (cdr grid)))
-    (should (equal filled [[0.1 0.2 0.3] [0.1 0.2 0.3]]))
+    (should (equal filled [[0.1 0.2 0.3]
+                            [0.1 (+ 0.2 (* (/ 23.0 53) 0.3)) 0.3]
+                            [0.4 0.5 0.6]]))
     (should (string-match-p "strike" (aref (aref sources 0) 1)))
-    (should (string-match-p "DTE" (aref (aref sources 1) 1)))))
+    (should (string-match-p "DTE" (aref (aref sources 1) 1)))
+    (let* ((rows '((:time "2026-10-30" :spot 100 :strike 100 :dte 7 :iv 0.2)
+                   (:time "2026-10-30" :spot 100 :strike 105 :dte 7 :iv 0.3)))
+           (contracts '((:symbol "C" :putCall "CALL" :strike 100 :daysToExpiration 7
+                          :expirationDate "2026-11-06" :bid 1 :ask 2))))
+      (let ((attached (financial-chart-3d-vol-surface-attach rows contracts)))
+        (should (string-match-p "CALL C" (plist-get (car attached) :contracts)))
+        (should (equal (plist-get (car attached) :expiry) "2026-11-06"))
+        (should (equal (cadr attached) (cadr rows)))))))
 
 (ert-deftest financial-chart-3d-vol-surface-hash-map-contracts-and-adapter-series ()
   (let* ((chain (make-hash-table :test #'equal))
@@ -592,7 +609,7 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
       (should (equal (mapcar (lambda (c) (list (plist-get c :side) (plist-get c :symbol)
                                                 (plist-get c :strike) (plist-get c :dte)))
                              contracts)
-                     '(("CALL" "HASH-CALL" 100.0 7)))))
+                     '(("CALL" "HASH-CALL" 100.0 7))))))
   (let* ((output [(:as_of "2026-11-06T10:00:00"
                         :output (:strikes [90] :moneyness [0.9] :days_to_expiry [7] :iv [[0.3]]))
                   (:as_of "2026-11-06T11:00:00"
@@ -604,8 +621,11 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
                    '("2026-11-06T10:00:00" "2026-11-06T11:00:00")))
     (let ((err (should-error
                 (financial-chart-3d-vol-surface--from-iv-surface
-                 "vol-surface" [(:output (:strikes [90] :moneyness [0.9]
-                                         :days_to_expiry [7] :iv [[0.3]]))] nil)
+                 "vol-surface"
+                 [(:as_of "2026-11-06T10:00:00"
+                   :output (:strikes [90] :moneyness [0.9] :days_to_expiry [7] :iv [[0.3]]))
+                  (:output (:strikes [100] :moneyness [1.0] :days_to_expiry [14] :iv [[0.25]]))]
+                 nil)
                 :type 'financial-chart-invalid-data)))
       (should (equal (plist-get (cddr err) :code) "missing_time")))))
 
@@ -617,6 +637,7 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
     (unwind-protect
         (progn
           (make-directory (file-name-directory (expand-file-name financial-chart-3d-vol-surface-fixture root)) t)
+          (make-directory (expand-file-name "examples" root) t)
           (copy-file fixture (expand-file-name financial-chart-3d-vol-surface-fixture root))
           (financial-chart-3d-vol-surface-write-example)
           (should (file-readable-p target))

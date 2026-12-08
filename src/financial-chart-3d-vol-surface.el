@@ -125,17 +125,17 @@ names the snapshot in errors."
                    (let ((spots (cl-loop for k in strikes for m in moneyness
                                          when (and (numberp k) (numberp m) (> m 0)) collect (/ k (float m)))))
                      (and spots (/ (apply #'+ spots) (length spots)))))))
-    (unless (and strikes (seq-every-p #'numberp strikes))
-      (financial-chart--invalid index "strikes" "missing_strike" "the surface needs numeric strikes"))
-    (unless (and dtes (seq-every-p #'numberp dtes))
-      (financial-chart--invalid index "days_to_expiry" "missing_dte" "the surface needs numeric days_to_expiry"))
-    (unless (numberp spot)
+    (1value (unless (and strikes (seq-every-p #'numberp strikes))
+      (financial-chart--invalid index "strikes" "missing_strike" "the surface needs numeric strikes")))
+    (1value (unless (and dtes (seq-every-p #'numberp dtes))
+      (financial-chart--invalid index "days_to_expiry" "missing_dte" "the surface needs numeric days_to_expiry")))
+    (1value (unless (numberp spot)
       (financial-chart--invalid index "underlying_price" "missing_spot"
-                                "the surface needs underlying_price, or moneyness beside its strikes"))
-    (unless (and (= (length grid) (length dtes))
+                                "the surface needs underlying_price, or moneyness beside its strikes")))
+    (1value (unless (and (= (length grid) (length dtes))
                  (seq-every-p (lambda (row) (and (sequencep row) (= (length row) (length strikes)))) grid))
       (financial-chart--invalid index "iv" "bad_shape" "iv must be %d expiries of %d strikes"
-                                (length dtes) (length strikes)))
+                                (length dtes) (length strikes))))
     (list :time time :spot spot
           :chain (vconcat (cl-loop for dte in dtes for row in grid
                                    nconc (cl-loop for k in strikes for iv across (vconcat row)

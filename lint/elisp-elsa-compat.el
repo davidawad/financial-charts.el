@@ -179,6 +179,15 @@
 (require 'cl-lib)
 (require 'elsa)
 
+;; Emacs 30.1 lacks the compiler macro added to EIEIO later.  Elsa's
+;; dependency workers can encounter its symbol while macroexpanding a
+;; constructor form, even though the ordinary constructor form is the
+;; one its type analysis needs.  Preserve that form on older hosts.
+(unless (fboundp 'eieio--constructor-macro)
+  (defun eieio--constructor-macro (whole &rest _slots)
+    "Keep WHOLE unchanged when an older Emacs lacks EIEIO's compiler macro."
+    whole))
+
 (defconst elisp-elsa-compat--file (or load-file-name buffer-file-name)
   "This file, loaded again inside every Elsa worker.")
 

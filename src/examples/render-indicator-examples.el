@@ -5,7 +5,7 @@
 
 ;; A batch script: it writes the README images when loaded, so a load
 ;; in an interactive session (say, reloading every file) refuses.
-;; (financial-chart-render-indicator-examples--require-batch :: (function (string) nil))
+;; (financial-chart-render-indicator-examples--require-batch :: (function (string) mixed))
 (defun financial-chart-render-indicator-examples--require-batch (file)
   (cl-check-type file string)
   (1value (unless noninteractive

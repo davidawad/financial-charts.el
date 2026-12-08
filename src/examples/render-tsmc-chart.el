@@ -2,7 +2,7 @@
 
 (require 'cl-lib)
 
-;; (financial-chart-render-tsmc-chart--require-batch :: (function (string) nil))
+;; (financial-chart-render-tsmc-chart--require-batch :: (function (string) mixed))
 (defun financial-chart-render-tsmc-chart--require-batch (file)
   (cl-check-type file string)
   (1value (unless noninteractive

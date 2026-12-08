@@ -1771,8 +1771,8 @@ Metric ids are `invest metric run' ids; every pair is one
     (pcase-dolist (`(,metric ,template ,_) (financial-chart-3d--metric-adapters))
       (let ((cell (assoc metric alist)))
         (1value (if cell
-                    (progn (nconc cell (list template)) nil)
-                  (1value (progn (push (list metric template) alist) nil))))))
+                    (progn (nconc cell (list template)) (1value nil))
+                  (progn (push (list metric template) alist) (1value nil))))))
     (nreverse alist)))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -1813,7 +1813,7 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
     (unless adapter
       (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
              (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
-        (noreturn (financial-chart--invalid nil "metric" "unknown_metric" "%s" message))))
+        (financial-chart--invalid nil "metric" "unknown_metric" "%s" message)))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

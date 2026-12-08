@@ -238,6 +238,7 @@
 (ert-deftest financial-chart-3d-write-examples-uses-default-directory ()
   (let* ((root (make-temp-file "fc3d-examples-default" t))
          (financial-chart-root root)
+         (second-root (make-temp-file "fc3d-examples-default-second" t))
          (source financial-chart-test-root)
          (examples (expand-file-name "examples" root)))
     (unwind-protect
@@ -249,8 +250,19 @@
                      (expand-file-name "book.json" (expand-file-name "order-book" examples)))
           (financial-chart-3d-write-examples)
           (dolist (name '("payoff.data.json" "payoff-curves.data.json" "depth-live.data.json"))
-            (should (file-readable-p (expand-file-name name (expand-file-name "3d" examples))))))
-      (delete-directory root t))))
+            (should (file-readable-p (expand-file-name name (expand-file-name "3d" examples)))))
+          (let* ((financial-chart-root second-root)
+                 (second-examples (expand-file-name "examples" second-root)))
+            (make-directory (expand-file-name "order-book" second-examples) t)
+            (copy-file (expand-file-name "examples/payoff.data.json" source)
+                       (expand-file-name "payoff.data.json" second-examples))
+            (copy-file (expand-file-name "examples/order-book/book.json" source)
+                       (expand-file-name "book.json" (expand-file-name "order-book" second-examples)))
+            (financial-chart-3d-write-examples)
+            (dolist (name '("payoff.data.json" "payoff-curves.data.json" "depth-live.data.json"))
+              (should (file-readable-p (expand-file-name name (expand-file-name "3d" second-examples)))))))
+      (delete-directory root t)
+      (delete-directory second-root t))))
 
 (ert-deftest financial-chart-3d-write-gallery-uses-default-paths ()
   (let* ((root (make-temp-file "fc3d-gallery-default" t))
@@ -267,11 +279,17 @@
       (delete-directory root t))))
 
 (ert-deftest financial-chart-3d-write-examples-produces-three-usable-fixtures ()
-  (let ((directory (make-temp-file "fc3d-examples" t)))
+  (let ((directory (make-temp-file "fc3d-examples" t))
+        (second-directory (make-temp-file "fc3d-examples-second" t)))
     (unwind-protect
         (progn
           (financial-chart-3d-write-examples directory)
+          (financial-chart-3d-write-examples second-directory)
           (should (equal (sort (directory-files directory nil "\\.data\\.json\\'")
+                               #'string<)
+                         '("depth-live.data.json" "payoff-curves.data.json"
+                           "payoff.data.json")))
+          (should (equal (sort (directory-files second-directory nil "\\.data\\.json\\'")
                                #'string<)
                          '("depth-live.data.json" "payoff-curves.data.json"
                            "payoff.data.json")))
@@ -289,7 +307,8 @@
             (should (= (length (plist-get depth :data)) 680))
             (should (equal (plist-get payoff :title) "Short iron condor by days to expiry"))
             (should (> (length (plist-get payoff :data)) 0))))
-      (delete-directory directory t))))
+      (delete-directory directory t)
+      (delete-directory second-directory t))))
 
 ;;; Framing and the gallery
 

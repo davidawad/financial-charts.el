@@ -352,5 +352,54 @@
       (funcall callback)
       (should (eq cancelled timer)))))
 
+(ert-deftest financial-chart-3d-market-helper-edge-shapes-are-stable ()
+  (should (equal (financial-chart-3d-market--keys '("b" nil 2 "a" 2)) '("b" 2 "a")))
+  (should (equal (financial-chart-3d-market--colors '(:colors (:Tech "#123456")) '(Tech "Other"))
+                 '((Tech . "#123456") ("Other" . "#f58518"))))
+  (should (equal (financial-chart-3d-market--tick-grid '(1 1 2)) '(2 1 1)))
+  (should (equal (financial-chart-3d-market--tick-grid (number-sequence 0 401))
+                 (reverse (number-sequence 0 401))))
+  (should (= (length (financial-chart-3d-market-liquidity-snapshots :steps 75 :levels 1)) 75))
+  (let* ((field '(:id "field" :heights [[0 5] [5 10]] :x [0 1] :z [0 1]
+                  :base 2 :y_scale 2 :color_range [0 10] :low_color "#0000ff"
+                  :high_color "#ff0000" :tooltips ["a" "b" "c" "d"]))
+         (vertical (financial-chart-3d-market--surface nil field))
+         (across (financial-chart-3d-market--surface nil field t))
+         (native (financial-chart-3d-market--surface '(:style "surface") field))
+         (flat (financial-chart-3d-market--surface nil (plist-put (copy-sequence field) :color_range [1 1]))))
+    (should (= (length (plist-get vertical :segments)) 2))
+    (should (= (length (plist-get across :segments)) 2))
+    (should (= (length (plist-get vertical :tooltips)) 2))
+    (should (eq native field))
+    (should (= (length (plist-get flat :colors)) 2))
+    (let ((single (financial-chart-3d-market--surface
+                   nil '(:id "single" :heights [[3]] :x [4 4] :z [5 5]
+                         :color_range [2 2] :low_color "#000000" :high_color "#ffffff"))))
+      (should (equal (plist-get single :segments) []))))
+  (should-error (financial-chart-3d-market--session-of '(:time nil)) :type 'error)
+  (should-error
+   (financial-chart-3d-market--from-rel-strength "rrg" [(:symbol "AAA" :output (:value nil))] nil)
+   :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-market--from-breadth "breadth" [(:output (:value 10))] nil)
+                :type 'financial-chart-invalid-data)
+  (should (plist-get (financial-chart-3d-market--from-rel-strength
+                      "rrg" [(:symbol "AAA" :output (:value (:relative_series [1 2 3 4])))] nil)
+                     :data))
+  (let* ((bar '(:time "2026-10-19" :high 12 :low 10 :close 11 :volume 0))
+         (rows (financial-chart-3d-session-profile (list bar) :bins 2
+                                                   :session (lambda (_) "selected"))))
+    (should (equal (mapcar (lambda (row) (plist-get row :session)) rows) '("selected" "selected")))
+    (should (equal (mapcar (lambda (row) (plist-get row :poc)) rows) '(0 0)))
+    (should (equal (mapcar (lambda (row) (plist-get row :vwap)) rows) '(11.0 11.0))))
+  (let ((prims (financial-chart-3d-market--session-profile-mark
+                nil '((:session "only" :price 1 :volume 2 :vwap 1))))
+        (dir (make-temp-file "fc3d-market-default" t)))
+    (unwind-protect
+        (let ((financial-chart-3d-market-fixtures-directory dir))
+          (financial-chart-3d-market-write-fixtures)
+          (should (file-exists-p (expand-file-name "rrg.data.json" dir))))
+      (delete-directory dir t))
+    (should (= (length (plist-get (financial-chart-3d-market-test--prim prims "profiles") :vertices)) 4))))
+
 (provide 'financial-chart-3d-market-test)
 ;;; financial-chart-3d-market-test.el ends here

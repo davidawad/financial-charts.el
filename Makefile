@@ -7,7 +7,10 @@ SRC_DIRS := src src/core src/indicators src/detectors src/charts src/integration
 LOAD_PATHS := -L $(EAS)/src $(foreach dir,$(SRC_DIRS),-L $(dir))
 SOURCES := $(shell find src -type f -name '*.el' ! -name '*-test.el' ! -path '*/.elsa/*' -print)
 SOURCES_3D := $(filter src/financial-chart-3d%.el,$(SOURCES))
-SOURCES_2D := $(filter-out $(SOURCES_3D),$(SOURCES))
+# The setups file extends the markup registry populated by markups.  Keep
+# it last when testcover reloads source files: otherwise markups is later
+# re-evaluated and resets the two setup entries before ERT runs.
+SOURCES_2D := $(filter-out src/integrations/financial-chart-eas-setups.el,$(filter-out $(SOURCES_3D),$(SOURCES))) src/integrations/financial-chart-eas-setups.el
 PACKAGE_LOAD_PATHS := $(foreach dir,$(wildcard .deps/elpa/*),-L $(dir))
 
 ERT = $(EMACS) -Q --batch $(LOAD_PATHS) -L test $(foreach t,$(1),-l $(t)) \

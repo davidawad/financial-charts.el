@@ -1,10 +1,16 @@
 ;;; render-tsmc-chart.el --- Regenerate README TSMC chart -*- lexical-binding: t; -*-
 
-;; A batch script: it writes the README images when loaded, so a load
-;; in an interactive session (say, reloading every file) refuses.
-(unless noninteractive
-  (user-error "%s regenerates README images; run it with emacs --batch -l"
-              (file-name-nondirectory (or load-file-name buffer-file-name ""))))
+(require 'cl-lib)
+
+;; (financial-chart-render-tsmc-chart--require-batch :: (function (string) nil))
+(defun financial-chart-render-tsmc-chart--require-batch (file)
+  (cl-check-type file string)
+  (unless noninteractive
+    (user-error "%s regenerates README images; run it with emacs --batch -l"
+                (file-name-nondirectory file))))
+
+(financial-chart-render-tsmc-chart--require-batch
+ (or load-file-name buffer-file-name ""))
 
 (unless (getenv "FINANCIAL_CHART_BRANCH_COVERAGE")
   (let* ((here (file-name-directory (or load-file-name buffer-file-name)))

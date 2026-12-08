@@ -423,8 +423,9 @@ Top-level metadata is copied onto each row for complete element tooltips."
         (unless (and (numberp h) (numberp pd)
                      (numberp (financial-chart-3d--value bucket :from_years))
                      (numberp (financial-chart-3d--value bucket :to_years)))
-          (financial-chart-3d-rates--invalid "bucket needs from_years, to_years, forward_hazard and conditional_pd"
-                                             "bad_bucket" 0 "buckets"))
+          (noreturn
+           (financial-chart-3d-rates--invalid "bucket needs from_years, to_years, forward_hazard and conditional_pd"
+                                              "bad_bucket" 0 "buckets")))
         (push row rows)))
     (setq rows (nreverse rows))
     (let ((field (financial-chart-3d--key (financial-chart-3d-rates-cds-measure rows measure))))
@@ -535,8 +536,9 @@ ADAPTER becomes eas's SHAPE_INVALID, naming the entry and field."
                 (condition-case err
                     (eas-data-make (vconcat (funcall adapter value)))
                   (financial-chart-invalid-data
-                   (eas-shape-invalid (cadr err) (plist-get (cddr err) :index) (plist-get (cddr err) :field)
-                                      :reason (plist-get (cddr err) :code))))))))
+                   (noreturn
+                    (eas-shape-invalid (cadr err) (plist-get (cddr err) :index) (plist-get (cddr err) :field)
+                                       :reason (plist-get (cddr err) :code)))))))))
 
 (financial-chart-3d-rates--shape
  "invest/yield-curve"

@@ -212,6 +212,12 @@
     (let* ((adapted (eas-data-from "invest/cds-term" (vector output)))
            (data-rows (append (plist-get adapted :rows) nil)))
       (should (equal (plist-get (car data-rows) :shape_note) "widening")))
+    (let* ((geometry (financial-chart-3d-rates--cds-term-geometry
+                      '(:encoding (:x (:field "tenor") :z (:field "as_of") :y (:field "value")))
+                      (append rows '((:row_kind "bucket" :as_of "2026-10-30"
+                                                   :from_years 0 :to_years 2 :value 1.0)))))
+           (slabs (financial-chart-3d-rates-test--prim geometry "forward-buckets")))
+      (should (= (length (plist-get slabs :boxes)) 2)))
     (should (equal financial-chart-3d-rates-cds-ladder-measures
                    '("model_yield" "model_price" "cds_spread_bp" "expected_loss_per_100" "dv01_usd")))))
 
@@ -372,7 +378,98 @@
   (let ((failure (eas-data-check "invest/krd" [(:holding "X")])))
     (should (equal (plist-get failure :code) "SHAPE_INVALID"))
     (should (equal (plist-get failure :index) 0))
-    (should (equal (plist-get failure :field) "krd"))))
+    (should (equal (plist-get failure :field) "krd")))
+  (should-error (eas-data-from "invest/krd" [(:holding "X")])) )
+
+(ert-deftest financial-chart-3d-rates-shape-adapter-converts-invalid-data-errors ()
+  (let (convert)
+    (cl-letf (((symbol-function 'eas-register-adapter)
+               (lambda (_shape &rest props) (setq convert (plist-get props :convert)))))
+      (financial-chart-3d-rates--shape
+       "invest/test-invalid" "test" (lambda (_value) (financial-chart--invalid 0 "field" "bad" "bad")) nil))
+    (should-error (funcall convert :input))))
+
+(ert-deftest financial-chart-3d-rates-metric-adapters-take-their-output-shapes ()
+  (let* ((curves (financial-chart-3d-rates-test--data "yield-curve"))
+         (nss (mapcar (lambda (entry) (list :as_of (plist-get entry :as_of)
+                                           :output (plist-get entry :nss_fit))) curves))
+         (regimes (mapcar (lambda (entry) (list :as_of (plist-get entry :as_of)
+                                               :output (plist-get entry :curve_regime))) curves))
+         (spreads (financial-chart-3d-rates-test--data "credit-spreads"))
+         (spread-series (mapcar (lambda (entry) (list :output entry)) spreads))
+         (krd-data (financial-chart-3d-rates-test--data "key-rate-durations"))
+         (krd (mapcar (lambda (entry) (list :holding (plist-get entry :holding)
+                                            :output (plist-get entry :krd))) krd-data))
+         (cds (financial-chart-3d-rates-test--data "cds-term-structure"))
+         (cds-term (eas-json-read-file
+                    (expand-file-name "test/fixtures/3d/rates/term.json" financial-chart-test-root)))
+         (ladder (plist-get (eas-json-read-file
+                             (expand-file-name "test/fixtures/3d/rates/cds-bond-ladder.data.json" financial-chart-test-root))
+                            :data)))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-nss-fit nil nss nil) :data)) 160))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-curve-regime nil regimes nil) :data)) 160))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-spreads nil spread-series nil) :data)) 56))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-spreads nil (car spreads) nil) :data)) 1))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-spreads nil (vconcat spreads) nil) :data)) 56))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-krd nil krd nil) :data)) 42))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-cds nil cds nil) :data)) 60))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-cds nil (car cds) nil) :data)) 6))
+    (should (equal (plist-get (financial-chart-3d-rates--from-cds nil cds '(:measure "value")) :measure) "value"))
+    (should (plist-get (financial-chart-3d-rates--from-cds-term nil cds-term nil) :data))
+    (should (equal (plist-get (financial-chart-3d-rates--from-cds-term nil cds-term '(:measure "hazard_bps"))
+                              :measure) "hazard_bps"))
+    (should (plist-get (financial-chart-3d-rates--from-cds-term nil (vector (list :output cds-term)) nil) :data))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-cds-ladder nil ladder nil) :data)) 6))
+    (should (= (length (plist-get (financial-chart-3d-rates--from-cds-ladder
+                                   nil (vector (list :output ladder)) nil) :data)) 6))))
+
+(ert-deftest financial-chart-3d-rates-adapter-errors-and-fallback-fields-are-stable ()
+  (should (equal (financial-chart-3d-rates-tenor-label 2.5) "2.5Y"))
+  (should (equal (financial-chart-3d-rates-tenor-label 1.0) "1Y"))
+  (should-error (financial-chart-3d-rates--dated [(:output (:value 1))] nil :nss_fit)
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-spread-rows
+                 '((:key "spread_suite" :value 1 :inputs (:spread_bps 1))))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-rows
+                 '((:output (:as_of "2026-01-01" :curve [(:maturity "2027-01-01" :hazard_rate 0.1)]))))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-term-rows
+                 '(:as_of "2026-01-01" :tenors [(:tenor_years 1 :hazard_rate 0.1)]))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-term-rows '(:shape "upward"))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-term-rows
+                 '(:as_of "2026-01-01" :tenors [] :buckets [(:from_years 0 :to_years 1)]))
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-bond-rows '(:rows []) "unknown")
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-bond-rows
+                 '(:rows [(:name "valid" :years 1)]) "unknown")
+                :type 'financial-chart-invalid-data)
+  (should-error (financial-chart-3d-rates-cds-bond-rows
+                 '(:rows [(:name "unnamed" :years "not a year")]))
+                :type 'financial-chart-invalid-data)
+  (should (= (length (financial-chart-3d-rates-cds-bond-rows
+                      '((:name "flat" :years 1 :model_yield 0.04)))) 1))
+  (should (= (length (financial-chart-3d-rates-cds-rows
+                      '((:as_of "2026-01-01" :tenor 1 :value 1)))) 1))
+  (should-error (financial-chart-3d-rates-krd-rows '((:krd (:inputs (:key_rate_shocks [1])))))
+                :type 'financial-chart-invalid-data)
+  (let* ((rows (financial-chart-3d-rates-krd-rows
+                '((:holding "H" :tenors [1] :krd (:inputs (:key_rate_shocks [2]))))))
+         (bars (financial-chart-3d-rates-test--prim
+                (financial-chart-3d-rates--krd-mark
+                 '(:encoding (:x "tenor" :z "holding" :y "krd"))
+                 (append rows '((:holding "H" :tenor 2 :krd 1 :dv01 :null :duration :null))))
+                "bars")))
+    (should (= (length (plist-get bars :boxes)) 2))
+    (should (= (plist-get (car rows) :duration) 2.0))
+    (should (eq (plist-get (car rows) :dv01) :null)))
+  (let ((tip (financial-chart-3d-rates--curve-tip "2026-01-01"
+                                                   '(:tenor 1 :yield 0.02)
+                                                   '(:tenor 2 :yield 0.03) :yield)))
+    (should (string-match-p "1 to 2" tip))))
 
 ;;; Templates: 2D and 3D
 
@@ -430,6 +527,25 @@
     (should (= (length (plist-get (financial-chart-3d-rates-test--prim prims "forward") :segments)) 0))
     (let ((all (financial-chart-3d-rates--term-surface graphics rows)))
       (should (= (length (plist-get (financial-chart-3d-rates-test--prim all "forward") :segments)) 6)))
+    (let* ((uncoloured (financial-chart-3d-rates--term-surface
+                        '(:mark "fc-yield-curve3d" :fill t
+                          :encoding (:x (:field "tenor") :z (:field "date") :y (:field "yield")))
+                        rows))
+           (mesh (financial-chart-3d-rates-test--prim uncoloured "surface")))
+      (should (equal (plist-get mesh :type) "mesh")))
+    (let* ((sparse '((:date "d1" :tenor 1 :yield 1 :row_kind "tenor")
+                     (:date "d1" :tenor 2 :yield 2 :row_kind "tenor")
+                     (:date "d2" :tenor 1 :yield 1.5 :row_kind "tenor")
+                     (:date "d2" :tenor 2 :yield 2.5 :row_kind "tenor")
+                     (:date "d3" :tenor 3 :yield 3 :row_kind "tenor")
+                     (:date "d3" :tenor 4 :yield 4 :row_kind "tenor")
+                     (:date "d4" :tenor 3 :yield 3.5 :row_kind "tenor")
+                     (:date "d4" :tenor 4 :yield 4.5 :row_kind "tenor")))
+           (geometry (financial-chart-3d-rates--term-surface
+                      '(:fill t :encoding (:x (:field "tenor") :z (:field "date") :y (:field "yield")))
+                      sparse))
+           (mesh (financial-chart-3d-rates-test--prim geometry "surface")))
+      (should (> (length (plist-get mesh :triangles)) 0)))
     ;; fill draws the lit surface, its cells coloured by regime too.
     (let ((mesh (financial-chart-3d-rates-test--prim
                  (financial-chart-3d-rates--term-surface (append graphics '(:fill t)) rows) "surface")))
@@ -473,6 +589,18 @@
     (should (> front-z 0))
     (should (> (length (delete-dups (append (plist-get curves :colors) nil))) 20))
     (should (= (length (plist-get (financial-chart-3d-rates-test--prim prims "ribs") :segments)) (* 8 6)))
+    (let* ((filled (financial-chart-3d-rates--credit-mark '(:mark "fc-credit3d" :fill t) rows))
+           (surface (financial-chart-3d-rates-test--prim filled "surface")))
+      (should (equal (plist-get surface :type) "mesh"))
+      (should (> (length (plist-get surface :triangles)) 0)))
+    (let* ((no-percentile (mapcar (lambda (row)
+                                    (plist-put (plist-put (copy-sequence row) :pctile nil) :tenor_label nil))
+                                  rows))
+           (fallback (financial-chart-3d-rates--credit-mark '(:mark "fc-credit3d" :fill t) no-percentile))
+           (surface (financial-chart-3d-rates-test--prim fallback "surface"))
+           (tip (aref (plist-get (financial-chart-3d-rates-test--prim fallback "curves") :tooltips) 0)))
+      (should (equal (plist-get surface :type) "mesh"))
+      (should (string-match-p "1" tip)))
     ;; Log height: CCC's 820 is not ten times A's 82.
     (let ((linear (financial-chart-3d-rates--credit-mark '(:mark "fc-credit3d" :scale "linear") rows)))
       (should-not (equal (plist-get (financial-chart-3d-rates-test--prim linear "curves") :segments)
@@ -506,6 +634,17 @@
     (unwind-protect (should (graphics-eas-get view))
       (financial-chart-3d--close view)))
   (should-error (financial-chart-3d-rates-show "nope" nil) :type 'financial-chart-invalid-data))
+
+(ert-deftest financial-chart-3d-rates-show-selects-the-available-renderer ()
+  (let ((shown nil))
+    (cl-letf (((symbol-function 'financial-chart-3d-available-p) (lambda () t))
+              ((symbol-function 'financial-chart-3d-open) (lambda (&rest _) 'native-view)))
+      (should (eq (financial-chart-3d-rates-show "yield-curve" nil :title "Native") 'native-view)))
+    (cl-letf (((symbol-function 'financial-chart-3d-available-p) (lambda () nil))
+              ((symbol-function 'eas-view-open) (lambda (&rest _) 'fallback-view))
+              ((symbol-function 'eas-show) (lambda (view) (setq shown view))))
+      (should (eq (financial-chart-3d-rates-show "yield-curve" nil :title "Fallback") 'fallback-view))
+      (should (eq shown 'fallback-view)))))
 
 (provide 'financial-chart-3d-rates-test)
 ;;; financial-chart-3d-rates-test.el ends here

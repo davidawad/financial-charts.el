@@ -1055,14 +1055,14 @@ replays toward expiry."
       (setq bindings (list :data bindings)))
     (when (and (equal (financial-chart-3d--base name) "payoff")
                (not (plist-get bindings :surface)))
-      (let ((slots (plist-get (plist-get (eas-template-get name) :meta) :slots)))
+      (let ((slots (1value (plist-get (plist-get (eas-template-get name) :meta) :slots))))
         (setq bindings
               (plist-put bindings :surface
                          (vconcat (financial-chart-3d-payoff-surface
                                    (plist-get bindings :data)
-                                   :vol (or (plist-get bindings :vol) (plist-get (plist-get slots :vol) :default))
+                                   :vol (or (plist-get bindings :vol) (1value (plist-get (plist-get slots :vol) :default)))
                                    :days (or (plist-get bindings :days)
-                                             (plist-get (plist-get slots :days) :default))))))))
+                                             (1value (plist-get (plist-get slots :days) :default)))))))))
     bindings))
 
 ;; (financial-chart-3d-spec :: (function ((or nil string symbol) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -1671,16 +1671,16 @@ buffer stops it."
   (interactive)
   (cl-check-type steps (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type interval (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
-  (let* ((snapshot (financial-chart-3d--example-snapshot))
+  (let* ((snapshot (1value (financial-chart-3d--example-snapshot)))
          (batches (financial-chart-3d-book-deltas snapshot (or steps 240)))
          (view (financial-chart-3d-book-open snapshot :id "fc3d/book-demo" :show t))
-         (buffer (get-buffer (format "*graphics-eas %s*" (eas-view-id view))))
+         (buffer (get-buffer (1value (format "*graphics-eas %s*" (eas-view-id view)))))
          (timer nil))
     (setq timer (run-with-timer
                  0 (or interval 0.2)
                  (lambda ()
                    (if (or (null batches) (not (buffer-live-p buffer)))
-                       (cancel-timer timer)
+                       (1value (cancel-timer timer))
                      (financial-chart-3d-book-push view (pop batches))))))
     view))
 
@@ -1719,28 +1719,28 @@ iron condor at eight dates to expiry) and depth-live (40 steps of the
 example book)."
   (cl-check-type directory (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((directory (or directory (expand-file-name "examples/3d" financial-chart-root)))
-         (payoff (eas-json-read-file (expand-file-name "examples/payoff.data.json" financial-chart-root)))
-         (surface (financial-chart-3d-payoff-surface (plist-get payoff :data))))
+         (payoff (1value (eas-json-read-file (expand-file-name "examples/payoff.data.json" financial-chart-root))))
+         (surface (1value (financial-chart-3d-payoff-surface (plist-get payoff :data)))))
     (make-directory directory t)
     (financial-chart-3d--write-json
      (expand-file-name "payoff.data.json" directory)
-     (list :title "Long straddle, decaying to expiry"
+     (1value (list :title "Long straddle, decaying to expiry"
            :data (plist-get payoff :data)
-           :surface (vconcat surface)))
+           :surface (vconcat surface))))
     (financial-chart-3d--write-json
      (expand-file-name "payoff-curves.data.json" directory)
-     (list :title "Short iron condor by days to expiry"
+     (1value (list :title "Short iron condor by days to expiry"
            :data (vconcat
                   (mapcar (lambda (r)
                             (list :curve (if (zerop (plist-get r :dte)) "expiry"
                                            (format "T-%d" (plist-get r :dte)))
                                   :price (plist-get r :price) :pnl (plist-get r :pnl)))
                           (financial-chart-3d-payoff-surface
-                           (financial-chart-3d--iron-condor) :vol 0.25)))))
+                           (1value (financial-chart-3d--iron-condor)) :vol 0.25))))))
     (financial-chart-3d--write-json
      (expand-file-name "depth-live.data.json" directory)
-     (list :title "Order book, 40 steps"
-           :data (financial-chart-3d-book-history (financial-chart-3d--example-snapshot) 39)))))
+     (1value (list :title "Order book, 40 steps"
+                   :data (financial-chart-3d-book-history (financial-chart-3d--example-snapshot) 39))))))
 
 ;;; From an invest metric's output to a template's bindings
 
@@ -1770,7 +1770,9 @@ Metric ids are `invest metric run' ids; every pair is one
   (let (alist)
     (pcase-dolist (`(,metric ,template ,_) (financial-chart-3d--metric-adapters))
       (let ((cell (assoc metric alist)))
-        (if cell (nconc cell (list template)) (push (list metric template) alist))))
+        (1value (if cell
+                    (progn (nconc cell (list template)) nil)
+                  (progn (push (list metric template) alist) nil)))))
     (1value (nreverse alist))))
 
 ;; (financial-chart-3d-bindings-from-metric :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
@@ -1809,10 +1811,10 @@ entry) and :field when OUTPUT is not what METRIC-ID emits."
   (let ((adapter (seq-find (lambda (a) (and (equal (car a) metric-id) (equal (nth 1 a) template)))
                            (financial-chart-3d--metric-adapters))))
     (unless adapter
-      (let ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates)))))
+      (let* ((feeds (cdr (assoc metric-id (financial-chart-3d-metric-templates))))
+             (message (financial-chart-3d--unknown-metric-message metric-id template feeds)))
         (noreturn
-         (financial-chart--invalid nil "metric" "unknown_metric" "%s"
-                                   (financial-chart-3d--unknown-metric-message metric-id template feeds)))))
+         (financial-chart--invalid nil "metric" "unknown_metric" "%s" message))))
     (let ((bindings (funcall (nth 2 adapter) template output args))
           (slots (plist-get (plist-get (eas-template-get template) :meta) :slots)))
       ;; An option spelled like a slot that the slot would refuse (cds

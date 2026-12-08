@@ -629,6 +629,7 @@
   (should (equal (financial-chart-3d--name "payoff") "fc3d/payoff"))
   (should (equal (financial-chart-3d--name "fc3d/payoff") "fc3d/payoff"))
   (should (eq (financial-chart-3d--key :time) :time))
+  (should (eq (financial-chart-3d--key :close) :close))
   (should (eq (financial-chart-3d--key "time") :time))
   (should (eq (financial-chart-3d--key "close") :close))
   (let ((directory (make-temp-file "fc3d-variants" t)))

@@ -51,10 +51,11 @@ branch-coverage: deps-3d
 	  -f elisp-branch-coverage-batch --min 100 --missing \
 	  --selector '$(COVERAGE_ERT_SELECTOR)' --src $(SOURCES) --test $(COVERAGE_TESTS)
 
+# elsa-files isolates owned files when Emacs 30 dependency workers fail.
 types:
 	$(EMACS) -Q --batch -l lint/elisp-type-coverage.el \
 	  -f elisp-type-coverage-batch --min 100 $(SOURCES)
-	lint/elsa30 -L . $(LOAD_PATHS) -L test/deps/graphics-el/lisp \
+	lint/elsa-files -L . $(LOAD_PATHS) -L test/deps/graphics-el/lisp \
 	  -L $(EAS)/src $(SOURCES)
 
 contracts:

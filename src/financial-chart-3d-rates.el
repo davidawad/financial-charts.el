@@ -773,7 +773,7 @@ joins, and of the level field (default `financial-chart-3d-rates--curve-tip')."
                                                         (gethash (cons (nth (1+ i) xs) z) cells)
                                                         (gethash (cons (nth i xs) (nth (1+ j) shown)) cells)
                                                         (gethash (cons (nth (1+ i) xs) (nth (1+ j) shown)) cells))))
-                                    (m (if vs (/ (apply #'+ vs) (length vs)) lo)))
+                                    (m (/ (apply #'+ vs) (length vs))))
                                (financial-chart-3d-rates--ramp financial-chart-3d-rates-level-colors
                                                                (if (> hi lo) (/ (- m lo) (- hi lo)) 0.5)))))))
            ;; One per segment `financial-chart-3d-rates--polyline' draws.

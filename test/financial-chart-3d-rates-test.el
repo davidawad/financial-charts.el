@@ -389,6 +389,12 @@
        "invest/test-invalid" "test" (lambda (_value) (financial-chart--invalid 0 "field" "bad" "bad")) nil))
     (should-error (funcall convert :input))))
 
+(ert-deftest financial-chart-3d-rates-entry-preserves-fields-and-varies-output-key ()
+  (should (equal (financial-chart-3d-rates--entry '(:as_of "a" :output (:value 1)) :curve)
+                 '(:as_of "a" :curve (:value 1))))
+  (should (equal (financial-chart-3d-rates--entry '(:as_of "b" :tag 7 :output [2]) "fit")
+                 '(:as_of "b" :tag 7 "fit" [2]))))
+
 (ert-deftest financial-chart-3d-rates-metric-adapters-take-their-output-shapes ()
   (let* ((curves (financial-chart-3d-rates-test--data "yield-curve"))
          (nss (mapcar (lambda (entry) (list :as_of (plist-get entry :as_of)

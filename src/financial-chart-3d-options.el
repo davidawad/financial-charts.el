@@ -357,7 +357,7 @@ The 3D replay steps through :day; rows that carry one keep it."
   (cl-check-type rows (or null number symbol string list cons vector hash-table marker buffer process frame window overlay char-table record function))
   (let* ((rows (append rows nil))
          (dtes (delq nil (mapcar (lambda (r) (let ((v (plist-get r :dte))) (and (numberp v) v))) rows)))
-         (furthest (if dtes (apply #'max dtes) nil)))
+         (furthest (if dtes (apply (1value #'max) dtes) nil)))
     (vconcat (mapcar (lambda (r)
                        (if (or (plist-get r :day) (not (numberp (plist-get r :dte)))) r
                          (append r (list :day (- furthest (plist-get r :dte))))))

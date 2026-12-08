@@ -527,5 +527,101 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
                          (buffer-string)))))
     (should (equal output (list 0 "OK GRAPHICS_MISSING")))))
 
+(ert-deftest financial-chart-3d-vol-surface-helper-inputs-and-interpolation-vary ()
+  (let* ((a '(:strikes [90 100 110] :moneyness [0.9 1.0 1.1]
+              :days_to_expiry [7 30] :iv [[0.3 0.2 0.24] [0.22 0.2 0.18]]))
+         (b '(:underlying_price 105 :strikes [100 110] :days_to_expiry [2]
+              :iv [[0.4 0.35]]))
+         (snapshot-a (financial-chart-3d--vol-surface-snapshot a "t-a" 0))
+         (snapshot-b (financial-chart-3d--vol-surface-snapshot b "t-b" 1)))
+    (should (= (plist-get snapshot-a :spot) 100))
+    (should (= (plist-get snapshot-b :spot) 105))
+    (should (= (length (plist-get snapshot-a :chain)) 6))
+    (should (= (length (plist-get snapshot-b :chain)) 2))
+    (should (= (length (financial-chart-3d--vol-normalize a "t-a")) 1))
+    (should (equal (financial-chart-3d--vol-normalize
+                    [(:time "t-a" :surface (:strikes [90] :moneyness [0.9]
+                                            :days_to_expiry [2] :iv [[0.3]]))]
+                    nil)
+                   '((:time "t-a" :spot 100.0 :chain [(:strike 90 :dte 2 :iv 0.3)]))))
+    (let ((err (should-error
+                (financial-chart-3d--vol-normalize
+                 [(:surface (:strikes [90] :moneyness [0.9]
+                             :days_to_expiry [2] :iv [[0.3]]))]
+                 nil)
+                :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :code) "missing_time")))
+    (let ((err (should-error
+                (financial-chart-3d--vol-surface-snapshot
+                 '(:strikes [90] :days_to_expiry [2] :iv [[0.3]]) "t" 2)
+                :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :code) "missing_spot"))))
+  (let ((table (make-hash-table :test #'equal)))
+    (puthash "strike" 100 table)
+    (puthash :expiry "2026-11-06" table)
+    (should (equal (financial-chart-3d--vol-pairs table)
+                   '(("strike" . 100) (":expiry" . "2026-11-06"))))
+    (should (= (financial-chart-3d--vol-field table :strike) 100))
+    (should (equal (financial-chart-3d--vol-field '((strike . 105)) :strike) 105))
+    (should (equal (financial-chart-3d--vol-field '(:strike nil :strikePrice 110)
+                                                   :strike :strikePrice)
+                   110)))
+  (should (equal (financial-chart-3d--vol-at [90 100 110] [0.3 0.2 0.25] 95) '(0.5 . 0.25)))
+  (should (equal (financial-chart-3d--vol-at [90 100 110] [0.3 0.2 0.25] 120) '(2.0 . 0.25)))
+  (should (equal (financial-chart-3d--vol-fill [nil 2 nil]) [2 2 2]))
+  (should (equal (financial-chart-3d--vol-fill [0 nil nil 3]) [0 1.0 2.0 3]))
+  (should (equal (financial-chart-3d--vol-fill [nil nil]) [nil nil]))
+  (let* ((grid (financial-chart-3d--vol-grid [[0.1 nil 0.3] [nil nil nil]] [7 30] [90 100 110]))
+         (filled (car grid))
+         (sources (cdr grid)))
+    (should (equal filled [[0.1 0.2 0.3] [0.1 0.2 0.3]]))
+    (should (string-match-p "strike" (aref (aref sources 0) 1)))
+    (should (string-match-p "DTE" (aref (aref sources 1) 1)))))
+
+(ert-deftest financial-chart-3d-vol-surface-hash-map-contracts-and-adapter-series ()
+  (let* ((chain (make-hash-table :test #'equal))
+         (expiries (make-hash-table :test #'equal))
+         (strikes (make-hash-table :test #'equal))
+         (contract (make-hash-table :test #'equal)))
+    (puthash "symbol" "HASH-CALL" contract)
+    (puthash "bid" 1.25 contract)
+    (puthash "100.0" (vector contract) strikes)
+    (puthash "2026-11-06:7" strikes expiries)
+    (puthash "callExpDateMap" expiries chain)
+    (let ((contracts (financial-chart-3d-vol-surface-contracts chain)))
+      (should (equal (mapcar (lambda (c) (list (plist-get c :side) (plist-get c :symbol)
+                                                (plist-get c :strike) (plist-get c :dte)))
+                             contracts)
+                     '(("CALL" "HASH-CALL" 100.0 7)))))
+  (let* ((output [(:as_of "2026-11-06T10:00:00"
+                        :output (:strikes [90] :moneyness [0.9] :days_to_expiry [7] :iv [[0.3]]))
+                  (:as_of "2026-11-06T11:00:00"
+                        :output (:underlying_price 101 :strikes [100] :days_to_expiry [14] :iv [[0.25]]))])
+         (bindings (financial-chart-3d-vol-surface--from-iv-surface "vol-surface" output '(:symbol "NVDA")))
+         (rows (plist-get bindings :data)))
+    (should (equal (plist-get bindings :title) "NVDA implied volatility"))
+    (should (equal (mapcar (lambda (r) (plist-get r :time)) (append rows nil))
+                   '("2026-11-06T10:00:00" "2026-11-06T11:00:00")))
+    (let ((err (should-error
+                (financial-chart-3d-vol-surface--from-iv-surface
+                 "vol-surface" [(:output (:strikes [90] :moneyness [0.9]
+                                         :days_to_expiry [7] :iv [[0.3]]))] nil)
+                :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :code) "missing_time")))))
+
+(ert-deftest financial-chart-3d-vol-surface-writes-default-example-path ()
+  (let* ((root (make-temp-file "fc3d-vol-example" t))
+         (financial-chart-root root)
+         (fixture (expand-file-name financial-chart-3d-vol-surface-fixture financial-chart-test-root))
+         (target (expand-file-name "examples/vol-surface.data.json" root)))
+    (unwind-protect
+        (progn
+          (make-directory (file-name-directory (expand-file-name financial-chart-3d-vol-surface-fixture root)) t)
+          (copy-file fixture (expand-file-name financial-chart-3d-vol-surface-fixture root))
+          (financial-chart-3d-vol-surface-write-example)
+          (should (file-readable-p target))
+          (should (> (length (plist-get (eas-json-read-file target) :data)) 0)))
+      (delete-directory root t))))
+
 (provide 'financial-chart-3d-vol-surface-test)
 ;;; financial-chart-3d-vol-surface-test.el ends here

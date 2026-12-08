@@ -124,7 +124,7 @@ names the snapshot in errors."
          (spot (or (financial-chart-3d--vol-get surface :underlying_price)
                    (let ((spots (cl-loop for k in strikes for m in moneyness
                                          when (and (numberp k) (numberp m) (> m 0)) collect (/ k (float m)))))
-                     (and spots (/ (apply #'+ spots) (length spots)))))))
+                     (and spots (/ (apply (1value #'+) spots) (length spots)))))))
     (1value (unless (and strikes (seq-every-p #'numberp strikes))
       (financial-chart--invalid index "strikes" "missing_strike" "the surface needs numeric strikes")))
     (1value (unless (and dtes (seq-every-p #'numberp dtes))

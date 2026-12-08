@@ -536,14 +536,18 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
               :iv [[0.33 0.29] [0.3 0.25]]))
          (d '(:strikes [100 110] :moneyness [1.0 0] :days_to_expiry [1]
               :iv [[0.2 0.25]]))
+         (e '(:strikes [90 110] :moneyness [0.9 "missing"] :days_to_expiry [1]
+              :iv [[0.3 0.25]]))
          (snapshot-a (financial-chart-3d--vol-surface-snapshot a "t-a" 0))
          (snapshot-b (financial-chart-3d--vol-surface-snapshot b "t-b" 1))
          (snapshot-c (financial-chart-3d--vol-surface-snapshot c "t-c" 2))
-         (snapshot-d (financial-chart-3d--vol-surface-snapshot d "t-d" 3)))
+         (snapshot-d (financial-chart-3d--vol-surface-snapshot d "t-d" 3))
+         (snapshot-e (financial-chart-3d--vol-surface-snapshot e "t-e" 4)))
     (should (= (plist-get snapshot-a :spot) 100))
     (should (= (plist-get snapshot-b :spot) 105))
     (should (= (plist-get snapshot-c :spot) 110))
     (should (= (plist-get snapshot-d :spot) 100))
+    (should (= (plist-get snapshot-e :spot) 100))
     (should (= (length (plist-get snapshot-a :chain)) 6))
     (should (= (length (plist-get snapshot-b :chain)) 2))
     (should (= (length (financial-chart-3d--vol-normalize a "t-a")) 1))
@@ -563,7 +567,13 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
                 (financial-chart-3d--vol-surface-snapshot
                  '(:strikes [90] :days_to_expiry [2] :iv [[0.3]]) "t" 2)
                 :type 'financial-chart-invalid-data)))
-      (should (equal (plist-get (cddr err) :code) "missing_spot"))))
+      (should (equal (plist-get (cddr err) :code) "missing_spot")))
+    (let ((err (should-error
+                (financial-chart-3d--vol-surface-snapshot
+                 '(:strikes [90 "bad"] :moneyness [0.9 1.0]
+                   :days_to_expiry [2] :iv [[0.3 0.2]]) "t" 3)
+                :type 'financial-chart-invalid-data)))
+      (should (equal (plist-get (cddr err) :code) "missing_strike"))))
   (let ((table (make-hash-table :test #'equal)))
     (puthash "strike" 100 table)
     (puthash :expiry "2026-11-06" table)

@@ -373,6 +373,19 @@
     (should (equal (plist-get (plist-get resolved :colors) :up) "green"))
     (should (equal (plist-get resolved :subtitle) "inherited"))
     (should (equal (plist-get (plist-get resolved :price) :series) '["sma"]))))
+(ert-deftest financial-chart-svg-named-theme-beats-frame-faces ()
+  "An SVG of a chart naming a theme keeps its background in a GUI frame (dot-8zkrx)."
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t))
+            ((symbol-function 'eas-svg-theme-from-faces)
+             (lambda () (list :background "#282828" :axis (list :labelColor "#ebdbb2")))))
+    (let* ((bars (financial-chart-compose-example))
+           (chart (plist-put (copy-sequence bars) :theme "gruvbox-light"))
+           (themed (financial-chart-compose-render chart :backend 'svg :width 300 :height 200))
+           (plain (financial-chart-compose-render (plist-put (copy-sequence bars) :theme nil)
+                                                  :backend 'svg :width 300 :height 200)))
+      (should (string-match-p "fill=\"#fbf1c7\"" themed))
+      (should-not (string-match-p "height=\"100%\" fill=\"#282828\"" themed))
+      (should (string-match-p "height=\"100%\" fill=\"#282828\"" plain)))))
 
 (provide 'financial-chart-presets-test)
 ;;; financial-chart-presets-test.el ends here

@@ -581,7 +581,8 @@ the pane under the cursor (ENTRIES, one per pane of PRICE and PANES)."
   "CHART (see `financial-chart-compose') drawn by eas on BACKEND.
 BACKEND is `text' (WIDTH columns, HEIGHT rows; default 80x24) or `svg'
 \(WIDTH by HEIGHT pixels, else eas's size).  Return a string; text keeps
-eas's help-echo and datum properties."
+eas's help-echo and datum properties.  An SVG of a chart that names a
+theme draws in that theme's colours, not the Emacs frame's."
   (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type backend (or null symbol string))
   (cl-check-type width (or null number string))
@@ -600,7 +601,12 @@ eas's help-echo and datum properties."
     (when (and k (> k 1))
       (let ((financial-chart-styles-aggregate k))
         (setq scene (eas-compile (financial-chart-compose chart) :target backend :size size))))
-    (if (eq backend 'text) (eas-text-render scene) (eas-svg-render scene))))
+    (if (eq backend 'text)
+        (eas-text-render scene)
+      ;; A chart that names a theme draws in it; only a chart without one
+      ;; takes the Emacs frame's colours (eas's default in a GUI frame).
+      (eas-svg-render scene (and (financial-chart-series-get chart :theme)
+                                 (plist-get spec :config))))))
 
 ;; (financial-chart-compose--text-group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--text-group (scene chart)

@@ -115,6 +115,30 @@ The solid surface uses every strike. The wire mesh draws at most
 ATM line is computed from every strike. The tests cover the fixture, a
 synthetic 24 x 125 surface with nulls, and a 3-snapshot replay.
 
+## A still frame, for a host buffer
+
+`financial-chart-3d-vol-surface-still` draws one frame of the surface headless
+(no graphics.el buffer, no window) and returns it as PNG bytes, so a host can
+embed the 3D surface in its own buffer, for instance as an SVG `<image>`:
+
+```elisp
+(financial-chart-3d-vol-surface-still SURFACE
+  :width 1232 :height 448            ; pixels, rounded up to the core's 2 x 4 per cell
+  :palette [235 219 178 40 40 40]    ; [FR FG FB BR BG BB]: lighting and background
+  :stops '("#458588" "#689d6a" "#d79921" "#d65d0e" "#cc241d") ; low IV to high
+  :grid-color "#a89984" :atm-color "#ebdbb2" :axes-color "#a89984"
+  :zoom 1.3)                          ; on the fitted camera
+```
+
+The colours are the caller's (the package's viridis ones where nil). Three or
+more `:stops` shade the solid by that ramp: the mark's `stops` option cuts each
+cell `subdivide` (default 3) times finer and draws a mesh, a triangle per mean
+IV, because a heightfield can only blend two colours. That mesh has no
+tooltips, so it is for stills; the interactive view keeps the heightfield.
+The still is the frame at the start of the replay and camera path. The view it
+makes is closed before it returns. `financial-chart-3d-still VIEW` is the same
+for any open 3D view.
+
 ## The contracts behind it (`:chain`)
 
 `financial-chart-3d-vol-surface-open`, the `opt.iv_surface` adapter

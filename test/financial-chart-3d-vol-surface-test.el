@@ -805,6 +805,27 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
     ;; A view each, closed: nothing is left open.
     (should (equal (sort (hash-table-keys eas-views) #'string<) (sort views #'string<)))))
 
+(ert-deftest financial-chart-3d-vol-surface-still-axes-camera-turns-the-surface ()
+  ;; A yaw of -65 puts days to expiry along the front edge, left to right,
+  ;; and the strikes along the side edge, receding: the template's own
+  ;; `yaw' param must not set the camera back to -25.
+  (let* ((surface (financial-chart-3d-vol-test--iv-surface))
+         (run (lambda (&rest keys)
+                (apply #'financial-chart-3d-vol-surface-still-axes surface
+                       :width 240 :height 120 :palette [235 219 178 40 40 40] :ticks 3 keys)))
+         (turned (funcall run :camera '(:yaw -65)))
+         (plain (funcall run))
+         (axes (plist-get turned :axes))
+         (xs (lambda (axis) (mapcar (lambda (tk) (plist-get tk :x)) (plist-get axis :ticks))))
+         (ys (lambda (axis) (mapcar (lambda (tk) (plist-get tk :y)) (plist-get axis :ticks)))))
+    (should-not (equal (plist-get turned :png) (plist-get plain :png)))
+    (should (equal (funcall xs (plist-get axes :days))
+                   (sort (copy-sequence (funcall xs (plist-get axes :days))) #'<)))
+    (should (> (car (last (funcall xs (plist-get axes :days)))) (car (funcall xs (plist-get axes :days)))))
+    ;; The strikes start at the front corner where the days end and recede up the frame.
+    (should (< (abs (- (car (funcall ys (plist-get axes :strike))) (car (last (funcall ys (plist-get axes :days)))))) 1e-9))
+    (should (< (car (last (funcall ys (plist-get axes :strike)))) (car (funcall ys (plist-get axes :strike)))))))
+
 (ert-deftest financial-chart-3d-vol-surface-still-axes-need-no-ticks ()
   (let ((r (financial-chart-3d-vol-surface-still-axes
             (financial-chart-3d-vol-test--iv-surface) :width 160 :height 80 :ticks 0)))

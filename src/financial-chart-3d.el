@@ -74,6 +74,7 @@
 (declare-function graphics-eas-frame "graphics-eas" (view cols rows &optional palette))
 (declare-function graphics-eas-show "graphics-eas" (view &optional cols rows window))
 (declare-function graphics-eas-timeline "graphics-eas" (view))
+(declare-function graphics-eas--set-params "graphics-eas" (view values))
 (declare-function graphics-eas-timeline-set "graphics-eas" (view &rest args))
 (declare-function graphics-eas-braille-text "graphics-eas" (frame cols))
 (declare-function graphics-eas-ensure-core "graphics-eas" ())
@@ -1237,8 +1238,10 @@ VIEW is first drawn."
 (defun financial-chart-3d--restyle (view options)
   "Set x-eas.graphics OPTIONS on eas VIEW, keeping its camera.
 OPTIONS is a plist of keywords; a `:camera' plist is laid over the
-fitted camera.  Call it before VIEW is first drawn, as
-`financial-chart-3d--fit' is."
+fitted camera.  Its `:yaw' and `:pitch' are the view's params as well:
+they are absolute degrees that a spec's own `yaw' and `pitch' params
+\(a template's) would otherwise set over the camera.  Call it before
+VIEW is first drawn, as `financial-chart-3d--fit' is."
   (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type options list)
   (when-let* (options
@@ -1251,7 +1254,11 @@ fitted camera.  Call it before VIEW is first drawn, as
                                                 (if (eq key :camera)
                                                     (append value (plist-get graphics :camera))
                                                   value)))
-                   finally return graphics))))
+                   finally return graphics))
+    (when-let* ((angles (cl-loop for key in '(:yaw :pitch)
+                                 for degrees = (plist-get (plist-get options :camera) key)
+                                 when (numberp degrees) append (list key degrees))))
+      (graphics-eas--set-params view angles))))
 
 ;; (financial-chart-3d-open :: (function ((or nil string symbol) &rest mixed) mixed))
 (cl-defun financial-chart-3d-open (name &key bindings id show)

@@ -151,8 +151,12 @@ returns a plist: `:png` (the bytes), `:size` (the pixels the core made) and
  :center (FX . FY))                  ; the floor's middle: which side is outward
 ```
 
-`:strike` runs along the floor's nearer front edge and `:days` along its nearer
-side edge (where the core draws the expiry axis), each tick a value on the
+`:strike` runs along the nearer floor edge parallel to the strike axis and
+`:days` along the nearer one parallel to the days axis (at the fitted camera,
+the front and the left side edge, where the core draws the expiry axis). A
+`:camera (:yaw -65)` turns the surface so days run left to right along the
+front edge and strikes recede along the side one; `:yaw` and `:pitch` are
+absolute degrees, `:zoom` multiplies. Each tick is a value on the
 surface's own category scale, first and last included. The places are the core's
 own perspective view of the camera the still is drawn with, so a label set there
 lands on the axis the picture shows.

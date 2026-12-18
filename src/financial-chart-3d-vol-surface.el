@@ -61,6 +61,7 @@
 (declare-function financial-chart-3d--cross "financial-chart-3d" (a b))
 (declare-function financial-chart-3d--dot "financial-chart-3d" (a b))
 (declare-function graphics-eas-sync "graphics-eas" (view))
+(declare-function graphics-eas-show "graphics-eas" (view &optional cols rows window))
 (declare-function graphics-eas-get "graphics-eas" (view))
 (declare-function graphics-eas-params "graphics-eas" (view))
 (declare-function graphics-eas-view-anim "graphics-eas" (view))
@@ -896,7 +897,7 @@ each sample's contracts in its tooltip."
 ;;; Opening
 
 ;; (financial-chart-3d-vol-surface-open :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) &rest mixed) mixed))
-(cl-defun financial-chart-3d-vol-surface-open (surface-or-series &key chain symbol title time id show)
+(cl-defun financial-chart-3d-vol-surface-open (surface-or-series &key chain symbol title time id show camera)
   "Open the 3D IV surface of SURFACE-OR-SERIES and return its eas view.
 SURFACE-OR-SERIES is anything `financial-chart-3d-vol-surface-rows'
 takes: one `opt.iv_surface' result verbatim (one keyframe at TIME,
@@ -909,7 +910,9 @@ then names its call and put, their bid/ask/mark, IV, delta, open
 interest and volume.  SYMBOL names the underlying in the
 title (\"NVDA implied volatility\"); TITLE overrides it.  ID names the
 view (default \"fc3d/vol-surface\"); SHOW draws it in a graphics.el
-buffer, where SPC plays the replay.  Signals
+buffer, where SPC plays the replay.  CAMERA, a plist (:yaw :pitch
+:zoom), is laid over the fitted camera: `:yaw' -65 puts the days to
+expiry along the front edge, left to right.  Signals
 `financial-chart-3d-unavailable' without graphics.el."
   (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -918,15 +921,20 @@ buffer, where SPC plays the replay.  Signals
   (cl-check-type time (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type id (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type show (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type camera list)
   (let ((rows (if (and (sequencep surface-or-series) (not (keywordp (car-safe surface-or-series)))
                        (> (length surface-or-series) 0) (plist-get (elt surface-or-series 0) :strike))
                   (vconcat (if chain (financial-chart-3d-vol-surface-attach (append surface-or-series nil) chain)
                              surface-or-series))
                 (financial-chart-3d-vol-surface-rows surface-or-series :time time :contracts chain))))
-    (financial-chart-3d-open "vol-surface"
-                             :bindings (list :data rows
-                                             :title (or title (if symbol (format "%s implied volatility" symbol) "")))
-                             :id id :show show)))
+    (let ((view (financial-chart-3d-open "vol-surface"
+                                         :bindings (list :data rows
+                                                         :title (or title (if symbol (format "%s implied volatility" symbol) "")))
+                                         :id id)))
+      ;; Restyled before the first draw, as the camera is read then.
+      (financial-chart-3d--restyle view (and camera (list :camera camera)))
+      (when show (graphics-eas-show view))
+      view)))
 
 ;; (financial-chart-3d-vol-surface--still-id :: mixed)
 (defvar financial-chart-3d-vol-surface--still-id 0
@@ -1050,14 +1058,17 @@ nearer side edge of the surface's floor, :center the floor's middle
 ;; (financial-chart-3d-vol-surface-still-axes :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) list))
 (cl-defun financial-chart-3d-vol-surface-still-axes (surface-or-series &key chain symbol width height palette
                                                                          stops grid-color atm-color axes-color zoom
-                                                                         (ticks 5))
+                                                                         camera (ticks 5))
   "One 3D frame of SURFACE-OR-SERIES and where its axes fall in it, a plist.
 The keys are those of `financial-chart-3d-vol-surface-still', and TICKS
-\(default 5, 0 for none) the most strikes and days to expiry to place.
+\(default 5, 0 for none) the most strikes and days to expiry to place,
+and CAMERA a plist (:yaw :pitch ...) laid over the fitted camera.
 :png is the PNG bytes, :size its (WIDTH . HEIGHT) in pixels and :axes,
 unless TICKS is 0, the strike and expiry axes as
 `financial-chart-3d-vol-surface--axes' gives them: :strike along the
-floor's nearer front edge and :days along its nearer side edge, each
+nearer floor edge it runs parallel to (the front edge at the fitted
+camera) and :days along the nearer edge it runs parallel to (the left
+side), each
 with :from and :to (the edge's ends) and :ticks (:value :x :y) in
 fractions of :size, and :center, the floor's middle.  A host sets the
 numbers beside the picture, in its own font and colours, since the core
@@ -1074,6 +1085,7 @@ graphics.el."
   (cl-check-type atm-color (or null string))
   (cl-check-type axes-color (or null string))
   (cl-check-type zoom (or null number))
+  (cl-check-type camera list)
   (cl-check-type ticks integer)
   (let ((view (financial-chart-3d-vol-surface-open
                surface-or-series :chain chain :symbol symbol
@@ -1089,7 +1101,8 @@ graphics.el."
                         (and grid-color (list :grid_color grid-color))
                         (and atm-color (list :atm_color atm-color))
                         (and axes-color (list :axes_color axes-color))
-                        (and zoom (list :camera (list :zoom zoom)))))
+                        (and (or zoom camera)
+                             (list :camera (append camera (and zoom (list :zoom zoom)))))))
           (let* ((png (financial-chart-3d-still view :width width :height height :palette palette))
                  ;; The core draws 2 x 4 pixels per cell.
                  (dots-w (* 2 (ceiling width 2))) (dots-h (* 4 (ceiling height 4))))

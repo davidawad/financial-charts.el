@@ -580,6 +580,74 @@ nil) and SOURCE, where the IV was filled in, what from
                 (contracts (concat "\n" contracts))
                 (t ""))))
 
+;; (financial-chart-3d--vol-fine :: (function (integer integer) cons))
+(defun financial-chart-3d--vol-fine (k sub)
+  "Split fine index K, SUB fine steps to a sample, into (LOW . FRACTION).
+LOW is the coarse sample below K and FRACTION the way on to the next;
+the caller clamps LOW to its last pair."
+  (cl-check-type k integer)
+  (cl-check-type sub integer)
+  (let ((low (/ k sub)))
+    (cons low (/ (- k (* low sub)) (float sub)))))
+
+;; (financial-chart-3d--vol-lerp-grid :: (function (list integer) vector))
+(defun financial-chart-3d--vol-lerp-grid (smiles sub)
+  "SMILES (a list of IV vectors, one per expiry) cut SUB times finer each way.
+A vector of vectors, bilinear between the samples, so it passes through
+every one of them."
+  (cl-check-type smiles list)
+  (cl-check-type sub integer)
+  (let* ((rows (vconcat smiles))
+         (nz (length rows)) (nx (length (aref rows 0)))
+         (lerp (lambda (u v f) (+ u (* f (- v u)))))
+         (pair (lambda (k n)
+                 ;; Samples I and I+1 around fine index K, clamped at the end.
+                 (let* ((lf (financial-chart-3d--vol-fine k sub)) (i (min (car lf) (max 0 (- n 2)))))
+                   (list i (min (1- n) (1+ i)) (if (> (car lf) i) 1.0 (cdr lf)))))))
+    (vconcat
+     (cl-loop for k to (* (1- nz) sub)
+              collect (pcase-let* ((`(,j ,j2 ,fz) (funcall pair k nz))
+                                   (a (aref rows j)) (b (aref rows j2)))
+                        (vconcat
+                         (cl-loop for m to (* (1- nx) sub)
+                                  collect (pcase-let ((`(,i ,i2 ,fx) (funcall pair m nx)))
+                                            (funcall lerp
+                                                     (funcall lerp (aref a i) (aref a i2) fx)
+                                                     (funcall lerp (aref b i) (aref b i2) fx)
+                                                     fz)))))))))
+
+;; (financial-chart-3d--vol-ramp-mesh :: (function (list integer function function function function) list))
+(defun financial-chart-3d--vol-ramp-mesh (smiles sub x-at z-at y-at color)
+  "The solid surface of SMILES as a mesh primitive coloured by IV.
+SMILES are the IV vectors per expiry, their cells cut SUB times finer
+\(`financial-chart-3d--vol-lerp-grid').  X-AT and Z-AT place a strike
+or an expiry index (fractional between samples), Y-AT an IV, as the mark
+does; COLOR maps a mean IV to a hex colour, one per triangle."
+  (cl-check-type smiles list)
+  (cl-check-type sub integer)
+  (cl-check-type x-at function)
+  (cl-check-type z-at function)
+  (cl-check-type y-at function)
+  (cl-check-type color function)
+  (let* ((fine (financial-chart-3d--vol-lerp-grid smiles sub))
+         (nz (length fine)) (nx (length (aref fine 0)))
+         (iv (lambda (p) (aref (aref fine (cdr p)) (car p))))
+         vertices triangles colors)
+    (dotimes (j nz)
+      (dotimes (i nx)
+        (push (vector (funcall x-at (/ i (float sub)))
+                      (funcall y-at (aref (aref fine j) i))
+                      (funcall z-at (/ j (float sub))))
+              vertices)))
+    (dotimes (j (1- nz))
+      (dotimes (i (1- nx))
+        (dolist (tri (list (list (cons i j) (cons (1+ i) j) (cons i (1+ j)))
+                           (list (cons (1+ i) j) (cons (1+ i) (1+ j)) (cons i (1+ j)))))
+          (push (vconcat (mapcar (lambda (p) (+ (* (cdr p) nx) (car p))) tri)) triangles)
+          (push (funcall color (/ (apply #'+ (mapcar iv tri)) 3.0)) colors))))
+    (list :id "surface" :type "mesh" :vertices (vconcat (nreverse vertices))
+          :triangles (vconcat (nreverse triangles)) :colors (vconcat (nreverse colors)))))
+
 ;; (financial-chart-3d--vol-surface-mark :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number (list mixed) (vector mixed))) mixed))
 (defun financial-chart-3d--vol-surface-mark (graphics rows)
   "Primitives of the fc-vol-surface3d mark: GRAPHICS over chain ROWS.
@@ -595,6 +663,11 @@ and term structures (`grid_strikes', default 7) on it; its `tooltips'
 are a tooltip per sample, row-major as its `heights' (strike, expiry,
 IV, moneyness, the row's `contracts' or where an interpolated IV came
 from).  \"wire\" draws a mesh of smiles and term structures instead.
+`stops', three or more colours from low to high IV, colours the solid by
+that ramp (a heightfield blends only two): a mesh of each cell cut
+`subdivide' (default 3) times finer, a triangle coloured by its mean IV.
+Its samples carry no tooltips, so it is for stills
+\(`financial-chart-3d-vol-surface-still').
 The at-the-money IV of each expiry (at the rows' `spot') is traced
 across the surface: the term structure.  Under a time encoding the
 grid and scales span every snapshot (`graphics-eas-domain-rows'), so
@@ -662,7 +735,7 @@ the surface moves in place from one quote time to the next."
                                                           (funcall z-at j))))))
            (solid (not (equal (financial-chart-3d--opt graphics "style" "surface") "wire"))))
       (vconcat
-       (list (financial-chart-3d--axes "axes" (- w) w height (- d) d))
+       (list (financial-chart-3d--axes "axes" (- w) w height (- d) d (financial-chart-3d--opt graphics "axes_color")))
        (cond
         ((not complete) (list (list :id "surface" :type "segments" :segments [])))
         (solid
@@ -688,7 +761,13 @@ the surface moves in place from one quote time to the next."
                (push (vector (funcall x-at i) (funcall on i j) (funcall z-at j)
                              (funcall x-at i) (funcall on i (1+ j)) (funcall z-at (1+ j)))
                      segments)))
-           (list (list :id "surface" :type "heightfield" :x (vector (- w) w)
+           (list (if (>= (length (financial-chart-3d--opt graphics "stops" [])) 3)
+                     (financial-chart-3d--vol-ramp-mesh
+                      smiles (max 1 (financial-chart-3d--opt graphics "subdivide" 3))
+                      x-at z-at y-at
+                      (let ((ramp (append (financial-chart-3d--opt graphics "stops") nil)))
+                        (lambda (iv) (graphics-eas--ramp ramp (if (> hi lo) (/ (- iv lo) (- hi lo)) 0.5)))))
+                   (list :id "surface" :type "heightfield" :x (vector (- w) w)
                        ;; Heightfield rows run from z[0] to z[1]: nearest first.
                        :z (vector (- d) d)
                        :base base :y_scale y-scale :heights heights
@@ -722,7 +801,7 @@ the surface moves in place from one quote time to the next."
                                                                :spot (or (gethash dte spots) spot)
                                                                :expiry (gethash dte expiries)
                                                                :interpolated (and source t)
-                                                               :interpolation source))))))
+                                                               :interpolation source)))))))
                  (list :id "grid" :type "segments"
                        :color (financial-chart-3d--opt graphics "grid_color" financial-chart-3d-vol-surface-grid-color)
                        :segments (vconcat (nreverse segments))))))
@@ -835,6 +914,50 @@ buffer, where SPC plays the replay.  Signals
                              :bindings (list :data rows
                                              :title (or title (if symbol (format "%s implied volatility" symbol) "")))
                              :id id :show show)))
+
+;; (financial-chart-3d-vol-surface--still-id :: mixed)
+(defvar financial-chart-3d-vol-surface--still-id 0
+  "Counter making each still's view id its own.")
+
+;; (financial-chart-3d-vol-surface-still :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) string))
+(cl-defun financial-chart-3d-vol-surface-still (surface-or-series &key chain symbol width height palette
+                                                                  stops grid-color atm-color axes-color)
+  "One 3D frame of the IV surface of SURFACE-OR-SERIES, as PNG bytes.
+SURFACE-OR-SERIES, CHAIN and SYMBOL are as for
+`financial-chart-3d-vol-surface-open'; the frame is
+`financial-chart-3d-still' at WIDTH x HEIGHT pixels (default 600 x 300)
+on PALETTE.  The colours follow the caller's theme: STOPS are colours
+from low IV to high, three or more shading the surface by that ramp (the
+mark's `stops' option) and two blending them.  GRID-COLOR is the smiles
+and term structures on it, ATM-COLOR the at-the-money line and
+AXES-COLOR the axes; nil colours are the package's own.  The view is
+made and closed here: nothing is left open and no buffer is made.
+Signals `financial-chart-3d-unavailable' without graphics.el."
+  (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type symbol (or null string symbol))
+  (cl-check-type width (or null integer))
+  (cl-check-type height (or null integer))
+  (cl-check-type palette (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type stops (or null list vector))
+  (cl-check-type grid-color (or null string))
+  (cl-check-type atm-color (or null string))
+  (cl-check-type axes-color (or null string))
+  (let ((view (financial-chart-3d-vol-surface-open
+               surface-or-series :chain chain :symbol symbol
+               :id (format "fc3d/vol-surface-still-%d"
+                           (cl-incf financial-chart-3d-vol-surface--still-id)))))
+    (unwind-protect
+        (progn
+          (financial-chart-3d--restyle
+           view (append (and stops (list :stops (vconcat stops)
+                                         :low_color (elt stops 0)
+                                         :high_color (elt stops (1- (length stops)))))
+                        (and grid-color (list :grid_color grid-color))
+                        (and atm-color (list :atm_color atm-color))
+                        (and axes-color (list :axes_color axes-color))))
+          (financial-chart-3d-still view :width (or width 600) :height (or height 300) :palette palette))
+      (financial-chart-3d--close view))))
 
 ;;; The example
 

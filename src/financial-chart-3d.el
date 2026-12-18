@@ -85,6 +85,13 @@
 (declare-function graphics-anim-bounds "graphics-anim" (primitives))
 (declare-function graphics-ensure-core "graphics" (&optional core))
 (declare-function graphics-frame-write-file "graphics-frame" (path frame cols rows))
+(declare-function graphics-core-raster "graphics-core" (handle time cols rows palette format))
+(declare-function graphics-core-frame "graphics-core" (handle time cols rows palette))
+(declare-function graphics-eas-sync "graphics-eas" (view))
+(declare-function graphics-eas-view-handle "graphics-eas" (g))
+(declare-function graphics-terminal-palette "graphics" (&optional frame))
+(declare-function graphics-frame-to-pixels "graphics-frame" (frame cols rows &optional bg))
+(declare-function graphics-png-encode "graphics-png" (width height rgb-bytes))
 (declare-function eas-play-detach "eas-play" (view))
 (declare-function eas-stream-attach "eas-stream" (view &optional options))
 
@@ -1226,6 +1233,21 @@ VIEW is first drawn."
                          (append (financial-chart-3d-camera-fit points (graphics-eas-camera graphics nil))
                                  (plist-put (copy-sequence camera) :zoom 1))))))))
 
+;; (financial-chart-3d--restyle :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) list) mixed))
+(defun financial-chart-3d--restyle (view options)
+  "Set x-eas.graphics OPTIONS on eas VIEW, keeping its camera.
+OPTIONS is a plist of keywords.  Call it before VIEW is first drawn, as
+`financial-chart-3d--fit' is."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type options list)
+  (when-let* (options
+              (g (graphics-eas-get view)))
+    (graphics-eas-attach
+     view (cl-loop with graphics = (copy-sequence (graphics-eas-view-graphics g))
+                   for (key value) on options by #'cddr
+                   do (setq graphics (plist-put graphics key value))
+                   finally return graphics))))
+
 ;; (financial-chart-3d-open :: (function ((or nil string symbol) &rest mixed) mixed))
 (cl-defun financial-chart-3d-open (name &key bindings id show)
   "Open 3D variant NAME (\"ohlc\" or \"fc3d/ohlc\") and return its eas view.
@@ -1253,6 +1275,32 @@ graphics.el."
     (kill-buffer buffer))
   (eas-play-detach view)
   (eas-view-close view))
+
+;; (financial-chart-3d-still :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) string))
+(cl-defun financial-chart-3d-still (view &key (width 600) (height 300) palette)
+  "One PNG frame of 3D VIEW, drawn headless: the bytes, a unibyte string.
+The picture is WIDTH x HEIGHT pixels, rounded up to the core's 2 x 4
+pixels per cell.  PALETTE is a [FR FG FB BR BG BB] vector or `dark' or
+`light' (default `graphics-terminal-palette'): its background fills the
+frame and its foreground sets the lighting.  The view is at the start
+of its timeline and camera path, no buffer or window is made, and the
+Rust core draws it at that size (a Lisp-only core at one pixel per
+Braille dot).  The view stays open: `financial-chart-3d--close' it."
+  (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type width integer)
+  (cl-check-type height integer)
+  (cl-check-type palette (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (financial-chart-3d--ensure)
+  (let* ((palette (or palette (graphics-terminal-palette)))
+         (cols (max 1 (ceiling width 2)))
+         (rows (max 1 (ceiling height 4)))
+         (handle (graphics-eas-view-handle (graphics-eas-sync view))))
+    (if (fboundp 'graphics-core-raster)
+        (graphics-core-raster handle 0.0 cols rows palette 'png)
+      (graphics-png-encode
+       (* cols 2) (* rows 4)
+       (graphics-frame-to-pixels (graphics-core-frame handle 0.0 cols rows palette) cols rows
+                                 (and (vectorp palette) (list (aref palette 3) (aref palette 4) (aref palette 5))))))))
 
 ;; (financial-chart-3d-seek :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-3d-seek (view phase)

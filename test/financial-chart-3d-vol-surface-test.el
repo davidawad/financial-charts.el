@@ -660,5 +660,82 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
           (should (> (length (plist-get (eas-json-read-file target) :data)) 0)))
       (delete-directory root t))))
 
+;;; Stills
+
+(ert-deftest financial-chart-3d-vol-surface-stops-shade-the-solid-by-a-ramp ()
+  ;; Three stops or more: a mesh whose triangle colours run the whole ramp,
+  ;; low IV at the first stop and high at the last, grid and ATM unchanged.
+  (let* ((stops ["#0000ff" "#00ff00" "#ff0000"])
+         (prims (financial-chart-3d--vol-surface-mark
+                 (list :mark "fc-vol-surface3d" :stops stops :subdivide 2)
+                 financial-chart-3d-vol-test--grid))
+         (mesh (financial-chart-3d-vol-test--prim prims "surface"))
+         (colors (append (plist-get mesh :colors) nil)))
+    (should (equal (plist-get mesh :type) "mesh"))
+    ;; 2 x 3 samples cut twice finer: 3 x 5 vertices, 2 x 4 cells, 2 triangles each.
+    (should (= (length (plist-get mesh :vertices)) 15))
+    (should (= (length (plist-get mesh :triangles)) 16))
+    (should (= (length colors) 16))
+    ;; The 0.30 corner's first triangle is redder than the quiet last one.
+    (let ((red (lambda (c) (string-to-number (substring c 1 3) 16))))
+      (should (> (funcall red (car colors)) (funcall red (car (last colors))))))
+    (should (cl-every (lambda (c) (string-match-p "\\`#[0-9a-f]\\{6\\}\\'" c)) colors))
+    (should (financial-chart-3d-vol-test--prim prims "grid"))
+    (should (= (length (plist-get (financial-chart-3d-vol-test--prim prims "grid") :segments)) 7))
+    ;; The mesh passes through every sample: the highest vertex is the highest IV.
+    (let* ((tops (mapcar (lambda (v) (aref v 1)) (plist-get mesh :vertices)))
+           (heightfield (financial-chart-3d-vol-test--prim
+                         (financial-chart-3d--vol-surface-mark '(:mark "fc-vol-surface3d")
+                                                               financial-chart-3d-vol-test--grid)
+                         "surface"))
+           (scale (plist-get heightfield :y_scale)) (base (plist-get heightfield :base)))
+      (should (< (abs (- (apply #'max (append tops nil))
+                         (+ base (* 0.3 scale))))
+                 0.01))))
+  ;; Two stops are a heightfield's gradient, as before.
+  (should (equal (plist-get (financial-chart-3d-vol-test--prim
+                             (financial-chart-3d--vol-surface-mark
+                              '(:mark "fc-vol-surface3d" :stops ["#000000" "#ffffff"])
+                              financial-chart-3d-vol-test--grid)
+                             "surface")
+                            :type)
+                 "heightfield")))
+
+(defun financial-chart-3d-vol-test--png-size (png)
+  "The (WIDTH . HEIGHT) in PNG's IHDR, or nil when PNG is not a PNG."
+  (when (and (stringp png) (> (length png) 24) (string-prefix-p "\x89PNG\r\n\x1a\n" png))
+    (cons (+ (ash (aref png 16) 24) (ash (aref png 17) 16) (ash (aref png 18) 8) (aref png 19))
+          (+ (ash (aref png 20) 24) (ash (aref png 21) 16) (ash (aref png 22) 8) (aref png 23)))))
+
+(ert-deftest financial-chart-3d-vol-surface-still-is-a-png-and-leaves-nothing-open ()
+  (let* ((views (hash-table-keys eas-views))
+         (png (financial-chart-3d-vol-surface-still
+               (financial-chart-3d-vol-test--iv-surface)
+               :symbol "NVDA" :width 240 :height 120
+               :palette [235 219 178 40 40 40]))
+         (size (financial-chart-3d-vol-test--png-size png)))
+    (should size)
+    ;; The core draws 2 x 4 pixels per cell: 240 x 120 asked, 240 x 120 made.
+    (should (equal size '(240 . 120)))
+    ;; Each call is its own view and is closed: no view or buffer is left.
+    (should (equal (sort (hash-table-keys eas-views) #'string<) (sort views #'string<)))
+    (should-not (seq-find (lambda (b) (string-match-p "fc3d/vol-surface-still" (buffer-name b)))
+                          (buffer-list)))))
+
+(ert-deftest financial-chart-3d-vol-surface-still-takes-the-callers-colours ()
+  ;; Same surface and size: the ramp, the background and the grid colour
+  ;; each change the picture, and one call twice is the same picture.
+  (let* ((surface (financial-chart-3d-vol-test--iv-surface))
+         (draw (lambda (&rest keys)
+                 (apply #'financial-chart-3d-vol-surface-still surface :width 160 :height 80
+                        :palette [235 219 178 40 40 40] keys)))
+         (plain (funcall draw)))
+    (should (equal plain (funcall draw)))
+    (should-not (equal plain (funcall draw :stops '("#458588" "#689d6a" "#d79921" "#d65d0e" "#cc241d"))))
+    (should-not (equal plain (funcall draw :grid-color "#ff00ff")))
+    (should-not (equal plain (funcall draw :axes-color "#00ff00")))
+    (should-not (equal plain (financial-chart-3d-vol-surface-still
+                              surface :width 160 :height 80 :palette [20 20 20 250 250 250])))))
+
 (provide 'financial-chart-3d-vol-surface-test)
 ;;; financial-chart-3d-vol-surface-test.el ends here

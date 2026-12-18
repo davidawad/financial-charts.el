@@ -139,6 +139,24 @@ The still is the frame at the start of the replay and camera path. The view it
 makes is closed before it returns. `financial-chart-3d-still VIEW` is the same
 for any open 3D view.
 
+The core draws no text, so a host that wants the strike and expiry axes labelled
+sets the numbers itself. `financial-chart-3d-vol-surface-still-axes` takes the
+same keys, plus `:ticks` (default 5, the most strikes and days to show), and
+returns a plist: `:png` (the bytes), `:size` (the pixels the core made) and
+`:axes`, where the axes fall in the picture as fractions of `:size` (y down):
+
+```elisp
+(:strike (:from (FX . FY) :to (FX . FY) :ticks ((:value 135.0 :x FX :y FY) ...))
+ :days   (:from ... :to ... :ticks ((:value 63 :x FX :y FY) ...))
+ :center (FX . FY))                  ; the floor's middle: which side is outward
+```
+
+`:strike` runs along the floor's nearer front edge and `:days` along its nearer
+side edge (where the core draws the expiry axis), each tick a value on the
+surface's own category scale, first and last included. The places are the core's
+own perspective view of the camera the still is drawn with, so a label set there
+lands on the axis the picture shows.
+
 ## The contracts behind it (`:chain`)
 
 `financial-chart-3d-vol-surface-open`, the `opt.iv_surface` adapter

@@ -55,6 +55,19 @@
 (declare-function financial-chart-3d--domain "financial-chart-3d" (rows))
 (declare-function financial-chart-3d--r3 "financial-chart-3d" (v))
 (declare-function financial-chart-3d--axes "financial-chart-3d" (id x0 x1 y1 z0 z1 &optional color))
+(declare-function financial-chart-3d-still "financial-chart-3d" (view &rest keys))
+(declare-function financial-chart-3d--restyle "financial-chart-3d" (view options))
+(declare-function financial-chart-3d--close "financial-chart-3d" (view))
+(declare-function financial-chart-3d--cross "financial-chart-3d" (a b))
+(declare-function financial-chart-3d--dot "financial-chart-3d" (a b))
+(declare-function graphics-eas-sync "graphics-eas" (view))
+(declare-function graphics-eas-get "graphics-eas" (view))
+(declare-function graphics-eas-params "graphics-eas" (view))
+(declare-function graphics-eas-view-anim "graphics-eas" (view))
+(declare-function graphics-eas-view-graphics "graphics-eas" (view))
+(declare-function graphics-eas--anim-camera "graphics-eas" (anim camera))
+(declare-function graphics-eas-camera "graphics-eas-marks" (graphics params &optional fit))
+(declare-function eas-view-data "eas-view" (view))
 
 ;;; Rows from chain snapshots
 
@@ -919,6 +932,172 @@ buffer, where SPC plays the replay.  Signals
 (defvar financial-chart-3d-vol-surface--still-id 0
   "Counter making each still's view id its own.")
 
+;; (financial-chart-3d-vol-surface--camera :: (function (mixed) list))
+(defun financial-chart-3d-vol-surface--camera (view)
+  "The orbit camera the core draws the first frame of VIEW through, a plist.
+`graphics-eas-sync' composes it from the mark's camera, the view's
+params, the camera path at its start and the target and distance the fit
+to every row supplies; this is that composition, so a point projected
+with it (`financial-chart-3d-vol-surface--project') lands where the
+still draws it."
+  (let* ((g (graphics-eas-sync view))
+         (params (cl-loop for (k v) on (graphics-eas-params view) by #'cddr
+                          unless (memq k '(:panX :panY)) append (list k v))))
+    (graphics-eas--anim-camera (graphics-eas-view-anim g)
+                               (graphics-eas-camera (graphics-eas-view-graphics g) params))))
+
+;; (financial-chart-3d-vol-surface--project :: (function (list (vector number number number) integer integer) (or null (cons number number))))
+(defun financial-chart-3d-vol-surface--project (camera point width height)
+  "Where CAMERA draws the world POINT [X Y Z] in a WIDTH x HEIGHT dot frame.
+A (FX . FY) cons, fractions of the frame (0 to 1, y down), or nil for a
+point behind the camera.  It is the core's own perspective orbit view:
+the eye is `distance' from the `target' along `yaw' and `pitch', and the
+shorter side of the frame holds `zoom' times the field of view's half."
+  (cl-check-type camera list)
+  (cl-check-type point vector)
+  (cl-check-type width integer)
+  (cl-check-type height integer)
+  (let* ((target (plist-get camera :target))
+         (yaw (degrees-to-radians (float (or (plist-get camera :yaw) 0))))
+         (pitch (degrees-to-radians (float (or (plist-get camera :pitch) 0))))
+         (half-fov (/ (degrees-to-radians (float (or (plist-get camera :fov) 40))) 2))
+         (offset (vector (* (cos pitch) (sin yaw)) (sin pitch) (* (cos pitch) (cos yaw))))
+         (eye (cl-map 'vector (lambda (c o) (+ c (* (plist-get camera :distance) o))) target offset))
+         (forward (cl-map 'vector #'- offset))
+         (right (let* ((r (financial-chart-3d--cross forward [0.0 1.0 0.0]))
+                       (n (sqrt (financial-chart-3d--dot r r))))
+                  (if (< n 1e-9)
+                      (vector (cos yaw) 0.0 (- (sin yaw)))
+                    (cl-map 'vector (lambda (c) (/ c n)) r))))
+         (up (financial-chart-3d--cross right forward))
+         (scale (/ (* (/ (min width height) 2.0) (or (plist-get camera :zoom) 1)) (tan half-fov)))
+         (v (cl-map 'vector #'- point eye))
+         (depth (financial-chart-3d--dot v forward)))
+    (when (> depth 1e-6)
+      (let ((k (/ scale depth)))
+        (cons (/ (+ (/ width 2.0) (* k (financial-chart-3d--dot v right))) width)
+              (/ (- (/ height 2.0) (* k (financial-chart-3d--dot v up))) height))))))
+
+;; (financial-chart-3d-vol-surface--spread :: (function (list integer) list))
+(defun financial-chart-3d-vol-surface--spread (values count)
+  "At most COUNT of VALUES, spread evenly by position, first and last included."
+  (cl-check-type values list)
+  (cl-check-type count integer)
+  (let* ((n (length values)) (k (min count n)))
+    (if (< k 2)
+        (seq-take values k)
+      (mapcar (lambda (i) (nth i values))
+              (delete-dups (cl-loop for i below k collect (round (* i (/ (1- n) (float (1- k)))))))))))
+
+;; (financial-chart-3d-vol-surface--axis :: (function (list integer integer list integer list function) list))
+(defun financial-chart-3d-vol-surface--axis (camera width height values count edges at)
+  "The axis of VALUES along the nearer of floor EDGES, labelled at COUNT of them.
+EDGES are two functions of a position along the axis (AT of a VALUES
+index) returning the world point on an edge of the floor; AT places an
+index on the axis's span.  The nearer edge is the one CAMERA draws lower
+in the frame.  Returns :from and :to (FX . FY), the edge's ends, and
+:ticks, a plist (:value :x :y) for at most COUNT of VALUES spread evenly,
+positions as in `financial-chart-3d-vol-surface--project'."
+  (cl-check-type camera list)
+  (cl-check-type values list)
+  (cl-check-type count integer)
+  (cl-check-type edges list)
+  (cl-check-type at function)
+  (let* ((n (length values))
+         (project (lambda (edge i) (financial-chart-3d-vol-surface--project
+                                    camera (funcall edge (funcall at i)) width height)))
+         (mid (lambda (edge) (cdr (funcall project edge (/ n 2)))))
+         (edge (car (sort (copy-sequence edges) (lambda (a b) (> (funcall mid a) (funcall mid b)))))))
+    (list :from (funcall project edge 0)
+          :to (funcall project edge (max 0 (1- n)))
+          :ticks (cl-loop for i in (financial-chart-3d-vol-surface--spread (number-sequence 0 (1- n)) count)
+                          for p = (funcall project edge i)
+                          collect (list :value (nth i values) :x (car p) :y (cdr p))))))
+
+;; (financial-chart-3d-vol-surface--axes :: (function (mixed integer integer integer) list))
+(defun financial-chart-3d-vol-surface--axes (view width height count)
+  "The strike and expiry axes of eas VIEW's still, WIDTH x HEIGHT dots, a plist.
+:strike and :days are `financial-chart-3d-vol-surface--axis' of at most
+COUNT strikes and days to expiry along the nearer front edge and the
+nearer side edge of the surface's floor, :center the floor's middle
+\(FX . FY), which tells a caller which way is outward."
+  (let* ((graphics (graphics-eas-view-graphics (graphics-eas-get view)))
+         (camera (financial-chart-3d-vol-surface--camera view))
+         (rows (append (plist-get (eas-view-data view) :rows) nil))
+         (xk (financial-chart-3d--field graphics "x" "strike"))
+         (zk (financial-chart-3d--field graphics "z" "dte"))
+         (yk (financial-chart-3d--field graphics "y" "iv"))
+         (num (lambda (r k) (let ((v (financial-chart-3d--value r k))) (and (numberp v) v))))
+         (rows (seq-filter (lambda (r) (and (funcall num r xk) (funcall num r zk) (funcall num r yk))) rows))
+         (strikes (financial-chart-3d--categories (mapcar (lambda (r) (funcall num r xk)) rows)))
+         (dtes (financial-chart-3d--categories (mapcar (lambda (r) (funcall num r zk)) rows)))
+         (extent (financial-chart-3d--opt graphics "extent" [12 9]))
+         (w (/ (float (elt extent 0)) 2)) (d (/ (float (elt extent 1)) 2))
+         (span (lambda (half n) (lambda (i) (+ (- half) (* 2 half (/ i (float (max 1 (1- n)))))))))
+         (x-at (funcall span w (length strikes))) (z-at (funcall span d (length dtes)))
+         (project (lambda (&rest xyz)
+                    (financial-chart-3d-vol-surface--project camera (apply #'vector xyz) width height))))
+    (list :strike (financial-chart-3d-vol-surface--axis
+                   camera width height strikes count
+                   (list (lambda (x) (vector x 0.0 d)) (lambda (x) (vector x 0.0 (- d))))
+                   x-at)
+          :days (financial-chart-3d-vol-surface--axis
+                 camera width height dtes count
+                 (list (lambda (z) (vector (- w) 0.0 z)) (lambda (z) (vector w 0.0 z)))
+                 z-at)
+          :center (funcall project 0.0 0.0 0.0))))
+
+;; (financial-chart-3d-vol-surface-still-axes :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) list))
+(cl-defun financial-chart-3d-vol-surface-still-axes (surface-or-series &key chain symbol width height palette
+                                                                         stops grid-color atm-color axes-color zoom
+                                                                         (ticks 5))
+  "One 3D frame of SURFACE-OR-SERIES and where its axes fall in it, a plist.
+The keys are those of `financial-chart-3d-vol-surface-still', and TICKS
+\(default 5, 0 for none) the most strikes and days to expiry to place.
+:png is the PNG bytes, :size its (WIDTH . HEIGHT) in pixels and :axes,
+unless TICKS is 0, the strike and expiry axes as
+`financial-chart-3d-vol-surface--axes' gives them: :strike along the
+floor's nearer front edge and :days along its nearer side edge, each
+with :from and :to (the edge's ends) and :ticks (:value :x :y) in
+fractions of :size, and :center, the floor's middle.  A host sets the
+numbers beside the picture, in its own font and colours, since the core
+draws no text.  Signals `financial-chart-3d-unavailable' without
+graphics.el."
+  (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type symbol (or null string symbol))
+  (cl-check-type width (or null integer))
+  (cl-check-type height (or null integer))
+  (cl-check-type palette (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
+  (cl-check-type stops (or null list vector))
+  (cl-check-type grid-color (or null string))
+  (cl-check-type atm-color (or null string))
+  (cl-check-type axes-color (or null string))
+  (cl-check-type zoom (or null number))
+  (cl-check-type ticks integer)
+  (let ((view (financial-chart-3d-vol-surface-open
+               surface-or-series :chain chain :symbol symbol
+               :id (format "fc3d/vol-surface-still-%d"
+                           (cl-incf financial-chart-3d-vol-surface--still-id))))
+        (width (or width 600)) (height (or height 300)))
+    (unwind-protect
+        (progn
+          (financial-chart-3d--restyle
+           view (append (and stops (list :stops (vconcat stops)
+                                         :low_color (elt stops 0)
+                                         :high_color (elt stops (1- (length stops)))))
+                        (and grid-color (list :grid_color grid-color))
+                        (and atm-color (list :atm_color atm-color))
+                        (and axes-color (list :axes_color axes-color))
+                        (and zoom (list :camera (list :zoom zoom)))))
+          (let* ((png (financial-chart-3d-still view :width width :height height :palette palette))
+                 ;; The core draws 2 x 4 pixels per cell.
+                 (dots-w (* 2 (ceiling width 2))) (dots-h (* 4 (ceiling height 4))))
+            (append (list :png png :size (cons dots-w dots-h))
+                    (and (> ticks 0)
+                         (list :axes (financial-chart-3d-vol-surface--axes view dots-w dots-h ticks))))))
+      (financial-chart-3d--close view))))
+
 ;; (financial-chart-3d-vol-surface-still :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) string))
 (cl-defun financial-chart-3d-vol-surface-still (surface-or-series &key chain symbol width height palette
                                                                   stops grid-color atm-color axes-color zoom)
@@ -932,9 +1111,10 @@ mark's `stops' option) and two blending them.  GRID-COLOR is the smiles
 and term structures on it, ATM-COLOR the at-the-money line and
 AXES-COLOR the axes; nil colours are the package's own.  ZOOM (default
 1) scales the picture on the fitted camera: a wide frame leaves room.
-The view is
-made and closed here: nothing is left open and no buffer is made.
-Signals `financial-chart-3d-unavailable' without graphics.el."
+The view is made and closed here: nothing is left open and no buffer is
+made.  `financial-chart-3d-vol-surface-still-axes' also says where the
+axes fall.  Signals `financial-chart-3d-unavailable' without
+graphics.el."
   (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type chain (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type symbol (or null string symbol))
@@ -946,22 +1126,11 @@ Signals `financial-chart-3d-unavailable' without graphics.el."
   (cl-check-type atm-color (or null string))
   (cl-check-type axes-color (or null string))
   (cl-check-type zoom (or null number))
-  (let ((view (financial-chart-3d-vol-surface-open
-               surface-or-series :chain chain :symbol symbol
-               :id (format "fc3d/vol-surface-still-%d"
-                           (cl-incf financial-chart-3d-vol-surface--still-id)))))
-    (unwind-protect
-        (progn
-          (financial-chart-3d--restyle
-           view (append (and stops (list :stops (vconcat stops)
-                                         :low_color (elt stops 0)
-                                         :high_color (elt stops (1- (length stops)))))
-                        (and grid-color (list :grid_color grid-color))
-                        (and atm-color (list :atm_color atm-color))
-                        (and axes-color (list :axes_color axes-color))
-                        (and zoom (list :camera (list :zoom zoom)))))
-          (financial-chart-3d-still view :width (or width 600) :height (or height 300) :palette palette))
-      (financial-chart-3d--close view))))
+  (plist-get (financial-chart-3d-vol-surface-still-axes
+              surface-or-series :chain chain :symbol symbol :width width :height height :palette palette
+              :stops stops :grid-color grid-color :atm-color atm-color :axes-color axes-color :zoom zoom
+              :ticks 0)
+             :png))
 
 ;;; The example
 

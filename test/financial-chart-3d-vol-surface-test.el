@@ -738,5 +738,98 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
     (should-not (equal plain (financial-chart-3d-vol-surface-still
                               surface :width 160 :height 80 :palette [20 20 20 250 250 250])))))
 
+(ert-deftest financial-chart-3d-vol-surface-project-is-the-cores-perspective-view ()
+  (let ((camera '(:target [0.0 0.0 0.0] :yaw 0 :pitch 0 :distance 10 :fov 40 :zoom 1)))
+    ;; The target is the middle of the frame, at any frame size.
+    (should (equal (financial-chart-3d-vol-surface--project camera [0.0 0.0 0.0] 200 100) '(0.5 . 0.5)))
+    ;; The shorter side holds half the field of view: a point at the edge
+    ;; of the view's cone, 10 away, is 50 dots right of the middle.
+    (let ((p (financial-chart-3d-vol-surface--project
+              camera (vector (* 10 (tan (degrees-to-radians 20))) 0.0 0.0) 200 100)))
+      (should (< (abs (- (car p) 0.75)) 1e-9))
+      (should (< (abs (- (cdr p) 0.5)) 1e-9)))
+    ;; Up is up the frame (y runs down); zoom scales about the middle.
+    (should (< (cdr (financial-chart-3d-vol-surface--project camera [0.0 1.0 0.0] 100 100)) 0.5))
+    (let ((near (financial-chart-3d-vol-surface--project camera [1.0 0.0 0.0] 100 100))
+          (zoomed (financial-chart-3d-vol-surface--project
+                   (plist-put (copy-sequence camera) :zoom 2) [1.0 0.0 0.0] 100 100)))
+      (should (< (abs (- (- (car zoomed) 0.5) (* 2 (- (car near) 0.5)))) 1e-9)))
+    ;; A point behind the eye is nowhere.
+    (should-not (financial-chart-3d-vol-surface--project camera [0.0 0.0 20.0] 100 100))
+    ;; Straight down there is no horizon to take right from: yaw gives it.
+    (let ((p (financial-chart-3d-vol-surface--project
+              '(:target [0.0 0.0 0.0] :yaw 0 :pitch 90 :distance 10) [1.0 0.0 0.0] 100 100)))
+      (should (> (car p) 0.5)))))
+
+(ert-deftest financial-chart-3d-vol-surface-spread-keeps-the-ends ()
+  (should (equal (financial-chart-3d-vol-surface--spread '(a b c d e f g) 3) '(a d g)))
+  (should (equal (financial-chart-3d-vol-surface--spread '(1 2) 5) '(1 2)))
+  (should (equal (financial-chart-3d-vol-surface--spread '(1 2 3) 1) '(1)))
+  (should-not (financial-chart-3d-vol-surface--spread '(1 2 3) 0))
+  ;; Never twice the same one.
+  (should (equal (financial-chart-3d-vol-surface--spread '(1 2 3 4) 3) '(1 3 4))))
+
+(ert-deftest financial-chart-3d-vol-surface-axis-runs-along-the-nearer-edge ()
+  (let* ((camera '(:target [0.0 0.0 0.0] :yaw 0 :pitch 30 :distance 20 :fov 40 :zoom 1))
+         (edges (list (lambda (x) (vector x 0.0 -1.0)) (lambda (x) (vector x 0.0 1.0))))
+         (axis (financial-chart-3d-vol-surface--axis camera 100 100 '(10 20 30) 3 edges #'float))
+         (front (financial-chart-3d-vol-surface--project camera [0.0 0.0 1.0] 100 100)))
+    ;; The z = +1 edge is nearer the eye: lower in the frame.
+    (should (equal (mapcar (lambda (tk) (plist-get tk :value)) (plist-get axis :ticks)) '(10 20 30)))
+    (should (< (abs (- (plist-get (car (plist-get axis :ticks)) :y) (cdr front))) 1e-9))
+    (should (equal (plist-get axis :from) (financial-chart-3d-vol-surface--project
+                                           camera [0.0 0.0 1.0] 100 100)))
+    (should (equal (plist-get axis :to) (financial-chart-3d-vol-surface--project
+                                         camera [2.0 0.0 1.0] 100 100)))))
+
+(ert-deftest financial-chart-3d-vol-surface-still-axes-place-the-strikes-and-expiries ()
+  (let* ((views (hash-table-keys eas-views))
+         (r (financial-chart-3d-vol-surface-still-axes
+             (financial-chart-3d-vol-test--iv-surface)
+             :symbol "NVDA" :width 240 :height 120 :palette [235 219 178 40 40 40] :ticks 2))
+         (axes (plist-get r :axes))
+         (values (lambda (axis) (mapcar (lambda (tk) (plist-get tk :value)) (plist-get axis :ticks)))))
+    (should (equal (financial-chart-3d-vol-test--png-size (plist-get r :png)) '(240 . 120)))
+    (should (equal (plist-get r :size) '(240 . 120)))
+    ;; The ends of each axis, as many as asked: the fixture's strikes and days.
+    (should (equal (funcall values (plist-get axes :strike)) '(768.0 770.0)))
+    (should (equal (funcall values (plist-get axes :days)) '(11 32)))
+    ;; Every place is in the frame; strikes run left to right.
+    (dolist (axis (list (plist-get axes :strike) (plist-get axes :days)))
+      (dolist (tk (plist-get axis :ticks))
+        (should (<= 0 (plist-get tk :x) 1))
+        (should (<= 0 (plist-get tk :y) 1))))
+    (let ((xs (mapcar (lambda (tk) (plist-get tk :x)) (plist-get (plist-get axes :strike) :ticks))))
+      (should (equal xs (sort (copy-sequence xs) #'<))))
+    (should (consp (plist-get axes :center)))
+    ;; A view each, closed: nothing is left open.
+    (should (equal (sort (hash-table-keys eas-views) #'string<) (sort views #'string<)))))
+
+(ert-deftest financial-chart-3d-vol-surface-still-axes-need-no-ticks ()
+  (let ((r (financial-chart-3d-vol-surface-still-axes
+            (financial-chart-3d-vol-test--iv-surface) :width 160 :height 80 :ticks 0)))
+    (should (financial-chart-3d-vol-test--png-size (plist-get r :png)))
+    (should-not (plist-member r :axes))))
+
+(ert-deftest financial-chart-3d-vol-surface-axis-places-are-where-the-core-draws ()
+  ;; The core draws the days axis along the floor's side edge in the axes
+  ;; colour: each place the host is told is on that line.
+  (let ((view (financial-chart-3d-vol-surface-open (financial-chart-3d-vol-test--iv-surface)
+                                                   :symbol "X" :id "axis-places")))
+    (unwind-protect
+        (progn
+          (financial-chart-3d--restyle view (list :axes_color "#ff00ff" :camera (list :zoom 1.3)))
+          (let* ((cols 120) (rows 40)
+                 (frame (graphics-eas-frame view cols rows [235 219 178 40 40 40]))
+                 (axes (financial-chart-3d-vol-surface--axes view (* 2 cols) (* 4 rows) 5)))
+            (dolist (tk (plist-get (plist-get axes :days) :ticks))
+              (let ((c (floor (* cols (plist-get tk :x)))) (r (floor (* rows (plist-get tk :y)))) colours)
+                (dolist (dr '(-1 0 1))
+                  (dolist (dc '(-1 0 1))
+                    (let ((cell (graphics-frame-cell frame (+ (* (+ r dr) cols) c dc))))
+                      (when (> (car cell) 0) (push (cdr cell) colours)))))
+                (should (member '(255 0 255) colours))))))
+      (financial-chart-3d--close view))))
+
 (provide 'financial-chart-3d-vol-surface-test)
 ;;; financial-chart-3d-vol-surface-test.el ends here

@@ -921,7 +921,7 @@ buffer, where SPC plays the replay.  Signals
 
 ;; (financial-chart-3d-vol-surface-still :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) &rest mixed) string))
 (cl-defun financial-chart-3d-vol-surface-still (surface-or-series &key chain symbol width height palette
-                                                                  stops grid-color atm-color axes-color)
+                                                                  stops grid-color atm-color axes-color zoom)
   "One 3D frame of the IV surface of SURFACE-OR-SERIES, as PNG bytes.
 SURFACE-OR-SERIES, CHAIN and SYMBOL are as for
 `financial-chart-3d-vol-surface-open'; the frame is
@@ -930,7 +930,9 @@ on PALETTE.  The colours follow the caller's theme: STOPS are colours
 from low IV to high, three or more shading the surface by that ramp (the
 mark's `stops' option) and two blending them.  GRID-COLOR is the smiles
 and term structures on it, ATM-COLOR the at-the-money line and
-AXES-COLOR the axes; nil colours are the package's own.  The view is
+AXES-COLOR the axes; nil colours are the package's own.  ZOOM (default
+1) scales the picture on the fitted camera: a wide frame leaves room.
+The view is
 made and closed here: nothing is left open and no buffer is made.
 Signals `financial-chart-3d-unavailable' without graphics.el."
   (cl-check-type surface-or-series (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
@@ -943,6 +945,7 @@ Signals `financial-chart-3d-unavailable' without graphics.el."
   (cl-check-type grid-color (or null string))
   (cl-check-type atm-color (or null string))
   (cl-check-type axes-color (or null string))
+  (cl-check-type zoom (or null number))
   (let ((view (financial-chart-3d-vol-surface-open
                surface-or-series :chain chain :symbol symbol
                :id (format "fc3d/vol-surface-still-%d"
@@ -955,7 +958,8 @@ Signals `financial-chart-3d-unavailable' without graphics.el."
                                          :high_color (elt stops (1- (length stops)))))
                         (and grid-color (list :grid_color grid-color))
                         (and atm-color (list :atm_color atm-color))
-                        (and axes-color (list :axes_color axes-color))))
+                        (and axes-color (list :axes_color axes-color))
+                        (and zoom (list :camera (list :zoom zoom)))))
           (financial-chart-3d-still view :width (or width 600) :height (or height 300) :palette palette))
       (financial-chart-3d--close view))))
 

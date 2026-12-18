@@ -1236,7 +1236,8 @@ VIEW is first drawn."
 ;; (financial-chart-3d--restyle :: (function ((or nil number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function) list) mixed))
 (defun financial-chart-3d--restyle (view options)
   "Set x-eas.graphics OPTIONS on eas VIEW, keeping its camera.
-OPTIONS is a plist of keywords.  Call it before VIEW is first drawn, as
+OPTIONS is a plist of keywords; a `:camera' plist is laid over the
+fitted camera.  Call it before VIEW is first drawn, as
 `financial-chart-3d--fit' is."
   (cl-check-type view (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type options list)
@@ -1245,7 +1246,11 @@ OPTIONS is a plist of keywords.  Call it before VIEW is first drawn, as
     (graphics-eas-attach
      view (cl-loop with graphics = (copy-sequence (graphics-eas-view-graphics g))
                    for (key value) on options by #'cddr
-                   do (setq graphics (plist-put graphics key value))
+                   ;; A camera option adds to the fitted one, not replaces it.
+                   do (setq graphics (plist-put graphics key
+                                                (if (eq key :camera)
+                                                    (append value (plist-get graphics :camera))
+                                                  value)))
                    finally return graphics))))
 
 ;; (financial-chart-3d-open :: (function ((or nil string symbol) &rest mixed) mixed))

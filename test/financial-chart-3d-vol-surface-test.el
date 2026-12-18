@@ -734,6 +734,7 @@ callExpDateMap and putExpDateMap (the 11-day 768 strike has none)."
     (should-not (equal plain (funcall draw :stops '("#458588" "#689d6a" "#d79921" "#d65d0e" "#cc241d"))))
     (should-not (equal plain (funcall draw :grid-color "#ff00ff")))
     (should-not (equal plain (funcall draw :axes-color "#00ff00")))
+    (should-not (equal plain (funcall draw :zoom 1.5)))
     (should-not (equal plain (financial-chart-3d-vol-surface-still
                               surface :width 160 :height 80 :palette [20 20 20 250 250 250])))))
 

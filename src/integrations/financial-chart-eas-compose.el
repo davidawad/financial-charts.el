@@ -157,7 +157,7 @@ DATES, the bars' epoch ms on a trading-time axis, add a date field."
                    (list :datum (plist-get s :label) :type "nominal" :title :null
                          :scale (list :domain (vconcat (car legend)) :range (vconcat (cdr legend))))))
          (mark (pcase style
-                 ("histogram" (list :type "bar" :opacity 0.8))
+                 ("histogram" (financial-chart-styles-bar-mark (list :type "bar" :opacity 0.8)))
                  ("dots" (list :type "point" :filled t :size 12))
                  ("area" (list :type "area" :opacity 0.3))
                  (_ (financial-chart-styles-line-mark
@@ -295,7 +295,7 @@ SPEC is (:name :height :base BASE-LAYERS :series SERIES :fills FILLS
   "The volume bars of CTX, coloured like their candle (aggregated with them)."
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (car (financial-chart-styles--aggregated
-        ctx (list (list :name "volume" :mark (list :type "bar" :opacity 0.6)
+        ctx (list (list :name "volume" :mark (financial-chart-styles-bar-mark (list :type "bar" :opacity 0.6))
                         :encoding (list :x (financial-chart-styles-x ctx)
                                         :y (list :field "volume" :type "quantitative" :axis '(:tickCount 2))
                                         :color (financial-chart-styles-up-down ctx "open" "close")))))))
@@ -601,12 +601,43 @@ theme draws in that theme's colours, not the Emacs frame's."
     (when (and k (> k 1))
       (let ((financial-chart-styles-aggregate k))
         (setq scene (eas-compile (financial-chart-compose chart) :target backend :size size))))
+    ;; SVG: candle bodies and volume bars fill a share of their slot
+    ;; instead of eas's fixed 5px, so dense charts have no wide gaps.
+    (when-let* (((not (eq backend 'text)))
+                ((null financial-chart-styles-bar-size))
+                (slot (financial-chart-compose--slot-px scene chart)))
+      (let ((financial-chart-styles-bar-size
+             (max 1.0 (* financial-chart-compose-bar-fill slot))))
+        (setq scene (eas-compile (financial-chart-compose chart) :target backend :size size))))
     (if (eq backend 'text)
         (eas-text-render scene)
       ;; A chart that names a theme draws in it; only a chart without one
       ;; takes the Emacs frame's colours (eas's default in a GUI frame).
       (eas-svg-render scene (and (financial-chart-series-get chart :theme)
                                  (plist-get spec :config))))))
+
+;; (financial-chart-compose-bar-fill :: mixed)
+(defvar financial-chart-compose-bar-fill 0.8
+  "Share of each bar's slot an SVG candle body or volume bar fills.")
+
+;; (financial-chart-compose--hit-xs :: (function (t t) list))
+(defun financial-chart-compose--hit-xs (scene chart)
+  "The x of each of CHART's bars in SCENE: the price pane's crosshair targets."
+  (let* ((n (length (financial-chart-series-get chart :bars)))
+         (hit (cl-loop for view across (vconcat (plist-get scene :views))
+                       thereis (seq-find (lambda (m) (and (string-suffix-p "-hit" (or (plist-get m :id) ""))
+                                                         (= (length (plist-get m :items)) n)))
+                                         (plist-get view :marks)))))
+    (and hit (cl-loop for item across (vconcat (plist-get hit :items))
+                      for x = (or (plist-get item :x1) (plist-get item :x))
+                      when (numberp x) collect x))))
+
+;; (financial-chart-compose--slot-px :: (function (t t) (or null number)))
+(defun financial-chart-compose--slot-px (scene chart)
+  "Pixels between consecutive bars of CHART in SCENE, or nil (fewer than two)."
+  (let ((xs (financial-chart-compose--hit-xs scene chart)))
+    (when (cdr xs)
+      (/ (- (apply #'max xs) (apply #'min xs)) (float (1- (length xs)))))))
 
 ;; (financial-chart-compose--text-group :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--text-group (scene chart)

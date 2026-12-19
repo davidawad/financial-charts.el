@@ -124,6 +124,19 @@ and ha_low extend the high and low to the Heikin-Ashi body."
 
 ;;; Candles and bars
 
+;; (financial-chart-styles-bar-size :: mixed)
+(defvar financial-chart-styles-bar-size nil
+  "Pixel width of candle bodies and volume bars, or nil for eas's default.
+`financial-chart-compose-render' binds it on an SVG render to a share of
+each bar's slot, so candles sit side by side without wide gaps.")
+
+;; (financial-chart-styles-bar-mark :: (function (list) list))
+(defun financial-chart-styles-bar-mark (mark)
+  "Bar MARK (a plist) with `financial-chart-styles-bar-size' as its size."
+  (if (numberp financial-chart-styles-bar-size)
+      (append mark (list :size financial-chart-styles-bar-size))
+    mark))
+
 ;; (financial-chart-styles-aggregate :: mixed)
 (defvar financial-chart-styles-aggregate 1
   "Bars per drawn candle, a number: above 1 when the bars outnumber the
@@ -209,13 +222,14 @@ With `financial-chart-styles-aggregate' above 1 they draw aggregated bars."
                                  :y2 (list :field h) :color colour)))
      (if hollow
          (list (list :name "bodies-up" :transform (vector (list :filter up))
-                     :mark (list :type "bar" :fill "white" :stroke (plist-get ctx :up)
-                                 :strokeWidth 1)
+                     :mark (financial-chart-styles-bar-mark
+                            (list :type "bar" :fill "white" :stroke (plist-get ctx :up)
+                                  :strokeWidth 1))
                      :encoding (list :x x :y (financial-chart-styles-y o) :y2 (list :field c)))
                (list :name "bodies-down" :transform (vector (list :filter (format "!(%s)" up)))
-                     :mark (list :type "bar" :color (plist-get ctx :down))
+                     :mark (financial-chart-styles-bar-mark (list :type "bar" :color (plist-get ctx :down)))
                      :encoding (list :x x :y (financial-chart-styles-y o) :y2 (list :field c))))
-       (list (list :name "bodies" :mark "bar"
+       (list (list :name "bodies" :mark (financial-chart-styles-bar-mark (list :type "bar"))
                    :encoding (list :x x :y (financial-chart-styles-y o) :y2 (list :field c)
                                    :color colour)))))))
 

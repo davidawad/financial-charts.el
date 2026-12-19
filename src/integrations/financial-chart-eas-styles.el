@@ -132,10 +132,12 @@ each bar's slot, so candles sit side by side without wide gaps.")
 
 ;; (financial-chart-styles-bar-mark :: (function (list) list))
 (defun financial-chart-styles-bar-mark (mark)
-  "Bar MARK (a plist) with `financial-chart-styles-bar-size' as its size."
-  (if (numberp financial-chart-styles-bar-size)
-      (append mark (list :size financial-chart-styles-bar-size))
-    mark))
+  "Bar MARK (a plist), square-cornered, `financial-chart-styles-bar-size' wide.
+A theme's rounded bar ends (eas's default cornerRadiusEnd) never reach
+a candle body, a volume bar or a histogram bar."
+  (append mark (list :cornerRadius 0 :cornerRadiusEnd 0)
+          (and (numberp financial-chart-styles-bar-size)
+               (list :size financial-chart-styles-bar-size))))
 
 ;; (financial-chart-styles-aggregate :: mixed)
 (defvar financial-chart-styles-aggregate 1

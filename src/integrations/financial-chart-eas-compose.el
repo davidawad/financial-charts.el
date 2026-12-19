@@ -442,6 +442,8 @@ eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
   (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (pcase-let* ((chart (financial-chart-presets-apply (financial-chart-compose-read chart)))
                (`(,bars ,xs ,x-type) (financial-chart-compose--bars chart))
+               ;; "visible": indicators see every bar, only the last N draw.
+               (start (financial-chart-compose--start chart (length bars)))
                (chart (financial-chart-catalog-expand chart bars))
                (ctx (financial-chart-compose--context chart bars xs x-type))
                (price (or (financial-chart-series-get chart :price) '(:style "candles")))
@@ -458,7 +460,8 @@ eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
                (distinct (financial-chart-colours-distinct all-series))
                (all-series (car distinct))
                (remaps (cdr distinct))
-               (ctx (financial-chart-trading-context (financial-chart-shift-context ctx all-series)))
+               (ctx (financial-chart-trading-context
+                     (append (list :start start) (financial-chart-shift-context ctx all-series))))
                (style (financial-chart-styles-price (financial-chart-compose--pane-context ctx -1 n)
                                                     price))
                (columns (append (plist-get style :columns)
@@ -499,7 +502,8 @@ eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
                                                          all-series bars (format "%s/fills/%d" path i)))))))
                (hits (mapcar (lambda (e) (format "%s-hit" (plist-get e :name))) entries))
                (title (financial-chart-series-get chart :title)))
-    (append
+    (financial-chart-compose--trim
+     (append
      (list :$schema "https://vega.github.io/schema/vega-lite/v6.json")
      (when title (list :title title))
      (when-let* ((config (financial-chart-theme-config financial-chart-compose--theme)))
@@ -526,7 +530,49 @@ eas alone (`eas-compile', `bin/eas render SPEC.json').  Signal
                             ;; The description without its bars: a live view rebuilds
                             ;; the chart from it and its rows (`financial-chart-summarize').
                             (list :chart (cl-loop for (k v) on chart by #'cddr
-                                                  unless (eq k :bars) append (list k v)))))))))
+                                                  unless (eq k :bars) append (list k v)))))))
+     (and (> start 0) (aref (vconcat (plist-get ctx :xs)) start)))))
+
+;; (financial-chart-compose--shown :: (function (t) integer))
+(defun financial-chart-compose--shown (chart)
+  "How many of CHART's bars draw: its \"visible\" count, else all of them."
+  (let ((n (length (financial-chart-series-get chart :bars)))
+        (k (financial-chart-series-get chart :visible)))
+    (if (and (integerp k) (< 0 k n)) k n)))
+
+;; (financial-chart-compose--start :: (function (t integer) integer))
+(defun financial-chart-compose--start (chart n)
+  "The index of the first of CHART's N bars that draws (see \"visible\").
+Signal INVALID_VISIBLE unless \"visible\" is absent or a positive integer."
+  (let ((k (financial-chart-series-get chart :visible)))
+    (unless (or (null k) (and (integerp k) (> k 0)))
+      (financial-chart-series-fail "/visible" "INVALID_VISIBLE"
+                                   "visible is a positive integer of bars to draw, got %S" k))
+    (if (and k (< k n)) (- n k) 0)))
+
+;; (financial-chart-compose--row-p :: (function (t) boolean))
+(defun financial-chart-compose--row-p (x)
+  "Non-nil when X is a data row: a plist with a numeric :time."
+  (and (consp x) (keywordp (car x)) (proper-list-p x) (numberp (plist-get x :time))))
+
+;; (financial-chart-compose--trim :: (function (t (or null number)) t))
+(defun financial-chart-compose--trim (spec x0)
+  "SPEC without the data rows before X0 (an x position); SPEC when X0 is nil.
+Every row of every inline data (bars, series, fills, markers) whose
+:time is below X0 goes, so the indicators computed over the warm-up
+bars start drawing at the left edge."
+  (cond
+   ((null x0) spec)
+   ((and (vectorp spec) (> (length spec) 0) (financial-chart-compose--row-p (aref spec 0)))
+    (vconcat (seq-remove (lambda (r) (and (financial-chart-compose--row-p r) (< (plist-get r :time) x0))) spec)))
+   ((vectorp spec) (vconcat (mapcar (lambda (x) (financial-chart-compose--trim x x0)) spec)))
+   ((and (consp spec) (financial-chart-compose--row-p (car spec)))
+    (seq-remove (lambda (r) (and (financial-chart-compose--row-p r) (< (plist-get r :time) x0))) spec))
+   ((and (consp spec) (keywordp (car spec)) (proper-list-p spec))
+    (cl-loop for (k v) on spec by #'cddr
+             append (list k (if (eq k :chart) v (financial-chart-compose--trim v x0)))))
+   ((and (consp spec) (proper-list-p spec)) (mapcar (lambda (x) (financial-chart-compose--trim x x0)) spec))
+   (t spec)))
 
 ;; (financial-chart-compose--readout :: (function ((or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil (list mixed) (vector mixed) hash-table record) (or nil (list mixed) (vector mixed) hash-table record) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed)) (or nil number symbol string (list mixed) (cons mixed mixed) (vector mixed) hash-table marker buffer process frame window overlay char-table record (function (&rest mixed) mixed))) mixed))
 (defun financial-chart-compose--readout (ctx price panes entries series &optional markups)
@@ -623,7 +669,7 @@ theme draws in that theme's colours, not the Emacs frame's."
 ;; (financial-chart-compose--hit-xs :: (function (t t) list))
 (defun financial-chart-compose--hit-xs (scene chart)
   "The x of each of CHART's bars in SCENE: the price pane's crosshair targets."
-  (let* ((n (length (financial-chart-series-get chart :bars)))
+  (let* ((n (financial-chart-compose--shown chart))
          (hit (cl-loop for view across (vconcat (plist-get scene :views))
                        thereis (seq-find (lambda (m) (and (string-suffix-p "-hit" (or (plist-get m :id) ""))
                                                          (= (length (plist-get m :items)) n)))
@@ -648,7 +694,7 @@ after the last bar is not theirs."
   (cl-check-type scene (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (cl-check-type chart (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (let* ((cw (aref (plist-get (plist-get scene :size) :cell) 0))
-         (n (length (financial-chart-series-get chart :bars)))
+         (n (financial-chart-compose--shown chart))
          (hit (cl-loop for view across (vconcat (plist-get scene :views))
                        thereis (seq-find (lambda (m) (and (string-suffix-p "-hit" (or (plist-get m :id) ""))
                                                          (= (length (plist-get m :items)) n)))
@@ -684,6 +730,7 @@ STYLE may also be \"calendar\": the candles example on calendar time."
                  :title "string" :description "string" :width "pixels, default container"
                  :x "\"trading\" (default: one slot per bar, no non-trading gaps, date ticks), \"calendar\" (dates to scale) or {scale, ticks}"
                  :colors "{up, down, price}: over the theme's" :crosshair "boolean, default true"
+                 :visible "a positive integer: only the last N bars draw; indicators still compute over every bar, so none starts mid-chart"
                  :theme "a theme name or {base, background, foreground, grid, muted, up, down, price, palette, halo}; default financial-chart-image-theme, or financial-chart-text-theme in text"
                  :preset "a preset name or an array of them, merged in order under the chart (README, \"Markup presets\")"
                  :presets "{NAME: chart fragment}: inline presets, over the preset files of the same name"

@@ -207,12 +207,17 @@ half slot of padding either side).  Without :times, CTX as is."
   (cl-check-type ctx (or null number symbol string list vector hash-table marker buffer process frame window overlay char-table cons record function))
   (if-let* ((times (plist-get ctx :times)))
       (let* ((slots (length (financial-chart-shift-xs ctx)))
+             ;; The first drawn slot (a chart's "visible"): ticks and the
+             ;; scale start there.
+             (start (or (plist-get ctx :start) 0))
              (times-ext (vconcat times (financial-chart-shift-future-xs
                                         times "temporal" (- slots (length times))))))
         (append (list :times-ext times-ext
                       :x-axis (financial-chart-trading-axis
-                               (financial-chart-trading-ticks times-ext (plist-get ctx :max-ticks)))
-                      :x-scale (list :domain (vector -0.5 (- slots 0.5)) :nice :false :zero :false))
+                               (mapcar (lambda (tk) (cons (+ start (car tk)) (cdr tk)))
+                                       (financial-chart-trading-ticks (seq-subseq times-ext start)
+                                                                      (plist-get ctx :max-ticks))))
+                      :x-scale (list :domain (vector (- start 0.5) (- slots 0.5)) :nice :false :zero :false))
                 ctx))
     ctx))
 

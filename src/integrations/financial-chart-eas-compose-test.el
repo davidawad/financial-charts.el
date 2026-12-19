@@ -574,7 +574,7 @@
                 ctx '(:id "d" :column "d" :label "Dots" :style "dots") legend))
          (step (financial-chart-compose--series-layer
                 ctx '(:id "s" :column "s" :label "Step" :style "step") legend)))
-    (should (equal (plist-get hist :mark) '(:type "bar" :opacity 0.8)))
+    (should (equal (plist-get hist :mark) '(:type "bar" :opacity 0.8 :cornerRadius 0 :cornerRadiusEnd 0)))
     (should (equal (plist-get (plist-get hist :encoding) :color)
                    '(:condition (:test "datum.h >= 0" :value "green") :value "down")))
     (should (equal (plist-get area :mark) '(:type "area" :opacity 0.3)))
@@ -694,6 +694,36 @@
            collect (list :time (format-time-string "%F" (+ 1767225600 (* i 86400)) t)
                          :open o :high (+ (max o c) 1.2) :low (- (min o c) 1.1) :close c
                          :volume (+ 1000 (* 300 (abs (sin (/ i 4.0))))))))
+
+;;; "visible": indicators warmed up over bars that do not draw
+
+(ert-deftest financial-chart-visible-draws-the-last-bars-with-warmed-up-indicators ()
+  (let* ((bars (vconcat (financial-chart-compose-test--wave 120)))
+         (chart (list :bars bars :visible 60
+                      :price '(:style "candles" :series [(:indicator "sma" :params [50])])))
+         (spec (financial-chart-compose chart))
+         (rows (append (plist-get (plist-get spec :data) :values) nil))
+         (sma :s0))
+    ;; 60 rows drawn, the first at bar 60 on the trading axis.
+    (should (= (length rows) 60))
+    (should (= (plist-get (car rows) :time) 60))
+    ;; SMA 50 has a value on the first drawn bar: no warm-up gap.
+    (should (numberp (plist-get (car rows) sma)))
+    ;; The x scale starts at the first drawn bar.
+    (let* ((price (aref (plist-get spec :vconcat) 0))
+           (x (plist-get (plist-get (aref (plist-get price :layer) 0) :encoding) :x)))
+      (should (equal (plist-get (plist-get x :scale) :domain) [59.5 119.5])))))
+
+(ert-deftest financial-chart-visible-rejects-a-non-count ()
+  (financial-chart-compose-test--fails "INVALID_VISIBLE" "/visible"
+    (financial-chart-compose (list :bars (vconcat (financial-chart-compose-test--wave 10)) :visible "x"))))
+
+(ert-deftest financial-chart-bars-are-square-cornered ()
+  (let* ((chart (list :bars (vconcat (financial-chart-compose-test--wave 40)) :price '(:style "candles")
+                      :panes [(:volume t)]))
+         (svg (financial-chart-compose-render chart :backend 'svg :width 800 :height 400)))
+    ;; eas's default theme rounds bar ends (an arc in the path): never here.
+    (should-not (string-match-p "A[0-9.]+,[0-9.]+ 0 0 1" svg))))
 
 ;;; Every bar in text (fc-gty.33)
 
